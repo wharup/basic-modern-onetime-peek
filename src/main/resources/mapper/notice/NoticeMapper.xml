@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.lms.notice.repository.NoticeMapper">
+
+    <insert id="insert">
+        INSERT INTO NOTICE (
+            ID,
+            AUTHOR_ID,
+            CLASS_ID,
+            TITLE,
+            CONTENT,
+            TYPE,
+            PINNED,
+            POPUP,
+            START_AT,
+            END_AT,
+            STATUS,
+            CREATED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{authorId},
+            #{classId},
+            #{title},
+            #{content},
+            #{type},
+            #{pinned},
+            #{popup},
+            #{startAt},
+            #{endAt},
+            #{status},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <!-- 내용과 상태를 변경한다. 작성자(AUTHOR_ID)와 대상(CLASS_ID)은 작성한 뒤 변경되지 않으므로 저장하지 않는다.
+         공지를 조회한 뒤 상태가 변경되었으면(expectedStatus와 다르면) 한 행도 변경하지 않는다. -->
+    <update id="update">
+        UPDATE NOTICE SET
+            TITLE = #{notice.title},
+            CONTENT = #{notice.content},
+            TYPE = #{notice.type},
+            PINNED = #{notice.pinned},
+            POPUP = #{notice.popup},
+            START_AT = #{notice.startAt},
+            END_AT = #{notice.endAt},
+            STATUS = #{notice.status},
+            UPDATED_AT = #{notice.updatedAt}
+        WHERE ID = #{notice.id} AND STATUS = #{expectedStatus}
+    </update>
+
+    <!-- 공지를 조회한 뒤 상태가 변경되었으면(expectedStatus와 다르면) 삭제하지 않는다. -->
+    <delete id="delete">
+        DELETE FROM NOTICE WHERE ID = #{id} AND STATUS = #{expectedStatus}
+    </delete>
+
+    <select id="selectById" resultType="com.example.lms.notice.repository.dto.NoticeEntity">
+        SELECT ID,
+               AUTHOR_ID,
+               CLASS_ID,
+               TITLE,
+               CONTENT,
+               TYPE,
+               PINNED,
+               POPUP,
+               START_AT,
+               END_AT,
+               STATUS,
+               CREATED_AT,
+               UPDATED_AT
+        FROM NOTICE
+        WHERE ID = #{id}
+    </select>
+
+    <!-- 목록과 건수가 함께 쓰는 검색 조건. 제목은 검색어의 앞뒤 공백을 제거하고 대소문자를 구분하지 않고 찾는다. -->
+    <sql id="searchWhere">
+        <where>
+            <if test="operatorId != null">
+                AND N.CLASS_ID IN (SELECT S.CLASS_ID FROM CLASS_STAFF S WHERE S.USER_ID = #{operatorId} AND S.STAFF_ROLE = 'OPERATOR')
+            </if>
+            <if test="classId != null">AND N.CLASS_ID = #{classId}</if>
+            <if test="keyword != null and !keyword.isBlank()">
+                <bind name="keywordPattern" value="'%' + keyword.trim().toLowerCase() + '%'"/>
+                AND LOWER(N.TITLE) LIKE #{keywordPattern}
+            </if>
+            <if test="status != null">AND N.STATUS = #{status}</if>
+            <if test="type != null">AND N.TYPE = #{type}</if>
+            <if test="fromAt != null">AND N.START_AT >= #{fromAt}</if>
+            <if test="toAt != null">AND N.START_AT &lt; #{toAt}</if>
+        </where>
+    </sql>
+
+    <select id="selectList" resultType="com.example.lms.notice.repository.dto.NoticeEntity">
+        SELECT N.ID,
+               N.AUTHOR_ID,
+               N.CLASS_ID,
+               N.TITLE,
+               N.CONTENT,
+               N.TYPE,
+               N.PINNED,
+               N.POPUP,
+               N.START_AT,
+               N.END_AT,
+               N.STATUS,
+               N.CREATED_AT,
+               N.UPDATED_AT
+        FROM NOTICE N
+        <include refid="searchWhere"/>
+        ORDER BY
+        <choose>
+            <when test="page.sort.name() == 'CREATED_AT_DESC'">N.CREATED_AT DESC</when>
+        </choose>
+        , N.ID DESC
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="selectCount" resultType="long">
+        SELECT COUNT(*)
+        FROM NOTICE N
+        <include refid="searchWhere"/>
+    </select>
+
+    <!-- 공지의 읽음 기록(NOTICE_READ)을 모두 삭제한다. -->
+    <delete id="deleteReadsByNoticeId">
+        DELETE FROM NOTICE_READ WHERE NOTICE_ID = #{noticeId}
+    </delete>
+
+    <!-- 변경 이력 -->
+
+    <insert id="insertHistory">
+        INSERT INTO NOTICE_HISTORY (
+            ID,
+            NOTICE_ID,
+            EDITOR_ID,
+            ACTION,
+            BEFORE_DATA,
+            READ_RESET,
+            CREATED_AT
+        )
+        VALUES (
+            #{id},
+            #{noticeId},
+            #{editorId},
+            #{action},
+            #{beforeData},
+            #{readReset},
+            #{createdAt}
+        )
+    </insert>
+
+    <select id="selectHistoriesByNoticeId" resultType="com.example.lms.notice.repository.dto.NoticeHistoryEntity">
+        SELECT H.ID,
+               H.NOTICE_ID,
+               H.EDITOR_ID,
+               H.ACTION,
+               H.BEFORE_DATA,
+               H.READ_RESET,
+               H.CREATED_AT,
+               U.NAME AS EDITOR_NAME
+        FROM NOTICE_HISTORY H
+        JOIN USERS U ON U.ID = H.EDITOR_ID
+        WHERE H.NOTICE_ID = #{noticeId}
+        ORDER BY H.CREATED_AT DESC, H.ID DESC
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="selectHistoryCountByNoticeId" resultType="long">
+        SELECT COUNT(*)
+        FROM NOTICE_HISTORY
+        WHERE NOTICE_ID = #{noticeId}
+    </select>
+
+    <delete id="deleteHistoriesByNoticeId">
+        DELETE FROM NOTICE_HISTORY WHERE NOTICE_ID = #{noticeId}
+    </delete>
+
+</mapper>

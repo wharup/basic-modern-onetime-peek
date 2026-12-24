@@ -1,0 +1,205 @@
+# lms-api-basic
+
+## 개요
+
+온라인 교육 사이트(LMS) API 서버의 예제 코드이다. 기존 `lms-api-v2`에서 공지 기능만 떼어 내 코드 구조와 규칙을 다듬는 중이다. 여기서 정한 방식을 나중에 다른 기능에 적용한다.
+
+설계 문서는 `D:\11_집필\261213_예제기능설계`에 있다(GitHub `wharup/example-lms-doc-test`, 이 코드는 `wharup/example-lms-test`). 둘은 별도 저장소이다. API는 `04. API 정의서.md`, 엔티티는 `03. 엔티티 정의서.md`를 따른다. 공지는 API 정의서 5장 ⑳~㉙와 ㊱(삭제)이고, 오류 응답은 1.3, 접근 제어 원칙은 6.2, 권한 코드는 6.3이다. API의 요청, 응답, 오류 코드를 변경하면 정의서도 함께 수정한다.
+
+## 기술 구성
+
+- Java 25, Spring Boot 4.2, Gradle
+- MyBatis(매퍼 인터페이스와 XML), H2 인메모리(PostgreSQL 모드), 운영 DB는 PostgreSQL
+- Spring Security(JWT 리소스 서버, 메서드 보안), Bean Validation, Jackson 3(`tools.jackson`), springdoc, Lombok
+- 기본키는 UUIDv7, 시각은 `Instant`(DB는 `TIMESTAMP WITH TIME ZONE`). 요청은 오프셋을 포함한 ISO 8601로 받고 응답은 UTC(`Z`)로 낸다. 서버는 JVM이나 Jackson의 시간대를 정하지 않는다
+
+## 명령
+
+- 테스트: `./gradlew test --console=plain`
+- 테스트가 끝나면 `./gradlew --stop`으로 데몬을 내린다.
+- 전체 컨텍스트를 띄우는 테스트(`@SpringBootTest`)는 테스트마다 다른 H2 DB 이름을 준다. 같은 JVM에서 인메모리 DB를 공유하므로 이름이 같으면 스키마 생성이 충돌한다.
+
+## 패키지 구조
+
+```
+com.example.lms
+├─ common
+│   ├─ error           오류 코드, 예외, 오류 응답
+│   ├─ paging          페이지, 정렬
+│   ├─ validation      검증 애너테이션과 그 검사
+│   ├─ web             예외 처리, 요청의 언어와 시간대, API 문서
+│   └─ util            JSON, UUID
+├─ security    인증, 현재 사용자, 권한 확인
+├─ identity    사용자, 역할 (다른 모듈이 참조하는 부분만)
+├─ classes     차수 (다른 모듈이 참조하는 부분만)
+└─ notice
+    ├─ common          오류 코드, 권한 상수, 예외
+    ├─ rest            Controller
+    ├─ service         Service, 접근 판단
+    │   └─ dto         요청, 응답 DTO, 정렬 enum
+    └─ repository      매퍼
+        └─ dto         엔티티, 조회 결과, 조회 조건, enum
+```
+
+`common` 바로 아래에는 클래스를 두지 않는다. 요청 DTO에 붙이는 검증 애너테이션과 그 검사 클래스는 정렬에 관한 것(`SortOptions`)도 `validation`에 둔다. 정렬 값을 검사해 enum으로 변환하는 `SortValidator`는 애너테이션의 검사 클래스가 아니므로 `paging`에 둔다.
+
+매퍼 XML은 `resources/mapper/{모듈}`에, 메시지는 `resources/messages`에 둔다.
+
+## Controller와 Service
+
+- Controller는 요청을 받아 Service에 넘기고 API 문서를 적는 일만 한다. 검증, 접근 제어, 업무 규칙은 Service에 둔다.
+- Service는 API의 묶음에 맞춰 나눈다. 공지는 관리(`NoticeService`, `/notices`)와 게시된 공지(`PublishedNoticeService`, `/published-notices`)로 나뉘고 Controller도 같은 단위로 나눈다. 다만 Controller는 경로를 따른다. 읽음 처리(`POST /notices/{noticeId}/notice-reads`)는 경로가 `/notices` 아래라 `NoticeController`에 있고 `PublishedNoticeService.markRead`를 부른다.
+- Service의 공개 메서드는 밖에서 들어오는 입구이다. 같은 클래스 안에서 공개 메서드끼리 부르지 않는다. 프록시를 거치지 않아 권한, 검증, 트랜잭션이 적용되지 않기 때문이다. 공통 로직은 private 메서드로 뺀다.
+- Controller 메서드의 파라미터는 경로의 ID를 빼면 요청 객체 하나로 받는다. Service는 Controller가 받은 요청 객체를 그대로 받는다.
+- DTO와 엔티티는 record가 아니라 class로 정의한다.
+- 응답 DTO 이름은 `{Entity}Response`, 목록 응답은 `PageResponse<T>`(필드 `items`)이다.
+- DTO는 값만 담는다. 다른 객체로 변환하거나 다른 객체에서 생성하는 메서드(`from`, `to~`)를 두지 않는다. 그래서 DTO는 엔티티나 보조 클래스를 알지 않는다. 엔티티를 응답으로 변환하는 일은 Service의 private static 메서드 `toResponse`가 하고(`NoticeService.toResponse(notice)`, 이력은 `toHistoryResponse(history)`), 요청을 조회 조건으로 변환하는 일은 `createQueryCriteria`가 한다. 응답 DTO에는 `@AllArgsConstructor`를 붙이지 않고 setter로 채운다.
+
+## 요청의 맥락
+
+요청에 딸려 오는 정보는 두 클래스가 나누어 제공한다. 둘 다 빈이 아니라 static 메서드로 쓴다. 요청마다의 값은 스프링이 스레드에 묶어 둔 곳(`SecurityContextHolder`, `LocaleContextHolder`)에서 읽는다.
+
+- `RequestContextUtil`(`common.web`): 화면이 보낸 상태. 시간대(`getTimeZone()`)이다.
+- `UserContextUtil`(`security`): API를 요청한 사용자. `getCurrentUser()`, `getCurrentUserId()`이다. 스프링 시큐리티의 인증 정보는 여기서만 읽는다.
+
+그 사용자가 할 수 있는지는 요청의 맥락이 아니라 판단이며, 아래 "접근 제어"의 `PermissionChecker`와 `{Entity}AccessChecker`가 한다. 현재 사용자가 누구인지는 그 둘에 묻지 않는다.
+
+## 보조 클래스
+
+Service가 주입받는 것은 자기 모듈의 매퍼, 다른 모듈의 Service, 자기 모듈의 `{Entity}AccessChecker`뿐이다. 그 밖의 보조 클래스는 static 메서드로 쓴다.
+
+- 요청의 맥락: `RequestContextUtil`, `UserContextUtil`
+- 권한 확인: `PermissionChecker`(`security`). `@RequirePermission`이 거부되었을 때 쓰인다.
+- 다른 모듈의 데이터는 그 모듈의 Service로 읽는다. 어떤 사용자가 그 차수의 운영자인지는 `ClassService.isOperator(classId, userId)`로 묻는다. 누구에 대해 묻는지는 묻는 쪽이 넘기며, 그 Service는 현재 사용자를 읽지 않는다. 그 Service의 권한 확인이 그대로 적용된다. 판단만 필요하면 대상을 통째로 읽어 안을 들여다보지 않고 판단을 묻는 메서드를 쓴다.
+- 다만 이름처럼 화면에 표시하기만 하는 값은 조회 SQL에서 그 테이블을 조인해 함께 읽는다. 변경 이력의 수정자 이름은 `selectHistoriesByNoticeId`가 `users`를 조인해 읽고 `NoticeHistoryEntity.editorName`에 담는다. ID를 모아 다시 읽지 않는다. 조인으로 읽는 것은 표시용 값뿐이고, 판단에 쓰는 값은 그 모듈의 Service에 묻는다.
+- 인증에 쓰는 사용자 정보의 조회(`loadCurrentUser`)는 `UserContextUtil`에 함께 둔다.
+- JSON: `JsonUtil`. 코드 안에서 값을 JSON 문자열로 저장하거나 읽을 때 쓴다(이력의 스냅샷). API의 요청과 응답을 변환하는 `JsonMapper` 빈과는 별개이다.
+- 이름만으로 무엇인지 모호한 static 클래스에는 `Util`을 붙인다. `Checker`, `Validator`처럼 하는 일이 이름에 있으면 붙이지 않는다.
+- 이 클래스들은 테스트에서 목으로 대체할 수 없으므로, 현재 사용자는 `SecurityContextHolder`에 넣고 끝난 뒤에 제거한다(`NoticeServiceTest`).
+
+## 접근 제어
+
+권한 확인과 데이터 접근 확인은 서로 독립이며 따로 표현한다.
+
+- 권한: Service의 모든 공개 메서드에 `@RequirePermission(NoticePermissions.X)`를 붙인다. 사용자가 가진 모든 역할의 권한을 합쳐서 판단하며 역할은 따지지 않는다. 권한 문자열은 모듈의 상수 클래스에 두고 직접 적지 않는다.
+- 데이터 접근: 접근 판단은 `{Entity}AccessChecker`가 한다. 공지는 `NoticeAccessChecker`(`notice.service`)이다. 다른 모듈의 Service에 물어야 하므로 빈이고, 그 대상을 가진 모듈에 둔다. 다른 기능이 생기면 그 모듈에 같은 역할의 클래스를 둔다.
+- 판단 메서드는 boolean만 반환하고 응답은 Service의 본문이 던진다. 메서드 본문에서 대상을 읽은 뒤 확인한다(`if (!noticeAccessChecker.canRead(notice)) throw NoticeExceptions.notFound(noticeId)`). 조회용 `canRead(notice)`와 변경용 `canWrite(notice)`로 나눈다. 읽을 수 있는 범위와 수정할 수 있는 범위가 다른 대상이 많기 때문이다. 공지는 두 범위가 같다. 어느 쪽이든 범위 밖이면 같은 404를 쓴다. 판단 메서드는 대상을 그대로 받아, 무엇으로 판단하는지(공지의 차수 ID)를 호출하는 쪽이 몰라도 되게 한다.
+- 작성은 아직 대상이 없으므로 작성할 곳에 작성할 수 있는지를 `canCreate(classId)`로 묻는다. 작성할 수 없으면 전체 공지든 차수든 같은 403이다(`NOTICE_CREATE_FORBIDDEN`, `NoticeExceptions.createForbidden(classId)`). 왜 작성할 수 없는지를 본문이 다시 따져 응답을 선택하지 않는다. 없는 차수도 운영하는 차수가 아니므로 같은 403이라 차수의 존재 여부는 드러나지 않는다. 판단은 다른 모듈에 묻더라도 응답은 묻는 쪽이 본문에서 던진다. 목록은 조회 조건을 현재 사용자의 범위로 한정한다.
+- 역할을 직접 확인하는 것은 전체 범위 판단뿐이다(`noticeAccessChecker.isNoticeManager()`). 담당 범위는 담당자로 지정되어 있는지만 확인하며, 그 대상을 가진 모듈의 Service에 묻는다(`classService.isOperator(classId, currentUserId)`). 담당자가 어떻게 저장되어 있는지는 그 모듈만 안다. 차수의 운영자와 강사는 각각 여러 명일 수 있고(`class_staff`), 그 가운데 한 명이면 담당이다.
+- 권한이 없으면 403(`COMMON_FORBIDDEN`, `details.permission`)이다.
+- 권한은 있지만 범위 밖이면 대상이 없을 때와 동일한 404 오류를 반환한다. 응답으로 대상의 존재 여부가 드러나지 않게, 두 경우 모두 같은 메서드(`NoticeExceptions.notFound(noticeId)`)로 예외를 생성한다. 모듈의 Service가 던지는 예외는 한 곳에서만 쓰더라도 모두 `{모듈}.common`의 `{Entity}Exceptions`(static)가 생성하고(`notFound`, `invalidState`, `createForbidden`, `notDraft(notice)`, `alreadyArchived`), 던지는 일은 Service의 본문이 한다. Service에서 `new ApiException`을 직접 쓰지 않는다. 오류 코드와 `details`의 이름은 `{Entity}Exceptions`만 안다.
+- `@RequirePermission`은 스프링 메서드 보안(`@PreAuthorize` 메타 애너테이션)으로 처리한다.
+
+## 검증
+
+- 요청 객체의 검증은 Service에서 한다. 클래스에 `@Validated`, 요청 객체 파라미터에 `@Valid`를 붙인다. Controller에는 `@Valid`를 붙이지 않는다. 다른 모듈이 Service를 직접 불러도 검증되게 하려는 것이다.
+- Service의 공개 메서드가 받는 ID 파라미터(`UUID noticeId`, `UUID classId`)에는 `@NotNull`을 붙인다. 다른 모듈이 null을 넘기면 "찾지 못함"(404)이 아니라 검증 오류(400, 필드는 파라미터 이름, 사유 코드 `COMMON_NOT_NULL`)가 된다. 기능마다 Service 테스트가 null을 넘겨 확인한다(`NoticeServiceTest.공지_ID가_null이면_입력_오류이다`).
+- 실행 순서는 권한 확인, 요청 객체 검증, 데이터 접근 확인, 업무 규칙 검증이다.
+- 형식 오류(타입 불일치, 읽을 수 없는 본문)는 Controller 단계에서 난다. 어디서 나든 오류 응답의 형식은 같다.
+- 요청 객체의 두 필드 사이의 순서(기간의 시작과 끝)는 요청 DTO 클래스에 `@Ordered(first, second)`를 붙여 검사한다. 같은 값도 막으려면 `strict = true`를 준다. 위반은 `second` 필드의 오류이고 사유 코드는 `COMMON_ORDERED`이다. 클래스에 붙이는 검증 애너테이션은 이것 하나만 쓴다.
+- 저장된 상태에 따른 규칙은 본문에서 검사하고 `{Entity}Exceptions`가 생성한 예외를 던진다(`if (!notice.isDraft()) throw NoticeExceptions.notDraft(notice)`).
+
+## 변경 이력
+
+- 공지의 이력(`notice_history`)에는 변경 전의 공지를 남긴다. 변경 후를 쌓는 방식은 검토했으나 쓰지 않는다. 작성은 이력을 남기지 않는다. 누가 언제 작성했는지는 공지(`author_id`, `created_at`)에 있기 때문이다.
+- 순서는 저장한 뒤에 이력을 넣는다. 그래서 값을 변경하기 전에 `String before = toSnapshot(notice)`로 잡아 두고, 저장한 뒤 `insertHistory(noticeId, action, before, readReset)`에 이력의 종류(`NoticeHistoryAction.UPDATE`, `PUBLISH`, `ARCHIVE`)와 함께 넘긴다. 종류마다 감싸는 메서드는 두지 않는다.
+- 수정, 게시, 보관의 공개 메서드는 같은 모양이다. 스냅샷을 잡고, 저장하고, 변경된 행이 0이면 `NoticeExceptions.invalidState`를 던지고, 이력을 넣는다. 이 흐름을 private 메서드로 감추지 않는다.
+- 스냅샷은 엔티티를 그대로 JSON으로 변환한 것이다(`JsonUtil.toJson(notice)`). 필드를 하나씩 나열하지 않으므로 엔티티의 필드 이름이 곧 저장되는 키이고 이력 응답의 `beforeData`의 키이다. `NoticeServiceTest`가 수정 이력에 변경 전이 남는지와 키를 확인하고, 게시와 보관이 이력을 남기는지도 확인한다.
+
+## 오류
+
+- 응답은 `{code, message, details, errors[]}`이다. `errors[]`는 검증 실패일 때만 있고 항목은 `{field, value, code, reason}`이다.
+- 오류 코드는 영역 접두어(`COMMON_`, `NOTICE_`)로 시작하는 enum 이름이며 모듈마다 enum을 둔다. HTTP 상태는 기본 400이고 필요한 코드만 따로 정한다. 409는 쓰지 않는다.
+- 메시지는 `messages/{영역}[_en].properties`에 코드 이름으로 둔다. 기본은 한국어이고 `Accept-Language`를 따른다. `{이름}` 자리는 `details`의 값으로 채운다.
+- 대상을 찾지 못하면 찾으려던 ID를 `details`에 담는다(`ApiException.notFound("noticeId", noticeId)`).
+- 예외를 응답으로 변환하는 일은 `GlobalExceptionHandler` 한 곳에서 한다.
+
+## 조회와 매퍼
+
+- 공지의 매퍼는 `NoticeMapper`(관리)와 `PublishedNoticeMapper`(게시된 공지의 조회와 읽음 기록)이다.
+- 단건 조회 매퍼는 엔티티를 그대로 반환한다(`Optional`을 쓰지 않는다). Service에서 `if (notice == null)`로 확인하고 예외를 던진다. Service의 private 메서드 가운데 없을 때 예외를 던지는 것에는 `OrThrow`를 붙인다(`NoticeService.findNoticeOrThrow`).
+- 매퍼의 메서드 이름은 SQL의 동사로 시작한다(`select~`, `insert~`, `update~`, `delete~`). 목록은 `selectList`, 건수는 `selectCount`, 단건은 `selectById`처럼 쓰고, `select~`는 없으면 null이나 빈 목록을 반환한다. Controller와 Service는 업무의 말을 쓰고(`search`, `get`, `create`, `update`, `publish`) 둘의 메서드 이름은 같게 한다.
+- 단건 조회는 ID와 필요한 값만 파라미터로 받는다. 검색 조건 객체를 넘기지 않는다.
+- 목록 조회는 검색 조건을 조건 객체(`NoticeQueryCriteria`, `PublishedNoticeQueryCriteria`)로 묶는다. 페이지와 정렬(`PageQuery`)도 조건 객체의 `page`에 담아 매퍼에는 조건 객체 하나만 넘긴다. 건수 조회는 같은 객체를 받고 `page`는 보지 않는다. 조건 객체가 없는 목록(변경 이력)은 `PageQuery`를 따로 받는다.
+- 정렬은 API마다 허용하는 조합을 enum(`SortOption` 구현)으로 정하고 매퍼 XML의 `<choose>`로 처리한다. 허용하는지는 요청 DTO의 `sort` 필드에 붙인 `@SortOptions(enum)`이 다른 검증과 같은 시점(`@Valid`)에 검사하고, 위반의 사유 코드는 `COMMON_SORT_NOT_ALLOWED`이다. `PageQuery.of`는 검증을 통과한 값을 enum으로 변환한다.
+- 조회 전용 결과 객체(`PublishedNoticeEntity`)는 테이블 엔티티를 상속하지 않고 필요한 필드만 둔다. 이름에는 동일하게 `Entity`를 붙이며 저장에는 쓰지 않는다.
+- SQL은 매퍼 XML, 스키마, 테스트 어디서나 키워드와 테이블, 컬럼, 별칭을 모두 대문자로 쓴다. SELECT와 INSERT의 컬럼, VALUES는 한 줄에 하나씩 적고, 간단한 서브쿼리는 한 줄로 쓴다.
+- 매퍼의 메서드는 XML의 SQL 하나와 일대일이다. 매퍼에 default 메서드로 코드를 두지 않는다. 수정 일시를 넣거나 조회했을 때의 상태를 잡아 두는 일은 Service의 private 메서드가 한다(`NoticeService.update(request, notice)`, `updateStatus(notice, to)`).
+- 공지의 저장은 `NoticeMapper.update(notice, expectedStatus)` 하나이다. 내용, 상태, 수정 일시를 함께 저장하고, 공지를 조회했을 때의 상태(`expectedStatus`)와 지금의 상태가 다르면 한 행도 변경하지 않는다. 작성자와 대상(차수)은 저장하지 않는다.
+- 쓰지 않는 엔티티와 매퍼 메서드는 남겨 두지 않는다.
+
+## 이름
+
+- 불리언에는 JSON과 DTO의 필드, DB 컬럼 모두 `is`를 붙이지 않는다(`pinned`, `popup`, `read`). 컬럼과 필드의 이름이 표기(`start_at`, `startAt`)만 다르면 MyBatis가 맞추므로 매퍼 XML에 `resultMap`을 두지 않고 `resultType`을 쓴다.
+- 현재 사용자를 가리킬 때 `me` 대신 `currentUser`, `currentUserId`를 쓴다.
+- 접미어로 층을 구분한다. Service가 주고받는 것은 `Request`, `Response`이고, 매퍼에 넘기는 조회 조건은 `{Entity}QueryCriteria`, 매퍼와 주고받는 데이터는 `{이름}Entity`이다(`NoticeEntity`). enum에는 붙이지 않는다.
+- 클래스가 이미 말해 주는 것은 메서드와 필드의 이름에서 뺀다. Service의 주 대상은 이름에 넣지 않고(`search`, `get`, `toResponse`), 그 밖의 대상만 적는다(`searchHistories`, `toHistoryResponse`). 주입받는 매퍼가 하나면 `mapper`라고 쓰고, 둘 이상이면 구분되게 쓴다.
+- 클래스 이름에 `Row`, `Dto`, `Vo` 같은 접미어를 붙이지 않는다.
+- 요청 DTO는 `{Entity}{동작}Request`, 검색 요청은 `{Entity}SearchRequest`이다.
+- 주석, 테스트 이름, 문서의 문장에는 개발자에게 익숙한 용어를 쓴다(조회, 수정, 변경, 삭제, 작성, 반환, 응답). 요청을 받아들이지 않는 경우는 "거부한다"나 "오류로 응답한다"가 아니라 "오류를 반환한다"로 쓴다. 공지의 `DRAFT` 상태는 "작성 중인 공지"라고 쓰고 "초안"과 "노출"은 쓰지 않는다.
+- 용어는 설계 문서를 따른다. 차수는 `Class`(`ClassService`, `ClassMapper`), 차시는 `Lesson`이다. 변수 이름은 자바의 예약어를 피해 `courseClass`로 쓴다.
+
+## 요청 DTO의 기본값
+
+- 생략할 수 있는 불리언은 기본형 `boolean`으로 두어 생략하면 false가 되게 한다.
+- PUT은 전체 교체이다. API 요청 시 누락된 선택 필드는 기본값이나 null로 저장한다.
+- 요청 DTO에는 `@AllArgsConstructor`를 붙이지 않는다. Jackson이 그 생성자를 골라 쓰면 기본값이 무시된다.
+
+## 요청의 언어와 시간대
+
+- 화면의 현재 언어와 시간대는 모든 요청의 헤더로 받는다. 언어는 `Accept-Language`, 시간대는 `X-Time-Zone`(IANA 시간대 ID)이다. 요청 DTO에는 넣지 않는다.
+- 시간대는 `RequestContextUtil.getTimeZone()`으로 읽는다. Service에서 `LocaleContextHolder`를 직접 쓰거나 시간대를 상수로 적지 않는다. 헤더를 읽는 일은 `RequestLocaleContextResolver`가 한다.
+- 헤더가 없을 때의 기본값은 언어는 한국어(`MessageConfig`), 시간대는 `application.yml`의 `app.default-time-zone`이다. `MessageConfig`가 시작할 때 이 값을 `LocaleContextHolder`의 기본 시간대로 넣는다. 요청 밖(배치 등)에서 불러도 기본 시간대이다.
+- 기본 시간대는 전역 값이다. `MessageConfig`가 실행되지 않은 곳(전체 컨텍스트를 띄우지 않는 테스트)에서는 JVM의 시간대가 사용되므로 테스트에서 직접 설정하고, 다른 테스트가 사용하므로 삭제하지 않는다.
+- 날짜(`yyyy-MM-dd`)로 받는 조회 기간은 요청 시간대 기준의 하루(0시~24시)로 변환한다. 일시는 시점(`Instant`)이라 시간대와 무관하다.
+- `X-Time-Zone`의 값이 시간대 ID가 아니면 시간대를 읽는 시점에 400(`COMMON_TYPE_MISMATCH`, 필드 `X-Time-Zone`)이다.
+- 두 헤더는 `CommonRequestHeadersCustomizer`가 모든 API의 문서에 넣는다.
+
+## API 문서
+
+- springdoc 애너테이션으로 적는다. 설명은 "~한다"로 쓴다.
+- 태그는 Controller 클래스의 `@Tag`로 준다.
+- 공통 오류(400, 401, 403, 404)는 `CommonErrorResponsesCustomizer`가 넣는다. Controller에는 그 API에서만 나는 오류만 적는다.
+
+## 테스트
+
+테스트는 기능을 확인한다. 애너테이션이 붙어 있는지 같은 규칙 준수와 스프링, Jackson의 기본 동작(URL 파라미터의 바인딩, 요청 DTO의 기본값, 트랜잭션의 롤백)은 테스트하지 않는다. 규칙 준수는 나중에 별도의 수단으로 검증한다.
+
+테스트는 다음 묶음으로 나눈다.
+
+- E2E(`{Entity}E2ETest`, 모듈의 최상위 패키지): 인수 테스트이다. API를 호출해 DB까지 이어지는 주 정상 시나리오만 확인한다. 보안 필터는 켜고 DB는 H2를 쓴다. `loadCurrentUser`가 빈 구현이라 토큰 대신 `authentication(...)`으로 사용자를 요청에 넣는다.
+- 매퍼(`{매퍼}Test`, `@MybatisTest`): 매퍼 자체의 기능, 곧 SQL이 거르고 정렬하고 변경하는 것을 확인한다. 변경되지 않는 값의 확인은 줄이되, SELECT에서 컬럼이 빠지면 오류 없이 값만 비므로 모든 필드를 확인하는 테스트를 매퍼마다 하나 둔다.
+- Service(`{Service}Test`): 단위 테스트의 중심이다. 유스케이스의 정상 흐름, 대안 흐름, 예외 흐름을 모두 확인하며 E2E가 확인하는 정상 흐름과 겹쳐도 된다. `@SpringJUnitConfig({ServiceTestConfig.class, ...})`로 권한 확인과 검증의 프록시만 띄우고 DB와 웹은 띄우지 않는다. 매퍼와 다른 모듈의 Service는 `@MockitoBean`으로 대체하고, 접근 판단(`NoticeAccessChecker`)은 실제 클래스를 사용한다. 그래서 권한이 없을 때의 403, 입력 오류의 400, 범위 밖의 404, 업무 규칙을 한 클래스에서 확인한다. 유스케이스마다 `@Nested`와 `@DisplayName`으로 묶는다. 차수는 `ClassServiceTest`가 같은 방식으로 확인한다.
+- 순수 단위: 스프링도 목도 필요 없는 로직(`SortValidatorTest`, `OrderedTest`, `PermissionCheckerTest`, `ErrorCodeTest`)이다.
+- 공통 동작: 모든 API에 걸친 것이다. 일시의 형식과 시간대 헤더(`TimeFormatTest`), 검증 실패와 권한 없음의 오류 응답(`ValidationErrorResponseTest`)은 특정 기능에 의존하지 않도록 테스트용 API를 두고 `common.web`에서 확인한다. 공지의 오류 응답과 API 문서는 Service를 `@MockitoBean`으로 대체하고 MockMvc로 확인한다(`NoticeErrorResponseTest`, `NoticeApiDocsTest`).
+- 테스트 클래스는 자기 기능만 확인한다. `PublishedNotice~Test`는 공지 관리(`Notice`)의 기능을 검증하지 않는다.
+- 테스트 메서드의 이름은 한글 문장으로 쓰고(`보관된_공지는_수정할_수_없다`), 본문은 단계 주석(`//1.`, `//2.`)으로 나눈다.
+- 유스케이스, API, 기능과 테스트의 대응은 `build/test-list/notice-test-summary.html`에 표로 정리한다(git에는 넣지 않는다).
+
+## 작업 방식
+
+- 대화는 존댓말로 한다. 코드 주석과 문서는 "~다"로 쓴다.
+- 커밋은 요청이 있을 때만 한다. 커밋 메시지는 한국어로 쓴다.
+- 사용자가 `NoticeService` 등을 직접 수정하는 중일 수 있다. `// wharup` 주석은 사용자의 메모이므로 삭제하지 않는다. 작업 중인 파일은 필요한 곳만 수정하고, 커밋 전에 내가 하지 않은 변경이 있는지 확인해 알린다.
+- 구조나 이름을 변경하는 제안은 먼저 대화로 방향을 정한 뒤 반영한다.
+- `application.yml`의 비밀번호와 JWT 시크릿은 출력하지 않는다.
+
+## 아직 구현하지 않은 것
+
+- `UserContextUtil`의 사용자 정보 조회(`loadCurrentUser`)가 빈 구현이다. 구현하면 DB를 읽어야 하는데 static 메서드는 매퍼를 주입받을 수 없으므로, 그때 빈으로 되돌릴지 정해야 한다.
+- `ClassService`는 공지가 담당을 묻는 메서드(`isOperator`)만 있다. 차수를 조회하는 API와 Controller, 차수의 엔티티와 응답이 없다. 차수 상세 조회를 구현할 때는 과정 관리자이거나 그 차수의 운영자, 강사인지를 본문에서 확인한다(API 정의서 ②, 6.2).
+- 차수 담당자를 지정하는 API(API 정의서 ⑦)가 없다. `class_staff`는 읽기만 한다.
+- `schema.sql`, `schema-h2.sql`은 원래 `lms-api-v2`의 `scripts/gen_persistence.py`가 엔티티 정의서에서 생성한 것인데, 차수 담당자(`class_staff`)는 이 프로젝트에서 직접 수정했다.
+- 이벤트 발송은 자리만 표시해 두었다.
+- `classes`, `identity`는 공지가 참조하는 부분만 있다.
+- 공지 관리자가 없는 차수를 대상으로 공지를 작성하면 DB의 외래키 오류(400 `COMMON_CONSTRAINT_VIOLATION`)로 끝난다. `canCreate`가 공지 관리자면 차수를 확인하지 않고 true를 반환하기 때문이다.
+
+## 이야기만 하고 정하지 않은 것
+
+제안했지만 반영하지 않았다. 다시 꺼낼 때 처음부터 검토하지 않도록 적어 둔다.
+
+- `PageResponse`의 `@AllArgsConstructor`. 응답 DTO에는 붙이지 않는다는 규칙과 어긋난다.
+- `NoticeQueryCriteria.setPeriod(from, to, timeZone)`. 날짜를 시각으로 변환하는 코드가 조회 조건 객체 안에 있다. "DTO는 값만 담는다"를 조회 조건에도 적용하면 Service로 옮길 후보이다.
+- `NoticeErrorResponseTest`의 403 예시. `get`이 `NOTICE_CREATE_FORBIDDEN`을 던지는 것으로 꾸미는데, 이 오류는 작성에서만 난다. 형식 확인이 목적이라 통과하지만 `create`로 변경하는 것이 맞다.
+- 변환 메서드(`toResponse`)를 별도 클래스로 빼는 것. 지금은 Service마다 하나둘이라 빼지 않는다. 한 응답을 여러 Service가 생성하게 되면 `NoticeConverter`(static, `notice.service`, Service와 같은 단위)로 뺀다. `Mapper`는 MyBatis의 매퍼와 겹쳐 쓰지 않는다.
+- 이력 스냅샷의 JSON을 MyBatis TypeHandler로 읽고 쓰게 해 `NoticeHistoryEntity.beforeData`를 `Map`으로 변경하는 것. Service에서 `JsonUtil`이 빠지지만 H2와 PostgreSQL에서 같게 동작하는지 확인해야 한다.

@@ -1,0 +1,68 @@
+spring:
+  application:
+    name: lms
+  # 오류 메시지. 업무 영역마다 파일을 나눈다. 기본 파일은 한국어이고 _en은 영어이다.
+  messages:
+    basename: messages/common,messages/notice
+    fallback-to-system-locale: false
+  datasource:
+    # H2 인메모리 DB를 PostgreSQL 호환 모드로 사용한다.
+    url: jdbc:h2:mem:lms;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  sql:
+    init:
+      # 인메모리 DB이므로 기동할 때마다 테이블을 생성한다.
+      mode: always
+      schema-locations: classpath:db/schema-h2.sql
+  h2:
+    console:
+      enabled: true
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
+
+mybatis:
+  mapper-locations: classpath:mapper/**/*.xml
+  type-handlers-package: com.example.lms.common.util
+  configuration:
+    map-underscore-to-camel-case: true
+
+# API 문서. 화면은 /swagger-ui.html, 명세는 /v3/api-docs이다.
+springdoc:
+  default-produces-media-type: application/json
+  swagger-ui:
+    tags-sorter: alpha
+    operations-sorter: alpha
+
+app:
+  # 요청에 X-Time-Zone 헤더가 없을 때 쓰는 시간대
+  default-time-zone: Asia/Seoul
+  jwt:
+    # 개발용 기본 키. 운영에서는 환경 변수 APP_JWT_SECRET으로 교체한다.
+    secret: ${APP_JWT_SECRET:dev-only-secret-key-change-me-0123456789abcdef}
+    ttl-minutes: 480
+  seed:
+    enabled: true
+    # 시드 계정 공통 초기 비밀번호(개발용)
+    password: ${APP_SEED_PASSWORD:lms1234!}
+  upload-dir: ./data/uploads
+
+---
+# 실제 PostgreSQL에 연결할 때 쓰는 프로파일 (--spring.profiles.active=postgres)
+spring:
+  config:
+    activate:
+      on-profile: postgres
+  datasource:
+    url: jdbc:postgresql://localhost:5432/lms?stringtype=unspecified
+    username: lms
+    password: ${DB_PASSWORD:}
+  sql:
+    init:
+      # 테이블은 db/schema.sql, db/schema-postgresql.sql을 직접 실행해 생성한다.
+      mode: never
+  h2:
+    console:
+      enabled: false
