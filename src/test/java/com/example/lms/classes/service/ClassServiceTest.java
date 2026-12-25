@@ -78,6 +78,7 @@ import com.example.lms.common.error.CommonErrorCode;
 import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.repository.dto.CourseStatus;
 import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseLessonResponse;
@@ -481,6 +482,13 @@ class ClassServiceTest {
             assertThat(saved.getStatus()).isEqualTo(ClassStatus.DRAFT);
             assertThat(saved.getEnrolledCount()).isZero();
             assertThat(saved.getCreatedBy()).isEqualTo(CURRENT_USER_ID);
+
+            //4. ID와 생성 일시가 채워지고 수정 일시가 생성 일시와 같은지 확인
+            assertThat(saved.getId()).isNotNull();
+            assertThat(saved.getCreatedAt()).isNotNull();
+            assertThat(saved.getUpdatedAt()).isEqualTo(saved.getCreatedAt());
+
+            //5. 저장한 차수를 반환하는지 확인
             assertThat(response.getId()).isEqualTo(saved.getId());
         }
 
@@ -502,9 +510,17 @@ class ClassServiceTest {
                             LessonEntity::getDurationSec, LessonEntity::getContentUrl)
                     .containsExactly(tuple(classId, "1강", 1, 600, "/1.mp4"), tuple(classId, "2강", 2, 300, null));
 
-            //4. 과정 차시와 다른 ID인지 확인
+            //4. 차시마다 과정 차시와 다른 새 ID인지 확인
             assertThat(lessons.getAllValues()).extracting(LessonEntity::getId)
+                    .doesNotContainNull()
+                    .doesNotHaveDuplicates()
                     .doesNotContainAnyElementsOf(course.getLessons().stream().map(CourseLessonResponse::getId).toList());
+
+            //5. 생성 일시가 채워지고 수정 일시가 생성 일시와 같은지 확인
+            assertThat(lessons.getAllValues()).allSatisfy(lesson -> {
+                assertThat(lesson.getCreatedAt()).isNotNull();
+                assertThat(lesson.getUpdatedAt()).isEqualTo(lesson.getCreatedAt());
+            });
         }
 
         @Test
@@ -553,12 +569,14 @@ class ClassServiceTest {
 
             //3. 자리마다 현재 사용자가 지정한 것으로 저장했는지 확인
             UUID classId = savedClass().getId();
-            assertThat(savedStaffs(3))
+            List<ClassStaffEntity> saved = savedStaffs(3);
+            assertThat(saved)
                     .extracting(ClassStaffEntity::getClassId, ClassStaffEntity::getUserId,
                             ClassStaffEntity::getStaffRole, ClassStaffEntity::getAssignedBy)
                     .containsExactlyInAnyOrder(tuple(classId, KIM, ClassStaffRole.OPERATOR, CURRENT_USER_ID),
                             tuple(classId, KIM, ClassStaffRole.INSTRUCTOR, CURRENT_USER_ID),
                             tuple(classId, LEE, ClassStaffRole.INSTRUCTOR, CURRENT_USER_ID));
+            assertThat(saved).extracting(ClassStaffEntity::getAssignedAt).doesNotContainNull();
         }
 
         @Test
@@ -1393,9 +1411,9 @@ class ClassServiceTest {
             assertThat(criteria.getCurrentUserId()).isEqualTo(CURRENT_USER_ID);
             assertThat(criteria.getNow()).isNotNull();
 
-            //3. 상한을 초과하는지 확인할 수 있게 상한보다 한 건 많게 조회했는지 확인
-            assertThat(criteria.getPage())
-                    .isEqualTo(new PageQuery<>(0, ExportFile.MAX_ROWS + 1, ClassSort.CREATED_AT_DESC));
+            //3. 추출의 조회 범위와 기본 정렬로 조회했는지 확인
+            assertThat(criteria.getPage()).isEqualTo(PageQuery.forExport(ClassSort.class));
+            assertThat(criteria.getPage().getSort()).isEqualTo(ClassSort.CREATED_AT_DESC);
         }
 
         @Test
@@ -1564,6 +1582,7 @@ class ClassServiceTest {
     /** 그 상태의 차수를 준비한다. 지금은 신청 기간 안이고 정원 30명에 점유 인원은 없다. */
     private ClassEntity courseClass(ClassStatus status) {
         ClassEntity courseClass = new ClassEntity();
+        courseClass.setId(UuidV7.next());
         courseClass.setCourseId(UUID.randomUUID());
         courseClass.setCohortName("1기");
         courseClass.setTitle("스프링 기초");
@@ -1572,8 +1591,10 @@ class ClassServiceTest {
         courseClass.setApplyStartAt(APPLY_START_AT);
         courseClass.setApplyEndAt(APPLY_END_AT);
         courseClass.setCapacity(30);
+        courseClass.setMinProgressRate(new BigDecimal("80.00"));
         courseClass.setStartDate(START_DATE);
         courseClass.setEndDate(END_DATE);
+        courseClass.setCreatedAt(APPLY_START_AT);
         courseClass.setUpdatedAt(APPLY_START_AT);
         when(classMapper.selectById(courseClass.getId())).thenReturn(courseClass);
         return courseClass;

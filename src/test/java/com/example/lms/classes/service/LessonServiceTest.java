@@ -60,6 +60,7 @@ import com.example.lms.common.error.ErrorMessages;
 import com.example.lms.common.file.ImportMode;
 import com.example.lms.common.file.ImportResult;
 import com.example.lms.common.file.ImportResult.RowError;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Roles;
@@ -70,8 +71,8 @@ import jakarta.validation.ConstraintViolationException;
  * 차시의 기능을 유스케이스별로 묶어 확인한다. 매퍼는 목으로 대체하고, Service가 매퍼에 무엇을 넘기고 응답에 무엇을 담는지를 확인한다.
  * 권한 확인과 검증도 실제로 동작한다({@link ServiceTestConfig}).
  */
-@SpringJUnitConfig({ServiceTestConfig.class, LessonService.class, ClassAccessChecker.class, ErrorMessages.class,
-        LessonServiceTest.Config.class})
+@SpringJUnitConfig({ServiceTestConfig.class, LessonService.class, ClassAccessChecker.class,
+        LessonImportValidator.class, ErrorMessages.class, LessonServiceTest.Config.class})
 class LessonServiceTest {
 
     /** 행별 오류의 문장은 실제 메시지 파일에서 읽는다. */
@@ -255,7 +256,12 @@ class LessonServiceTest {
                 assertThat(saved.getDurationSec()).isEqualTo(600);
                 assertThat(saved.getContentUrl()).isEqualTo("/3.mp4");
 
-                //3. 저장한 차시의 ID를 반환하는지 확인
+                //3. ID와 생성 일시가 채워지고 수정 일시가 생성 일시와 같은지 확인
+                assertThat(saved.getId()).isNotNull();
+                assertThat(saved.getCreatedAt()).isNotNull();
+                assertThat(saved.getUpdatedAt()).isEqualTo(saved.getCreatedAt());
+
+                //4. 저장한 차시의 ID를 반환하는지 확인
                 assertThat(response.getLessonId()).isEqualTo(saved.getId());
             }
         }
@@ -572,12 +578,20 @@ class LessonServiceTest {
                     importRequest("commit", "1강,1,600,/1.mp4", "2강,2,300,"));
 
             //2. 행마다 그 차수의 차시로 저장했는지 확인. 빈 콘텐츠 경로는 null이다
-            assertThat(savedLessons(2))
+            List<LessonEntity> saved = savedLessons(2);
+            assertThat(saved)
                     .extracting(LessonEntity::getClassId, LessonEntity::getTitle, LessonEntity::getSortOrder,
                             LessonEntity::getDurationSec, LessonEntity::getContentUrl)
                     .containsExactly(tuple(classId, "1강", 1, 600, "/1.mp4"), tuple(classId, "2강", 2, 300, null));
 
-            //3. 생성한 건수가 담겼는지 확인
+            //3. 행마다 새 ID와 생성 일시가 채워지고 수정 일시가 생성 일시와 같은지 확인
+            assertThat(saved).extracting(LessonEntity::getId).doesNotContainNull().doesNotHaveDuplicates();
+            assertThat(saved).allSatisfy(lesson -> {
+                assertThat(lesson.getCreatedAt()).isNotNull();
+                assertThat(lesson.getUpdatedAt()).isEqualTo(lesson.getCreatedAt());
+            });
+
+            //4. 생성한 건수가 담겼는지 확인
             assertThat(result.getMode()).isEqualTo(ImportMode.COMMIT);
             assertThat(result.getTotalRows()).isEqualTo(2);
             assertThat(result.getCreatedCount()).isEqualTo(2);
@@ -758,6 +772,7 @@ class LessonServiceTest {
 
     private ClassEntity courseClass(ClassStatus status) {
         ClassEntity courseClass = new ClassEntity();
+        courseClass.setId(UuidV7.next());
         courseClass.setStatus(status);
         when(classMapper.selectById(courseClass.getId())).thenReturn(courseClass);
         return courseClass;
@@ -766,6 +781,7 @@ class LessonServiceTest {
     /** 재생 시간이 600초인 차시를 준비한다. */
     private LessonEntity lesson(UUID classId, int sortOrder) {
         LessonEntity lesson = new LessonEntity();
+        lesson.setId(UuidV7.next());
         lesson.setClassId(classId);
         lesson.setTitle(sortOrder + "강");
         lesson.setSortOrder(sortOrder);

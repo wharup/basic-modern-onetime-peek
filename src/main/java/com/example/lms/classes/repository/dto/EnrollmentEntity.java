@@ -4,8 +4,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -15,7 +13,7 @@ import lombok.Setter;
 public class EnrollmentEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 수강생 */
     private UUID userId;
@@ -24,7 +22,7 @@ public class EnrollmentEntity {
     private UUID classId;
 
     /** APPLIED, WAITING, ENROLLED, COMPLETED, EXPIRED, CANCELED */
-    private EnrollmentStatus status = EnrollmentStatus.APPLIED;
+    private EnrollmentStatus status;
 
     /** 대기 순번(1 이상). 대기 중이 아니면 null */
     private Integer waitingNo;
@@ -39,13 +37,13 @@ public class EnrollmentEntity {
     private String cancelReason;
 
     /** 진도율(0~100). 차시가 완료될 때 갱신한다 */
-    private BigDecimal progressRate = new BigDecimal("0.00");
+    private BigDecimal progressRate;
 
     /** 수료 여부 */
     private boolean completed;
 
     /** 신청 일시 */
-    private Instant appliedAt = Instant.now();
+    private Instant appliedAt;
 
     /** 승인 일시 */
     private Instant approvedAt;
@@ -60,7 +58,7 @@ public class EnrollmentEntity {
     private Instant completedAt;
 
     /** 수정 일시 */
-    private Instant updatedAt = Instant.now();
+    private Instant updatedAt;
 
     // 상태를 묻는 메서드이다.
 

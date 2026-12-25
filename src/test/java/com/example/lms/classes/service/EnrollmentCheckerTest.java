@@ -22,6 +22,7 @@ import com.example.lms.classes.repository.EnrollmentMapper;
 import com.example.lms.classes.repository.dto.ClassEntity;
 import com.example.lms.classes.repository.dto.EnrollmentEntity;
 import com.example.lms.classes.repository.dto.EnrollmentStatus;
+import com.example.lms.common.util.UuidV7;
 
 import jakarta.validation.ConstraintViolationException;
 
@@ -145,12 +146,15 @@ class EnrollmentCheckerTest {
     /** 수료 최소 진도율이 80%인 새 차수의 수강 건을 준비한다. */
     private EnrollmentEntity enrollment(UUID userId, EnrollmentStatus status) {
         ClassEntity courseClass = new ClassEntity();
+        courseClass.setId(UuidV7.next());
         courseClass.setMinProgressRate(new BigDecimal("80.00"));
         when(classMapper.selectById(courseClass.getId())).thenReturn(courseClass);
         EnrollmentEntity enrollment = new EnrollmentEntity();
+        enrollment.setId(UuidV7.next());
         enrollment.setUserId(userId);
         enrollment.setClassId(courseClass.getId());
         enrollment.setStatus(status);
+        enrollment.setProgressRate(new BigDecimal("0.00"));
         when(enrollmentMapper.selectById(enrollment.getId())).thenReturn(enrollment);
         return enrollment;
     }

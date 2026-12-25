@@ -149,8 +149,8 @@
                 AND C.ID IN (SELECT S.CLASS_ID FROM CLASS_STAFF S WHERE S.USER_ID = #{staffUserId})
             </if>
             <if test="keyword != null and !keyword.isBlank()">
-                <bind name="keywordPattern" value="'%' + keyword.trim().toLowerCase() + '%'"/>
-                AND LOWER(C.TITLE) LIKE #{keywordPattern}
+                <bind name="keywordPattern" value="@com.example.lms.common.util.LikeUtil@contains(keyword)"/>
+                AND LOWER(C.TITLE) LIKE #{keywordPattern} ESCAPE '\'
             </if>
             <if test="status != null">AND C.STATUS = #{status}</if>
             <if test="courseId != null">AND C.COURSE_ID = #{courseId}</if>

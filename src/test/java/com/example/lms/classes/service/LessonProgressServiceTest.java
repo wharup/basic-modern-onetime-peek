@@ -58,6 +58,8 @@ import com.example.lms.common.error.ApiException.FieldViolation;
 import com.example.lms.common.error.CommonErrorCode;
 import com.example.lms.common.error.ErrorCode;
 import com.example.lms.common.file.ExportFile;
+import com.example.lms.common.paging.PageQuery;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Roles;
@@ -206,9 +208,16 @@ class LessonProgressServiceTest {
             assertThat(created.getValue().getLessonId()).isEqualTo(lesson.getId());
             assertThat(created.getValue().getLastPositionSec()).isEqualTo(40);
             assertThat(created.getValue().getWatchedSec()).isZero();
+            assertThat(created.getValue().getWatchedMap()).isEmpty();
+            assertThat(created.getValue().isCompleted()).isFalse();
             assertThat(created.getValue().getLastHeartbeatAt()).isNotNull();
 
-            //3. 저장한 값과 지금의 진도율을 반환하는지 확인
+            //3. ID와 생성 일시가 채워지고 수정 일시가 생성 일시와 같은지 확인
+            assertThat(created.getValue().getId()).isNotNull();
+            assertThat(created.getValue().getCreatedAt()).isNotNull();
+            assertThat(created.getValue().getUpdatedAt()).isEqualTo(created.getValue().getCreatedAt());
+
+            //4. 저장한 값과 지금의 진도율을 반환하는지 확인
             assertResponse(response, 40, 0, false, "25.00");
             assertNotCompleted(events);
         }
@@ -446,7 +455,7 @@ class LessonProgressServiceTest {
             first.setCompleted(true);
             first.setCompletedAt(Instant.parse("2026-01-01T00:00:00Z"));
             LessonProgressExportEntity second = exportProgress(2);
-            when(lessonProgressMapper.selectExportList(classId, ExportFile.MAX_ROWS + 1))
+            when(lessonProgressMapper.selectExportList(classId, PageQuery.forExport()))
                     .thenReturn(List.of(first, second));
 
             //2. 추출
@@ -483,7 +492,7 @@ class LessonProgressServiceTest {
                     CommonErrorCode.COMMON_NOT_ALLOWED_VALUE);
 
             //2. 상한보다 한 행 많으면 오류를 반환하는지 확인
-            when(lessonProgressMapper.selectExportList(classId, ExportFile.MAX_ROWS + 1))
+            when(lessonProgressMapper.selectExportList(classId, PageQuery.forExport()))
                     .thenReturn(Collections.nCopies(ExportFile.MAX_ROWS + 1, exportProgress(1)));
             assertFormatViolation(
                     () -> lessonProgressService.exportByClass(classId, new LessonProgressExportRequest()),
@@ -513,6 +522,7 @@ class LessonProgressServiceTest {
 
         private UUID courseClass() {
             ClassEntity courseClass = new ClassEntity();
+            courseClass.setId(UuidV7.next());
             courseClass.setStatus(ClassStatus.OPEN);
             when(classMapper.selectById(courseClass.getId())).thenReturn(courseClass);
             return courseClass.getId();
@@ -562,6 +572,7 @@ class LessonProgressServiceTest {
 
     private EnrollmentEntity enrollment(UUID userId, EnrollmentStatus status) {
         EnrollmentEntity enrollment = new EnrollmentEntity();
+        enrollment.setId(UuidV7.next());
         enrollment.setUserId(userId);
         enrollment.setClassId(UUID.randomUUID());
         enrollment.setStatus(status);
@@ -571,6 +582,7 @@ class LessonProgressServiceTest {
 
     private LessonEntity lesson(UUID classId, int sortOrder, int durationSec) {
         LessonEntity lesson = new LessonEntity();
+        lesson.setId(UuidV7.next());
         lesson.setClassId(classId);
         lesson.setTitle(sortOrder + "강");
         lesson.setSortOrder(sortOrder);
@@ -583,6 +595,7 @@ class LessonProgressServiceTest {
     private static LessonProgressEntity progress(EnrollmentEntity enrollment, LessonEntity lesson, int positionSec,
             int watchedSec) {
         LessonProgressEntity progress = new LessonProgressEntity();
+        progress.setId(UuidV7.next());
         progress.setEnrollmentId(enrollment.getId());
         progress.setLessonId(lesson.getId());
         progress.setLastPositionSec(positionSec);

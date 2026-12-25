@@ -47,6 +47,7 @@ import com.example.lms.common.file.CsvUtil;
 import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.common.web.RequestContextUtil;
 import com.example.lms.course.repository.dto.CourseStatus;
 import com.example.lms.course.service.CourseService;
@@ -93,8 +94,11 @@ public class ClassService {
         List<ClassOverviewEntity> classes = classMapper.selectList(queryCriteria);
         long total = classMapper.selectCount(queryCriteria);
 
-        //2. 응답 생성 및 반환
-        List<ClassResponse> responses = toResponses(classes);
+        //2. 담당자 조회
+        List<ClassStaffEntity> staffs = findStaffs(classes);
+
+        //3. 응답 생성 및 반환
+        List<ClassResponse> responses = toResponses(classes, staffs);
         return PageResponse.of(responses, queryCriteria.getPage(), total);
     }
 
@@ -116,6 +120,14 @@ public class ClassService {
             queryCriteria.setStaffUserId(currentUserId);
         }
         return queryCriteria;
+    }
+
+    /** 담당자는 차수의 수와 관계없이 한 번에 조회한다. */
+    private List<ClassStaffEntity> findStaffs(List<ClassOverviewEntity> classes) {
+        if (classes.isEmpty()) {
+            return List.of();
+        }
+        return classMapper.selectStaffsByClassIds(classes.stream().map(ClassOverviewEntity::getId).toList());
     }
 
     /** 과정 총괄 관리자는 모든 차수를, 그 밖의 사용자는 담당하는 차수만 생성 일시의 최신순으로 추출한다. */
@@ -140,7 +152,7 @@ public class ClassService {
         queryCriteria.setStatus(request.getStatus());
         queryCriteria.setCourseId(request.getCourseId());
         queryCriteria.setApplyStatus(request.getApplyStatus());
-        queryCriteria.setPage(PageQuery.of(0, ExportFile.MAX_ROWS + 1, ClassSort.class, null));
+        queryCriteria.setPage(PageQuery.forExport(ClassSort.class));
 
         if (request.isMine() || !accessChecker.isCourseManager()) {
             queryCriteria.setStaffUserId(currentUserId);
@@ -214,12 +226,15 @@ public class ClassService {
     }
 
     private ClassEntity insert(ClassCreateRequest request, CourseResponse course) {
+        Instant now = Instant.now();
         ClassEntity courseClass = new ClassEntity();
+        courseClass.setId(UuidV7.next());
         courseClass.setCourseId(course.getId());
         courseClass.setCourseVersion(course.getVersionNo());
         courseClass.setCohortName(request.getCohortName().trim());
         courseClass.setTitle(request.getTitle().trim());
         courseClass.setDescription(request.getDescription());
+        courseClass.setStatus(ClassStatus.DRAFT);
         courseClass.setApplyStartAt(request.getApplyStartAt());
         courseClass.setApplyEndAt(request.getApplyEndAt());
         courseClass.setCapacity(request.getCapacity());
@@ -228,17 +243,23 @@ public class ClassService {
         courseClass.setStartDate(request.getStartDate());
         courseClass.setEndDate(request.getEndDate());
         courseClass.setCreatedBy(UserContextUtil.getCurrentUserId());
+        courseClass.setCreatedAt(now);
+        courseClass.setUpdatedAt(now);
         classMapper.insert(courseClass);
         return courseClass;
     }
 
     private void insertLesson(UUID classId, CourseLessonResponse source) {
+        Instant now = Instant.now();
         LessonEntity lesson = new LessonEntity();
+        lesson.setId(UuidV7.next());
         lesson.setClassId(classId);
         lesson.setTitle(source.getTitle());
         lesson.setSortOrder(source.getSortOrder());
         lesson.setDurationSec(source.getDurationSec());
         lesson.setContentUrl(source.getContentUrl());
+        lesson.setCreatedAt(now);
+        lesson.setUpdatedAt(now);
         lessonMapper.insert(lesson);
     }
 
@@ -426,6 +447,7 @@ public class ClassService {
         staff.setClassId(classId);
         staff.setUserId(userId);
         staff.setStaffRole(staffRole);
+        staff.setAssignedAt(Instant.now());
         staff.setAssignedBy(UserContextUtil.getCurrentUserId());
         classMapper.insertStaff(staff);
     }
@@ -479,13 +501,9 @@ public class ClassService {
         return toResponse(courseClass, classMapper.selectStaffsByClassIds(List.of(classId)));
     }
 
-    /** 차수마다 담당자를 함께 담는다. 담당자는 차수의 수와 관계없이 한 번에 조회한다. */
-    private List<ClassResponse> toResponses(List<ClassOverviewEntity> classes) {
-        if (classes.isEmpty()) {
-            return List.of();
-        }
-        List<UUID> classIds = classes.stream().map(ClassOverviewEntity::getId).toList();
-        Map<UUID, List<ClassStaffEntity>> staffsByClassId = classMapper.selectStaffsByClassIds(classIds).stream()
+    /** 차수마다 담당자를 함께 담는다. */
+    private static List<ClassResponse> toResponses(List<ClassOverviewEntity> classes, List<ClassStaffEntity> staffs) {
+        Map<UUID, List<ClassStaffEntity>> staffsByClassId = staffs.stream()
                 .collect(Collectors.groupingBy(ClassStaffEntity::getClassId));
         return classes.stream()
                 .map(courseClass -> toResponse(courseClass,

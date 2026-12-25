@@ -67,6 +67,7 @@ import com.example.lms.common.error.ErrorCode;
 import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Roles;
@@ -158,12 +159,17 @@ class EnrollmentServiceTest {
             assertThat(saved.getStatus()).isEqualTo(EnrollmentStatus.APPLIED);
             assertThat(saved.getWaitingNo()).isNull();
             assertThat(saved.getProgressRate()).isEqualByComparingTo("0");
-            assertThat(saved.getAppliedAt()).isNotNull();
+            assertThat(saved.isCompleted()).isFalse();
 
-            //3. 점유 인원이 한 명 늘었는지 확인
+            //3. ID와 신청 일시가 채워지고 수정 일시가 신청 일시와 같은지 확인
+            assertThat(saved.getId()).isNotNull();
+            assertThat(saved.getAppliedAt()).isNotNull();
+            assertThat(saved.getUpdatedAt()).isEqualTo(saved.getAppliedAt());
+
+            //4. 점유 인원이 한 명 늘었는지 확인
             verify(classMapper).updateEnrolledCount(courseClass.getId(), 30);
 
-            //4. 저장한 수강 건의 상태를 반환하는지 확인
+            //5. 저장한 수강 건의 상태를 반환하는지 확인
             assertThat(response.getEnrollmentId()).isEqualTo(saved.getId());
             assertThat(response.getStatus()).isEqualTo(EnrollmentStatus.APPLIED);
             assertThat(response.getWaitingNo()).isNull();
@@ -598,9 +604,9 @@ class EnrollmentServiceTest {
             assertThat(criteria.getUserKeyword()).isEqualTo("김");
             assertThat(criteria.getCompleted()).isTrue();
 
-            //3. 상한을 초과하는지 확인할 수 있게 상한보다 한 건 많게 조회했는지 확인
-            assertThat(criteria.getPage())
-                    .isEqualTo(new PageQuery<>(0, ExportFile.MAX_ROWS + 1, ClassEnrollmentSort.APPLIED_AT_ASC));
+            //3. 추출의 조회 범위와 기본 정렬로 조회했는지 확인
+            assertThat(criteria.getPage()).isEqualTo(PageQuery.forExport(ClassEnrollmentSort.class));
+            assertThat(criteria.getPage().getSort()).isEqualTo(ClassEnrollmentSort.APPLIED_AT_ASC);
         }
 
         @Test
@@ -1210,6 +1216,7 @@ class EnrollmentServiceTest {
     /** 신청을 받는 모집 중인 차수를 준비한다. */
     private ClassEntity courseClass(int capacity, int enrolledCount) {
         ClassEntity courseClass = new ClassEntity();
+        courseClass.setId(UuidV7.next());
         courseClass.setStatus(ClassStatus.OPEN);
         courseClass.setApplyStartAt(Instant.now().minusSeconds(3600));
         courseClass.setApplyEndAt(Instant.now().plusSeconds(3600));
@@ -1223,6 +1230,7 @@ class EnrollmentServiceTest {
     /** 점유 인원이 10명인 새 차수의 수강 건을 준비한다. 대기이면 순번은 1이다. */
     private EnrollmentEntity enrollment(UUID userId, EnrollmentStatus status) {
         EnrollmentEntity enrollment = new EnrollmentEntity();
+        enrollment.setId(UuidV7.next());
         enrollment.setUserId(userId);
         enrollment.setClassId(courseClass(10, 10).getId());
         enrollment.setStatus(status);

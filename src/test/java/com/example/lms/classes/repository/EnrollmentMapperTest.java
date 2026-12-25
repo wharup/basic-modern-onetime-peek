@@ -28,6 +28,7 @@ import com.example.lms.classes.service.dto.ClassEnrollmentSort;
 import com.example.lms.classes.service.dto.EnrollmentSort;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.SortOption;
+import com.example.lms.common.util.UuidV7;
 
 /** 수강 건을 저장하고 조회하는 SQL을 H2에서 확인한다. */
 @MybatisTest(properties = { "spring.test.database.replace=none",
@@ -336,6 +337,40 @@ class EnrollmentMapperTest {
     }
 
     @Test
+    void selectList는_과정명_검색어의_퍼센트와_밑줄을_그_문자로_찾는다() {
+        //1. 퍼센트나 밑줄이 든 과정명과, 그 자리에 다른 문자가 든 과정명의 수강 건 저장
+        UUID percent = insertWithTitle("매출 50% 향상");
+        insertWithTitle("매출 500 향상");
+        UUID underscore = insertWithTitle("file_name 규칙");
+        insertWithTitle("file-name 규칙");
+
+        //2. 퍼센트와 밑줄을 임의의 문자가 아니라 그 문자로 찾는지 확인
+        assertThat(ids(c -> c.setTitleKeyword("50%"))).containsExactly(percent);
+        assertThat(ids(c -> c.setTitleKeyword("file_name"))).containsExactly(underscore);
+    }
+
+    @Test
+    void selectList는_신청자_검색어의_퍼센트와_밑줄을_그_문자로_찾는다() {
+        //1. 이름과 이메일에 퍼센트나 밑줄이 든 신청자와, 그 자리에 다른 문자가 든 신청자의 수강 건 저장
+        UUID percentName = insertWithUser("50%학습", "u1@example.com");
+        insertWithUser("500학습", "u2@example.com");
+        UUID underscoreName = insertWithUser("a_b학습", "u3@example.com");
+        insertWithUser("a-b학습", "u4@example.com");
+        UUID percentEmail = insertWithUser("최학습", "70%off@example.com");
+        insertWithUser("정학습", "700off@example.com");
+        UUID underscoreEmail = insertWithUser("강학습", "c_d@example.com");
+        insertWithUser("조학습", "c-d@example.com");
+
+        //2. 이름에서 퍼센트와 밑줄을 그 문자로 찾는지 확인
+        assertThat(ids(c -> c.setUserKeyword("50%"))).containsExactly(percentName);
+        assertThat(ids(c -> c.setUserKeyword("a_b"))).containsExactly(underscoreName);
+
+        //3. 이메일에서도 같은지 확인
+        assertThat(ids(c -> c.setUserKeyword("70%"))).containsExactly(percentEmail);
+        assertThat(ids(c -> c.setUserKeyword("c_d"))).containsExactly(underscoreEmail);
+    }
+
+    @Test
     void selectList는_수료_여부가_같은_수강_건만_조회한다() {
         //1. 수료한 건과 수강 중인 건 저장
         UUID completed = insert(kim, spring, EnrollmentStatus.COMPLETED, e -> e.setCompleted(true)).getId();
@@ -443,6 +478,7 @@ class EnrollmentMapperTest {
     /** 실제로는 함께 채워지지 않는 값까지 모든 필드를 채운 대기 상태의 수강 건 */
     private EnrollmentEntity fullEnrollment() {
         EnrollmentEntity enrollment = new EnrollmentEntity();
+        enrollment.setId(UuidV7.next());
         enrollment.setUserId(kim);
         enrollment.setClassId(spring);
         enrollment.setStatus(EnrollmentStatus.WAITING);
@@ -464,14 +500,30 @@ class EnrollmentMapperTest {
     private EnrollmentEntity insert(UUID userId, UUID classId, EnrollmentStatus status,
             Consumer<EnrollmentEntity> change) {
         EnrollmentEntity enrollment = new EnrollmentEntity();
+        enrollment.setId(UuidV7.next());
         enrollment.setUserId(userId);
         enrollment.setClassId(classId);
         enrollment.setStatus(status);
+        enrollment.setProgressRate(new BigDecimal("0.00"));
         enrollment.setAppliedAt(BASE);
         enrollment.setUpdatedAt(BASE);
         change.accept(enrollment);
         enrollmentMapper.insert(enrollment);
         return enrollment;
+    }
+
+    /** 그 과정명의 새 차수에 kim의 수강 건을 저장한다. */
+    private UUID insertWithTitle(String title) {
+        UUID classId = UUID.randomUUID();
+        insertClass(classId, title, LocalDate.of(2026, 3, 31));
+        return insert(kim, classId, EnrollmentStatus.ENROLLED, e -> { }).getId();
+    }
+
+    /** 그 이름과 이메일의 새 사용자의 수강 건을 저장한다. */
+    private UUID insertWithUser(String name, String email) {
+        UUID userId = UUID.randomUUID();
+        insertUser(userId, name, email);
+        return insert(userId, spring, EnrollmentStatus.ENROLLED, e -> { }).getId();
     }
 
     private EnrollmentEntity insertWaiting(UUID classId, int waitingNo) {
