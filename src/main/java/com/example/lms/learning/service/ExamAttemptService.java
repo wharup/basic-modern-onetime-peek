@@ -356,27 +356,6 @@ public class ExamAttemptService {
         return answer;
     }
 
-    /**
-     * 모든 답안이 채점되었으면 응시의 점수와 합격 여부를 확정한다. 이미 확정된 응시이면 다시 계산해 저장한다.
-     *
-     * @return 확정했으면 true, 채점하지 않은 답안이 남아 있으면 false
-     */
-    private boolean confirmScore(ExamAttemptEntity attempt, List<ExamQuestionEntity> questions) {
-        List<ExamAnswerEntity> answers = answerMapper.selectListByAttemptId(attempt.getId());
-        if (answers.stream().anyMatch(answer -> answer.getScore() == null)) {
-            return false;
-        }
-        int earnedPoints = answers.stream().mapToInt(ExamAnswerEntity::getScore).sum();
-        int totalPoints = questions.stream().mapToInt(ExamQuestionEntity::getPoints).sum();
-        AttemptStatus from = attempt.getStatus();
-        attempt.setScore(ExamScoreCalculator.toScore(earnedPoints, totalPoints));
-        attempt.setPassed(attempt.getScore() >= examMapper.selectById(attempt.getExamId()).getPassScore());
-        attempt.setStatus(AttemptStatus.GRADED);
-        attempt.setUpdatedAt(Instant.now());
-        attemptMapper.update(attempt, from);
-        return true;
-    }
-
     /** 응시자 본인과 담당자, 과정 총괄 관리자가 조회한다. 채점이 끝나지 않았으면 점수와 합격 여부는 null이다. */
     @RequirePermission(ExamAttemptPermissions.READ)
     @Transactional(readOnly = true)
@@ -607,6 +586,27 @@ public class ExamAttemptService {
         response.setAttemptScore(attempt.getScore());
         response.setAttemptStatus(attempt.getStatus());
         return response;
+    }
+
+    /**
+     * 모든 답안이 채점되었으면 응시의 점수와 합격 여부를 확정한다. 이미 확정된 응시이면 다시 계산해 저장한다.
+     *
+     * @return 확정했으면 true, 채점하지 않은 답안이 남아 있으면 false
+     */
+    private boolean confirmScore(ExamAttemptEntity attempt, List<ExamQuestionEntity> questions) {
+        List<ExamAnswerEntity> answers = answerMapper.selectListByAttemptId(attempt.getId());
+        if (answers.stream().anyMatch(answer -> answer.getScore() == null)) {
+            return false;
+        }
+        int earnedPoints = answers.stream().mapToInt(ExamAnswerEntity::getScore).sum();
+        int totalPoints = questions.stream().mapToInt(ExamQuestionEntity::getPoints).sum();
+        AttemptStatus from = attempt.getStatus();
+        attempt.setScore(ExamScoreCalculator.toScore(earnedPoints, totalPoints));
+        attempt.setPassed(attempt.getScore() >= examMapper.selectById(attempt.getExamId()).getPassScore());
+        attempt.setStatus(AttemptStatus.GRADED);
+        attempt.setUpdatedAt(Instant.now());
+        attemptMapper.update(attempt, from);
+        return true;
     }
 
     private ExamEntity findExamOrThrow(UUID examId) {
