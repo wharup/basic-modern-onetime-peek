@@ -201,7 +201,8 @@ check("auth context", call("GET", "/auth/context", T["learner1"]), 200,
       lambda b: b["name"] == "학습자일" and [r["code"] for r in b["roles"]] == ["LEARNER"]
       and "enrollment:create" in b["permissions"])
 users = check("users list", call("GET", "/users?size=100", T["admin"]), 200,
-              lambda b: b["totalElements"] == 10 and "passwordHash" not in b["items"][0])
+              lambda b: b["totalElements"] == 11 and "passwordHash" not in b["items"][0]
+              and sum(u["email"] == "system@example.com" for u in b["items"]) == 1)
 uid = {u["email"].split("@")[0]: u["userId"] for u in users.get("items", [])}
 check("users by learner 403", call("GET", "/users", T["learner1"]), 403, code("COMMON_FORBIDDEN"))
 check("admin business api 403 (classes)", call("GET", "/classes", T["admin"]), 403)
@@ -231,6 +232,8 @@ nu = check("user create", call("POST", "/users", T["admin"], {"email": "new@exam
            201, lambda b: b["status"] == "ACTIVE" and [r["code"] for r in b["roles"]] == ["LEARNER"])
 check("user create dup email", call("POST", "/users", T["admin"], {"email": "new@example.com", "name": "신규", "initialPassword": NEW_PW}),
       400, code("COMMON_VALIDATION_FAILED"))
+check("user create dup email (case)", call("POST", "/users", T["admin"], {"email": "NEW@Example.com", "name": "신규", "initialPassword": NEW_PW}),
+      400, code("COMMON_VALIDATION_FAILED"))
 check("new user roles = LEARNER", call("GET", f"/users/{nu['userId']}/user-roles", T["admin"]), 200,
       lambda b: [r["roleCode"] for r in b] == ["LEARNER"] and b[0]["roleName"] and "grantedAt" in b[0])
 check("user update", call("PUT", f"/users/{nu['userId']}", T["admin"], {"name": "신규수정", "status": "INACTIVE"}), 200,
@@ -243,6 +246,14 @@ check("last admin protected (replace)", call("PUT", f"/users/{uid['admin']}/user
       400, code("COMMON_LAST_ADMIN_REQUIRED"))
 check("last admin protected (inactive)", call("PUT", f"/users/{uid['admin']}", T["admin"], {"name": "시스템관리자", "status": "INACTIVE"}),
       400, code("COMMON_LAST_ADMIN_REQUIRED"))
+check("system account protected (update)", call("PUT", f"/users/{uid['system']}", T["admin"], {"name": "시스템", "status": "INACTIVE"}),
+      400, code("COMMON_SYSTEM_ACCOUNT_PROTECTED"))
+check("system account protected (replace)", call("PUT", f"/users/{uid['system']}/user-roles", T["admin"], {"roleIds": []}),
+      400, code("COMMON_SYSTEM_ACCOUNT_PROTECTED"))
+check("system account protected (revoke)", call("DELETE", f"/users/{uid['system']}/user-roles/{rid['NOTICE_MANAGER']}", T["admin"]),
+      400, code("COMMON_SYSTEM_ACCOUNT_PROTECTED"))
+check("system account roles", call("GET", f"/users/{uid['system']}/user-roles", T["admin"]), 200,
+      lambda b: sorted(r["roleCode"] for r in b) == ["COURSE_DEV_MANAGER", "COURSE_MANAGER", "NOTICE_MANAGER", "SURVEY_MANAGER"])
 check("users export", call("GET", "/users/export?format=csv", T["admin"], raw=True), 200,
       lambda b: "email" in b and "learner1@example.com" in b)
 check("users export xlsx unsupported", call("GET", "/users/export?format=xlsx", T["admin"], raw=True), 400)
@@ -916,6 +927,10 @@ section("기타")
 check("no token 401", call("GET", "/classes"), 401, code("COMMON_UNAUTHENTICATED"))
 check("bad token 401", call("GET", "/classes", "abc.def.ghi"), 401)
 check("login wrong password 401", call("POST", "/auth/login", body={"email": "learner1@example.com", "password": "wrong-" + uuid.uuid4().hex}), 401)
+check("login mixed case email", call("POST", "/auth/login", body={"email": "Learner1@Example.COM", "password": PW}), 200,
+      lambda b: bool(b["accessToken"]))
+check("login system account 401", call("POST", "/auth/login", body={"email": "system@example.com", "password": PW}), 401,
+      code("COMMON_UNAUTHENTICATED"))
 check("bad uuid 400", call("GET", "/classes/abc", T["manager"]), 400, code("COMMON_VALIDATION_FAILED"))
 check("unknown class 404", call("GET", f"/classes/{uuid.uuid4()}", T["manager"]), 404, code("COMMON_NOT_FOUND"))
 check("bad json 400", call("POST", "/classes", T["manager"], body="x"), 400, code("COMMON_VALIDATION_FAILED"))

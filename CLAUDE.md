@@ -19,7 +19,7 @@
 - 테스트: `./gradlew test --console=plain`
 - 테스트가 끝나면 `./gradlew --stop`으로 데몬을 내린다.
 - 전체 컨텍스트를 띄우는 테스트(`@SpringBootTest`)는 테스트마다 다른 H2 DB 이름을 준다. 같은 JVM에서 인메모리 DB를 공유하므로 이름이 같으면 스키마 생성이 충돌한다.
-- 실제 서버 확인: 서버를 새로 시작한 뒤 `python scripts/smoke/smoke.py`를 실행한다. 실제 HTTP와 JWT 로그인, 기본 데이터로 전체 모듈의 흐름을 순서대로 호출한다(확인 653개. 배치 두 가지를 빼면 629개). 실행 방법과 환경 변수는 스크립트의 맨 위에 있다. 기본 데이터만 있는 상태에서 시작해야 하므로 실행할 때마다 서버를 다시 시작한다.
+- 실제 서버 확인: 서버를 새로 시작한 뒤 `python scripts/smoke/smoke.py`를 실행한다. 실제 HTTP와 JWT 로그인, 기본 데이터로 전체 모듈의 흐름을 순서대로 호출한다(확인 660개. 배치 두 가지를 빼면 636개). 실행 방법과 환경 변수는 스크립트의 맨 위에 있다. 기본 데이터만 있는 상태에서 시작해야 하므로 실행할 때마다 서버를 다시 시작한다.
 
 ## 패키지 구조
 
@@ -32,7 +32,7 @@ com.example.lms
 │   ├─ web             예외 처리, 요청의 언어와 시간대, API 문서
 │   ├─ file            csv 추출과 가져오기
 │   └─ util            JSON, UUID, LIKE 패턴
-├─ security    인증, 현재 사용자, 권한 확인, 권한 선언, SYSTEM 주체
+├─ security    인증, 현재 사용자, 권한 확인, 권한 선언, 권한과 역할의 상수, 시스템 계정
 ├─ identity    로그인, 사용자, 역할, 권한 목록, 기본 데이터(seed)
 ├─ course      과정의 등록, 조회, 수정, 사용 중단, 문항의 유형과 검사
 ├─ development 개발 프로젝트, 개발 커리큘럼, 과정 등록 API
@@ -41,7 +41,7 @@ com.example.lms
 ├─ survey      설문, 문항, 응답, 집계, 차수 개설 이벤트의 처리(event)
 ├─ completion  수료 판정(service), 학습 활동 이벤트의 처리(event)
 └─ notice
-    ├─ common          오류 코드, 권한 상수, 예외
+    ├─ common          오류 코드, 예외
     ├─ rest            Controller
     ├─ service         Service, 접근 판단, 다른 모듈이 묻는 판단
     │   └─ dto         요청, 응답 DTO, 정렬 enum
@@ -100,7 +100,7 @@ Service가 주입받는 것은 자기 모듈의 매퍼와 `{Entity}AccessChecker
 
 권한 확인과 데이터 접근 확인은 서로 독립이며 따로 표현한다.
 
-- 권한: Service의 공개 메서드는 모두 진입점이고 권한 선언을 붙인다. 사용자의 요청은 `@RequirePermission(NoticePermissions.X)`이다(선언의 종류는 아래 "이 프로젝트에서 추가한 것"). 사용자가 가진 모든 역할의 권한을 합쳐서 판단하며 역할은 따지지 않는다. 권한 문자열은 모듈의 상수 클래스에 두고 직접 적지 않는다.
+- 권한: Service의 공개 메서드는 모두 진입점이고 권한 선언을 붙인다. 사용자의 요청은 `@RequirePermission(Permissions.NOTICE_READ)`이다(선언의 종류는 아래 "이 프로젝트에서 추가한 것"). 사용자가 가진 모든 역할의 권한을 합쳐서 판단하며 역할은 따지지 않는다. 권한 문자열은 `security.Permissions`의 상수로 적고 직접 적지 않는다. 권한 코드는 API 정의서 6.3의 한 목록이고 기본 역할의 정의(`PermissionCatalog`)와 여러 모듈이 함께 쓰므로, 역할 코드(`Roles`)와 같이 한 곳에 둔다. 모듈마다 상수 클래스를 두지 않는다. 상수 이름은 권한 코드를 대문자로 적고 `:`을 `_`로 변경한 것이다(`notice:read`는 `NOTICE_READ`, `notice_read:create`는 `NOTICE_READ_CREATE`). 권한을 추가하면 상수와 `Permissions.ALL`에 함께 넣는다.
 - 데이터 접근: 접근 판단은 `{Entity}AccessChecker`가 한다. 공지는 `NoticeAccessChecker`(`notice.service`)이다. 다른 모듈의 `{Entity}Checker`에 물어야 하므로 빈이고, 그 대상을 가진 모듈에 둔다. 다른 기능이 생기면 그 모듈에 같은 역할의 클래스를 둔다.
 - 판단 메서드는 boolean만 반환하고 응답은 Service의 본문이 던진다. 메서드 본문에서 대상을 읽은 뒤 확인한다(`if (!noticeAccessChecker.canRead(notice)) throw NoticeExceptions.notFound(noticeId)`). 조회용 `canRead(notice)`와 변경용 `canWrite(notice)`로 나눈다. 읽을 수 있는 범위와 수정할 수 있는 범위가 다른 대상이 많기 때문이다. 공지는 두 범위가 같다. 어느 쪽이든 범위 밖이면 같은 404를 쓴다. 판단 메서드는 대상을 그대로 받아, 무엇으로 판단하는지(공지의 차수 ID)를 호출하는 쪽이 몰라도 되게 한다.
 - 작성은 아직 대상이 없으므로 작성할 곳에 작성할 수 있는지를 `canCreate(classId)`로 묻는다. 작성할 수 없으면 전체 공지든 차수든 같은 403이다(`NOTICE_CREATE_FORBIDDEN`, `NoticeExceptions.createForbidden(classId)`). 왜 작성할 수 없는지를 본문이 다시 따져 응답을 선택하지 않는다. 없는 차수도 운영하는 차수가 아니므로 같은 403이라 차수의 존재 여부는 드러나지 않는다. 판단은 다른 모듈에 묻더라도 응답은 묻는 쪽이 본문에서 던진다. 목록은 조회 조건을 현재 사용자의 범위로 한정한다.
@@ -216,7 +216,8 @@ Service가 주입받는 것은 자기 모듈의 매퍼와 `{Entity}AccessChecker
 - 매퍼(`{매퍼}Test`, `@MybatisTest`): 매퍼 자체의 기능, 곧 SQL이 거르고 정렬하고 변경하는 것을 확인한다. 변경되지 않는 값의 확인은 줄이되, SELECT에서 컬럼이 빠지면 오류 없이 값만 비므로 모든 필드를 확인하는 테스트를 매퍼마다 하나 둔다. 그 테스트의 엔티티는 자바의 기본값(`false`, `0`, null)과 다른 값으로 채운다. 엔티티에 초기값이 없으므로 기본값과 같으면 컬럼이 빠져도 발견하지 못한다.
 - Service(`{Service}Test`): 단위 테스트의 중심이다. 유스케이스의 정상 흐름, 대안 흐름, 예외 흐름을 모두 확인하며 E2E가 확인하는 정상 흐름과 겹쳐도 된다. `@SpringJUnitConfig({ServiceTestConfig.class, ...})`로 권한 확인과 검증의 프록시만 띄우고 DB와 웹은 띄우지 않는다. 매퍼와 다른 모듈의 Service, `{Entity}Checker`는 `@MockitoBean`으로 대체하고, 접근 판단(`NoticeAccessChecker`)은 실제 클래스를 사용한다. 그래서 권한이 없을 때의 403, 입력 오류의 400, 범위 밖의 404, 업무 규칙을 한 클래스에서 확인한다. 유스케이스마다 `@Nested`와 `@DisplayName`으로 묶는다. 차수는 `ClassServiceTest`가 같은 방식으로 확인한다. 엔티티의 초기값은 Service가 넣으므로, 생성 유스케이스의 테스트는 저장되는 엔티티의 ID, 등록 일시와 수정 일시, 초기 상태와 기본값을 확인한다.
 - 판단(`{Entity}CheckerTest`): Service 테스트와 같은 방식으로 띄우되 로그인하지 않고 부른다. 판단의 결과와 null ID의 입력 오류를 확인한다.
-- 순수 단위: 스프링도 목도 필요 없는 로직(`SortValidatorTest`, `OrderedTest`, `PermissionCheckerTest`, `ErrorCodeTest`, `UuidV7Test`, `LikeUtilTest`, `PageQueryTest`)이다.
+- 시스템 계정으로 실행하는 테스트: Service 테스트와 배치, 리스너의 테스트는 `SystemRunnerTestConfig`를 함께 띄워 `systemRunner.run`, `call`로 부른다. 이 설정이 DB 없이 시스템 계정(전체 범위 역할 넷과 그 권한)의 조회를 대신한다. 실제 계정과 역할, 권한 확인과 작성자의 기록은 전체 컨텍스트를 띄운 `SystemAccountTest`가, 시작할 때의 저장은 `SystemAccountInitializerTest`가 확인한다.
+- 순수 단위: 스프링도 목도 필요 없는 로직(`SortValidatorTest`, `OrderedTest`, `PermissionCheckerTest`, `PermissionsTest`, `SystemRunnerTest`, `ErrorCodeTest`, `UuidV7Test`, `LikeUtilTest`, `PageQueryTest`)이다.
 - 공통 동작: 모든 API에 걸친 것이다. 일시의 형식과 시간대 헤더(`TimeFormatTest`), 검증 실패와 권한 없음의 오류 응답(`ValidationErrorResponseTest`)은 특정 기능에 의존하지 않도록 테스트용 API를 두고 `common.web`에서 확인한다. 공지의 오류 응답과 API 문서는 Service를 `@MockitoBean`으로 대체하고 MockMvc로 확인한다(`NoticeErrorResponseTest`, `NoticeApiDocsTest`). 모든 모듈의 API 문서에 걸친 확인은 최상위 패키지의 `ApiDocsTest`가 전체 컨텍스트를 띄워서 한다(모든 API에 성공 응답이 있는지, 추출 API의 성공 응답이 csv 파일인지).
 - 테스트 클래스는 자기 기능만 확인한다. `PublishedNotice~Test`는 공지 관리(`Notice`)의 기능을 검증하지 않는다.
 - 테스트 메서드의 이름은 한글 문장으로 쓰고(`보관된_공지는_수정할_수_없다`), 본문은 단계 주석(`//1.`, `//2.`)으로 나눈다.
@@ -235,15 +236,20 @@ Service가 주입받는 것은 자기 모듈의 매퍼와 `{Entity}AccessChecker
 basic-modern에는 없고 이식하면서 새로 정한 것이다. 기준의 규칙과 충돌하는 곳은 `CODE-REVIEW.md`에 적었다.
 
 - 모듈의 의존은 한 방향이다. `identity ← course ← development`, `identity, course ← classes ← learning, survey, notice`, `classes, learning, survey ← completion`. `security`는 다른 모듈을 참조하지 않는다(인증에 쓰는 조회는 `CurrentUserLoader`).
-- 권한 선언은 셋 가운데 하나를 Service의 모든 공개 메서드에 붙인다. `@RequirePermission`(사용자의 요청. 현재 사용자의 권한을 확인한다), `@PublicApi`(권한이 필요 없는 진입점. 로그인, 내 권한 조회, 인증에 쓰는 조회뿐이다), `@RequireSystem`(시스템이 실행하는 처리. SYSTEM 주체만 통과한다. 배치와 수료 판정이 사용한다). 다른 모듈이 묻는 판단은 Service의 메서드가 아니라 `{Entity}Checker`에 두므로 선언이 없다.
-- SYSTEM 주체로 실행할 코드는 `SystemContextUtil.runAsSystem`, `callAsSystem`으로 감싼다. 실행하는 동안에는 현재 사용자가 없고, 끝나면 원래의 인증 정보로 되돌아간다.
-- 모듈의 의존 방향과 반대인 호출은 이벤트로 한다. 이벤트 클래스는 `classes.common`에 둔다. `ClassCreatedEvent`는 `ClassService.create`가 발행하고, 학습과 설문의 `ClassCreatedEventListener`가 받아 과정의 과제, 시험, 설문을 차수로 복제한다(`copyFromCourse`). `LearningActivityEvent`는 진도 저장, 과제의 제출과 채점, 시험의 응시 확정과 서술형 채점, 필수 설문의 응답 저장이 발행하고, `completion`의 `LearningActivityEventListener`가 받아 SYSTEM 주체로 수료 판정을 부른다. 리스너는 이벤트를 발행한 요청의 트랜잭션 안에서 실행되므로 리스너가 실패하면 그 요청의 저장도 롤백된다.
+- 권한 선언은 셋 가운데 하나를 Service의 모든 공개 메서드에 붙인다. `@RequirePermission`(사용자의 요청. 현재 사용자의 권한을 확인한다), `@PublicApi`(권한이 필요 없는 진입점. 로그인, 내 권한 조회, 인증에 쓰는 조회뿐이다), `@RequireSystem`(시스템만 실행할 수 있는 처리. `SystemRunner`로 실행한 호출만 통과한다. 수료 판정과 수료 처리, 수강 기간 만료, 시험 만료 자동 제출이 사용한다). 다른 모듈이 묻는 판단은 Service의 메서드가 아니라 `{Entity}Checker`에 두므로 선언이 없다.
+- 사용자의 요청이 아니라 시스템이 수행하는 처리(배치, 이벤트 처리)는 시스템 계정으로 실행한다. 시스템 계정(`security.SystemAccount`)은 `USERS`의 한 행이고 ID는 고정값이며, 전체 범위 역할 넷(`COURSE_DEV_MANAGER`, `COURSE_MANAGER`, `NOTICE_MANAGER`, `SURVEY_MANAGER`)을 가진다. 사용자와 역할을 관리하는 권한은 없다.
+- 시스템 계정으로 실행할 코드는 `SystemRunner.run`, `call`로 감싼다. 실행하는 동안 현재 사용자는 시스템 계정이고 끝나면 이전의 인증 정보로 되돌아간다. 계정의 역할과 권한은 사용자의 요청과 같이 `CurrentUserLoader`로 읽는다. 그래서 `SystemRunner`는 static이 아니라 빈이다. 시스템이 부른 Service에도 `@RequirePermission`, 데이터 접근 판단(전체 범위 역할이므로 모든 대상이 범위 안이다), 작성자의 기록이 사용자의 요청과 같은 코드로 적용된다. 시스템 계정에 없는 권한이 필요하면 사용자와 같이 403이다. 권한을 확인하지 않는 통로는 두지 않는다. 시스템이 쓸 기능이 늘면 그 계정의 역할에 권한을 추가하거나 계정에 역할을 부여한다.
+- `@RequirePermission`은 "이 권한을 가졌는가"를, `@RequireSystem`은 "시스템 계정으로 실행했는가"를 확인한다. `SystemRunner`가 실행하는 동안에만 인증 정보에 `SystemAccount.AUTHORITY`(`SYSTEM`)를 더하므로 사용자의 요청은 어떤 권한을 가졌어도 `@RequireSystem`을 통과하지 못한다. 사용자의 기능과 흐름이 다른 처리(대상이 누구의 것인지 확인하지 않고, 그 사이 상태가 달라졌으면 오류 없이 넘어간다)만 `@RequireSystem` 메서드로 따로 둔다. 시스템이 사용자의 기능을 그대로 쓸 때는 그 메서드를 부른다.
+- 시스템 계정은 `identity.seed.SystemAccountInitializer`가 시작할 때 저장한다. `app.seed.enabled`와 관계없이 항상 실행하며 `DataSeeder` 다음에 실행한다(`@Order`). 계정이 없으면 저장하고, 가져야 할 역할 가운데 DB에 있고 아직 부여하지 않은 것을 부여한다. 역할이 없는 DB에서는 계정만 있고 권한이 없어 `@RequireSystem` 처리만 실행된다.
+- 시스템 계정으로는 로그인할 수 없다(`AuthService.login`은 로그인에 실패했을 때와 같은 401). 계정 관리 기능으로 이름, 상태, 역할을 변경할 수 없다(`UserExceptions.systemAccountProtected()`, 400 `COMMON_SYSTEM_ACCOUNT_PROTECTED`). 사용자 목록과 추출에는 다른 사용자와 같이 조회된다. 계정의 역할은 기본 역할(`system = true`)이라 권한을 변경할 수 없다.
+- 모듈의 의존 방향과 반대인 호출은 이벤트로 한다. 이벤트 클래스는 `classes.common`에 둔다. `ClassCreatedEvent`는 `ClassService.create`가 발행하고, 학습과 설문의 `ClassCreatedEventListener`가 받아 과정의 과제, 시험, 설문을 차수로 복제한다(`copyFromCourse`). `LearningActivityEvent`는 진도 저장, 과제의 제출과 채점, 시험의 응시 확정과 서술형 채점, 필수 설문의 응답 저장이 발행하고, `completion`의 `LearningActivityEventListener`가 받아 시스템 계정으로 수료 판정을 부른다. 리스너는 이벤트를 발행한 요청의 트랜잭션 안에서 실행되므로 리스너가 실패하면 그 요청의 저장도 롤백된다.
 - 수료 판정은 `CompletionService.judge(enrollmentId)`(`@RequireSystem`)가 한다. 네 조건(진도, 필수 과제의 제출, 필수 시험의 합격, 필수 설문의 응답)을 각 모듈의 `{Entity}Checker`에 묻고(`EnrollmentChecker.isProgressSatisfied`, `AssignmentChecker.isRequiredAllSubmitted`, `ExamChecker.isRequiredAllPassed`, `SurveyChecker.isRequiredAllSubmitted`) 모두 참이면 `EnrollmentService.complete`를 부른다. 수료한 뒤에는 과제가 반려되거나 시험이 다시 채점되어도 되돌리지 않는다.
-- 배치는 `@Scheduled`를 붙인 컴포넌트가 `SystemContextUtil.runAsSystem` 안에서 Service를 부른다(`classes.job.EnrollmentExpiryJob`, `learning.job.ExamExpiryJob`). 실행 시각과 간격은 `application.yml`의 `app.job`에 있다.
+- 배치는 `@Scheduled`를 붙인 컴포넌트가 `SystemRunner.run` 안에서 Service를 부른다(`classes.job.EnrollmentExpiryJob`, `learning.job.ExamExpiryJob`). 실행 시각과 간격은 `application.yml`의 `app.job`에 있다.
 - 학습과 설문의 조회에서 학습자의 범위(그 차수를 수강 중이거나 수료했는지)는 SQL이 `ENROLLMENT`를 직접 읽어 한정한다. 조건은 "다른 모듈의 테이블을 읽는 SQL"에 있다.
 - 파일 추출과 가져오기는 `common.file`이 맡는다. 형식은 csv만 지원한다(`CsvUtil.toExportFile`, `read`). 추출은 50,000건, 가져오기는 1,000행까지이다. Controller는 `FileResponseUtil.attachment`로 응답을 생성한다.
 - 사유 코드 10개를 추가했다(`COMMON_EMAIL`, `COMMON_PATTERN`, `COMMON_NOT_EMPTY`, `COMMON_POSITIVE`, `COMMON_DECIMAL_MIN`, `COMMON_DECIMAL_MAX`, `COMMON_DUPLICATE_VALUE`, `COMMON_INVALID_REFERENCE`, `COMMON_NOT_ALLOWED_VALUE`, `COMMON_LIMIT_EXCEEDED`). API 정의서 1.3의 표에는 없다. 설계 문서는 이 프로젝트에서 수정하지 않는다.
-- 기본 데이터는 `identity.seed.DataSeeder`가 시작할 때 저장한다(`app.seed.enabled`). 권한 89개, 기본 역할 9개, 개발용 계정 10개이다. 권한과 기본 역할의 목록은 `identity.common.PermissionCatalog`에 있다.
+- 기본 데이터는 `identity.seed.DataSeeder`가 시작할 때 저장한다(`app.seed.enabled`). 권한 89개, 기본 역할 9개, 개발용 계정 10개이다. 권한의 목록은 `security.Permissions`에, 기본 역할과 그 권한은 `identity.common.PermissionCatalog`에 있다. 시스템 계정은 시드와 따로 저장한다.
+- 이메일은 소문자로 저장하고 소문자로 찾는다(`identity.common.EmailUtil.normalize`). 계정 생성, 일괄 등록, 로그인이 같은 변환을 쓴다. 그래서 `UNIQUE (EMAIL)`이 대소문자만 다른 이메일도 막고, SQL에 `LOWER`가 없어 그 인덱스로 찾는다.
 - 문항의 유형(`QuestionType`, `SurveyQuestionType`)과 검사(`course.common.QuestionValidator`)는 과정 모듈에 둔다. 개발, 학습, 설문 모듈이 함께 사용한다.
 - 과정의 등록은 `CourseService.publish(request)`이다. 요청 객체는 과정 모듈의 `CoursePublishRequest`(모듈 간 요청. 프로젝트 ID, 개정 대상, 등록 옵션, 등록할 내용인 `CourseContent`)이고 개발 모듈이 채워 넘긴다. 과정 등록 API(API 정의서 2장 ㉖)의 Controller와 API의 본문(`CourseDevProjectPublishRequest`)은 개발 모듈에 있다.
 - 객관식의 정답과 답안은 선택지의 번호이며 부호, 앞의 0, 공백이 없는 정수 표기만 받는다(`QuestionValidator`). 형식은 저장할 때 검사하고(400), 채점(`ExamScoreCalculator`)은 저장된 값이 숫자가 아니어도 예외 없이 오답으로 처리한다. 잘못 저장된 답안 하나 때문에 제출이나 배치가 실패하지 않게 하려는 것이다.
@@ -277,6 +283,7 @@ basic-modern에는 없고 이식하면서 새로 정한 것이다. 기준의 규
 - 서로 다른 두 차시가 동시에 완료되면 진도율이 한 차시만큼 적게 저장될 수 있다.
 - 시험의 `openAt`, 차수의 `applyStartAt`을 마이크로초보다 정밀한 값으로 저장한 뒤 같은 값으로 다시 요청하면 변경으로 판단한다.
 - API 정의서 7장의 actor 기록(감사 로그)은 저장할 구조가 없어 남기지 않는다.
+- API 정의서 7장은 시스템 처리를 "사용자 권한을 검사하지 않고 `SYSTEM` 주체로" 실행한다고 적는다. 이 프로젝트는 시스템 계정의 권한을 확인한다. 7장의 네 가지 처리는 `@RequireSystem`으로 남아 있고, 그 밖의 기능을 시스템이 쓸 때는 사용자와 같이 권한을 확인한다. 시스템 계정과 `COMMON_SYSTEM_ACCOUNT_PROTECTED`는 정의서에 없다.
 - 학습자가 준비 상태의 차수에 수강을 신청하면 404이다. API 정의서 3장 ⑫는 `ENROLLMENT_APPLY_PERIOD_CLOSED`로 적는다. 준비 상태의 차수가 있는지 드러나지 않게 하려는 것이다.
 - 본문의 일시에 오프셋이 없으면 `errors`의 필드는 `body`, 사유 코드는 `COMMON_BODY_UNREADABLE`이다. API 정의서 1.3의 표는 날짜의 형식 오류를 `COMMON_TYPE_MISMATCH`로 적는다. basic-modern과 같은 동작이다(`TimeFormatTest`).
 
@@ -284,7 +291,7 @@ basic-modern에는 없고 이식하면서 새로 정한 것이다. 기준의 규
 
 제안했지만 반영하지 않았다. 다시 꺼낼 때 처음부터 검토하지 않도록 적어 둔다.
 
-- 코드 리뷰에서 결정을 미룬 네 가지는 `CODE-REVIEW.md` 9절에 선택지와 함께 있다. 권한 상수를 한 곳에 모으는 것(2.4), 이메일의 대소문자를 무시한 유일성(2.7), 목록의 개수 제한에도 쓰이는 `COMMON_SIZE`의 문장, SYSTEM 주체가 사용자의 메서드를 불렀을 때의 응답이다.
+- 코드 리뷰의 결정과 남은 것은 `CODE-REVIEW.md` 9절에 있다. 남은 것은 이 결정들을 basic-modern에 반영할지와 415, 406의 처리이다. 목록의 개수 제한에도 쓰이는 `COMMON_SIZE`의 문장은 그대로 두기로 했다.
 - `PageResponse`의 `@AllArgsConstructor`. 응답 DTO에는 붙이지 않는다는 규칙과 어긋난다.
 - `NoticeQueryCriteria.setPeriod(from, to, timeZone)`. 날짜를 시각으로 변환하는 코드가 조회 조건 객체 안에 있다. "DTO는 값만 담는다"를 조회 조건에도 적용하면 Service로 옮길 후보이다.
 - `NoticeErrorResponseTest`의 403 예시. `get`이 `NOTICE_CREATE_FORBIDDEN`을 던지는 것으로 꾸미는데, 이 오류는 작성에서만 난다. 형식 확인이 목적이라 통과하지만 `create`로 변경하는 것이 맞다.
