@@ -82,7 +82,7 @@ import com.example.lms.course.repository.dto.CourseStatus;
 import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseLessonResponse;
 import com.example.lms.course.service.dto.CourseResponse;
-import com.example.lms.identity.service.UserService;
+import com.example.lms.identity.service.UserChecker;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Roles;
@@ -90,7 +90,7 @@ import com.example.lms.security.Roles;
 import jakarta.validation.ConstraintViolationException;
 
 /**
- * 차수의 기능을 유스케이스별로 묶어 확인한다. 매퍼와 다른 모듈의 Service는 목으로 대체하고, Service가 매퍼에 무엇을 넘기고 응답에
+ * 차수의 기능을 유스케이스별로 묶어 확인한다. 매퍼와 다른 모듈의 Service, Checker는 목으로 대체하고, Service가 매퍼에 무엇을 넘기고 응답에
  * 무엇을 담는지를 확인한다. 넘긴 조건대로 SQL이 거르고 정렬하는지는 {@code ClassMapperTest}가 확인한다. 권한 확인과 검증도
  * 실제로 동작한다({@link ServiceTestConfig}).
  */
@@ -128,7 +128,7 @@ class ClassServiceTest {
     private CourseService courseService;
 
     @MockitoBean
-    private UserService userService;
+    private UserChecker userChecker;
 
     @BeforeEach
     void 과정_총괄_관리자이고_저장은_성공한다() {
@@ -148,19 +148,13 @@ class ClassServiceTest {
     }
 
     @Test
-    void 차수나_사용자의_ID가_null이면_입력_오류를_반환한다() {
+    void 차수_ID가_null이면_입력_오류를_반환한다() {
         //1. ID에 null을 넘기면 그 파라미터의 입력 오류를 반환하는지 확인
         assertInvalid(() -> classService.get(null), "get.classId");
         assertInvalid(() -> classService.update(null, updateRequest()), "update.classId");
         assertInvalid(() -> classService.open(null), "open.classId");
         assertInvalid(() -> classService.close(null), "close.classId");
         assertInvalid(() -> classService.assign(null, assignRequest(List.of(), List.of())), "assign.classId");
-        assertInvalid(() -> classService.isOperator(null, KIM), "isOperator.classId");
-        assertInvalid(() -> classService.isOperator(UUID.randomUUID(), null), "isOperator.userId");
-        assertInvalid(() -> classService.isInstructor(null, KIM), "isInstructor.classId");
-        assertInvalid(() -> classService.isInstructor(UUID.randomUUID(), null), "isInstructor.userId");
-        assertInvalid(() -> classService.isStaff(null, KIM), "isStaff.classId");
-        assertInvalid(() -> classService.isStaff(UUID.randomUUID(), null), "isStaff.userId");
     }
 
     @Nested
@@ -1491,49 +1485,6 @@ class ClassServiceTest {
         }
     }
 
-    @Nested
-    @DisplayName("다른 모듈이 묻는 담당자 판단")
-    class Staff {
-
-        @Test
-        void 담당자인지는_그_사용자가_지정된_자리만으로_판단한다() {
-            //1. KIM이 운영자로 지정된 차수와 강사로 지정된 차수 준비
-            // 현재 사용자나 역할, 권한과 상관없이 받은 사용자가 그 차수에 지정되어 있는지만 확인한다
-            UUID operating = UUID.randomUUID();
-            UUID teaching = UUID.randomUUID();
-            when(classMapper.existsStaff(operating, KIM, ClassStaffRole.OPERATOR)).thenReturn(true);
-            when(classMapper.existsStaff(teaching, KIM, ClassStaffRole.INSTRUCTOR)).thenReturn(true);
-
-            //2. 운영자와 강사를 자리별로 판단하는지 확인
-            assertThat(classService.isOperator(operating, KIM)).isTrue();
-            assertThat(classService.isInstructor(operating, KIM)).isFalse();
-            assertThat(classService.isOperator(teaching, KIM)).isFalse();
-            assertThat(classService.isInstructor(teaching, KIM)).isTrue();
-
-            //3. 담당자는 어느 자리든 지정되어 있으면 참인지 확인
-            assertThat(classService.isStaff(operating, KIM)).isTrue();
-            assertThat(classService.isStaff(teaching, KIM)).isTrue();
-
-            //4. 지정되지 않은 사용자와 없는 차수는 거짓인지 확인
-            assertThat(classService.isOperator(operating, LEE)).isFalse();
-            assertThat(classService.isInstructor(teaching, LEE)).isFalse();
-            assertThat(classService.isStaff(operating, LEE)).isFalse();
-            assertThat(classService.isStaff(UUID.randomUUID(), KIM)).isFalse();
-        }
-
-        @Test
-        void 조회_권한이_없으면_403이다() {
-            //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(ClassPermissions.READ);
-
-            //2. 담당자인지 물으면 403인지 확인
-            UUID classId = UUID.randomUUID();
-            assertForbidden(() -> classService.isOperator(classId, KIM), ClassPermissions.READ);
-            assertForbidden(() -> classService.isInstructor(classId, KIM), ClassPermissions.READ);
-            assertForbidden(() -> classService.isStaff(classId, KIM), ClassPermissions.READ);
-        }
-    }
-
     /** 차수를 변경하는 요청의 범위 밖. 담당하지 않거나 강사로만 지정된 차수는 없는 차수와 같은 404이다. */
     private void assertOutOfScopeNotFound(Consumer<UUID> call) {
         login(Roles.COURSE_OPERATOR);
@@ -1692,7 +1643,7 @@ class ClassServiceTest {
 
     /** 그 역할을 가진 활성 사용자로 준비한다. */
     private void assignable(UUID userId, String roleCode) {
-        when(userService.isAssignable(userId, roleCode)).thenReturn(true);
+        when(userChecker.isAssignable(userId, roleCode)).thenReturn(true);
     }
 
     /** 차수의 권한을 모두 가진 사용자로 로그인한다. 역할은 다룰 수 있는 범위만 정한다. */

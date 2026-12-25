@@ -4,8 +4,8 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import com.example.lms.classes.service.ClassService;
-import com.example.lms.classes.service.EnrollmentService;
+import com.example.lms.classes.service.ClassChecker;
+import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.learning.repository.dto.AssignmentEntity;
 import com.example.lms.learning.repository.dto.SubmissionEntity;
 import com.example.lms.security.Roles;
@@ -24,8 +24,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class SubmissionAccessChecker {
 
-    private final ClassService classService;
-    private final EnrollmentService enrollmentService;
+    private final ClassChecker classChecker;
+    private final EnrollmentChecker enrollmentChecker;
 
     /** 이 과제의 모든 제출물을 조회할 수 있는가. 제출 목록과 추출이 묻는다. 학습자는 본인이 제출한 과제여도 false이다. */
     public boolean canReadAll(AssignmentEntity assignment) {
@@ -49,16 +49,16 @@ public class SubmissionAccessChecker {
 
     /** 이 과제의 제출물을 채점할 수 있는가. 채점은 강사로 지정된 차수에만 허용하므로 과정 총괄 관리자인지는 확인하지 않는다. */
     public boolean canGrade(AssignmentEntity assignment) {
-        return classService.isInstructor(assignment.getClassId(), UserContextUtil.getCurrentUserId());
+        return classChecker.isInstructor(assignment.getClassId(), UserContextUtil.getCurrentUserId());
     }
 
     private boolean isOwner(UUID enrollmentId) {
-        return enrollmentService.isOwner(enrollmentId, UserContextUtil.getCurrentUserId());
+        return enrollmentChecker.isOwner(enrollmentId, UserContextUtil.getCurrentUserId());
     }
 
     /** 과정 총괄 관리자이거나 그 차수의 운영자 또는 강사인가. */
     private boolean isManager(UUID classId) {
         return UserContextUtil.getCurrentUser().hasRole(Roles.COURSE_MANAGER)
-                || classService.isStaff(classId, UserContextUtil.getCurrentUserId());
+                || classChecker.isStaff(classId, UserContextUtil.getCurrentUserId());
     }
 }

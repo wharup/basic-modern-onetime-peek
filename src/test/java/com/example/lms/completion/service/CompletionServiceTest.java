@@ -25,17 +25,18 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
+import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.classes.service.EnrollmentService;
 import com.example.lms.common.error.ApiException;
 import com.example.lms.common.error.CommonErrorCode;
 import com.example.lms.identity.common.PermissionCatalog;
-import com.example.lms.learning.service.AssignmentService;
-import com.example.lms.learning.service.ExamService;
+import com.example.lms.learning.service.AssignmentChecker;
+import com.example.lms.learning.service.ExamChecker;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Roles;
 import com.example.lms.security.SystemContextUtil;
-import com.example.lms.survey.service.SurveyService;
+import com.example.lms.survey.service.SurveyChecker;
 
 import jakarta.validation.ConstraintViolationException;
 
@@ -55,13 +56,16 @@ class CompletionServiceTest {
     private EnrollmentService enrollmentService;
 
     @MockitoBean
-    private AssignmentService assignmentService;
+    private EnrollmentChecker enrollmentChecker;
 
     @MockitoBean
-    private ExamService examService;
+    private AssignmentChecker assignmentChecker;
 
     @MockitoBean
-    private SurveyService surveyService;
+    private ExamChecker examChecker;
+
+    @MockitoBean
+    private SurveyChecker surveyChecker;
 
     @BeforeEach
     void 네_조건을_모두_충족한_수강_건이_있다() {
@@ -128,10 +132,10 @@ class CompletionServiceTest {
     }
 
     private void conditions(boolean progress, boolean assignment, boolean exam, boolean survey) {
-        when(enrollmentService.isProgressSatisfied(ENROLLMENT_ID)).thenReturn(progress);
-        when(assignmentService.isRequiredAllSubmitted(ENROLLMENT_ID)).thenReturn(assignment);
-        when(examService.isRequiredAllPassed(ENROLLMENT_ID)).thenReturn(exam);
-        when(surveyService.isRequiredAllSubmitted(ENROLLMENT_ID)).thenReturn(survey);
+        when(enrollmentChecker.isProgressSatisfied(ENROLLMENT_ID)).thenReturn(progress);
+        when(assignmentChecker.isRequiredAllSubmitted(ENROLLMENT_ID)).thenReturn(assignment);
+        when(examChecker.isRequiredAllPassed(ENROLLMENT_ID)).thenReturn(exam);
+        when(surveyChecker.isRequiredAllSubmitted(ENROLLMENT_ID)).thenReturn(survey);
     }
 
     private void assertNotCompleted(boolean progress, boolean assignment, boolean exam, boolean survey) {

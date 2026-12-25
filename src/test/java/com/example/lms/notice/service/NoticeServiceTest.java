@@ -36,7 +36,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
-import com.example.lms.classes.service.ClassService;
+import com.example.lms.classes.service.ClassChecker;
 import com.example.lms.common.error.ApiException;
 import com.example.lms.common.error.CommonErrorCode;
 import com.example.lms.common.error.ErrorCode;
@@ -66,7 +66,7 @@ import com.example.lms.security.Roles;
 import jakarta.validation.ConstraintViolationException;
 
 /**
- * 공지 관리의 기능을 유스케이스별로 묶어 확인한다. 매퍼와 차수 Service는 목으로 대체하고, Service가 매퍼에 무엇을 넘기고 응답에
+ * 공지 관리의 기능을 유스케이스별로 묶어 확인한다. 매퍼와 {@link ClassChecker}는 목으로 대체하고, Service가 매퍼에 무엇을 넘기고 응답에
  * 무엇을 담는지를 확인한다. 넘긴 조건대로 SQL이 거르고 정렬하는지는 {@code NoticeMapperTest}가 확인한다. 권한 확인과 검증도
  * 실제로 동작하며({@link ServiceTestConfig}), 접근 판단은 {@link NoticeAccessChecker}를 그대로 사용한다.
  */
@@ -87,7 +87,7 @@ class NoticeServiceTest {
     private NoticeMapper noticeMapper;
 
     @MockitoBean
-    private ClassService classService;
+    private ClassChecker classChecker;
 
     @BeforeEach
     void 공지_관리자이고_저장은_성공한다() {
@@ -365,6 +365,16 @@ class NoticeServiceTest {
             for (UUID noticeId : List.of(classNotice(UUID.randomUUID()), classNotice(null), UUID.randomUUID())) {
                 assertNotFound(() -> noticeService.get(noticeId), noticeId);
             }
+        }
+
+        @Test
+        void 공지_조회_권한만_있는_사용자에게도_담당하지_않는_차수의_공지는_404이다() {
+            //1. 차수 조회 권한이 없고 공지 관리자도 아닌 사용자로 로그인
+            login("NOTICE_READER", Set.of(NoticePermissions.READ));
+
+            //2. 담당하지 않는 차수의 공지를 조회하면 403이 아니라 404인지 확인
+            UUID noticeId = classNotice(UUID.randomUUID());
+            assertNotFound(() -> noticeService.get(noticeId), noticeId);
         }
 
         @Test
@@ -1117,7 +1127,7 @@ class NoticeServiceTest {
     /** 현재 사용자가 운영자로 지정된 차수 */
     private UUID operatingClass() {
         UUID classId = UUID.randomUUID();
-        when(classService.isOperator(classId, CURRENT_USER_ID)).thenReturn(true);
+        when(classChecker.isOperator(classId, CURRENT_USER_ID)).thenReturn(true);
         return classId;
     }
 

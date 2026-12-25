@@ -47,7 +47,6 @@ import com.example.lms.security.RequirePermission;
 import com.example.lms.security.UserContextUtil;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 
@@ -346,20 +345,6 @@ public class CourseService {
         response.setPublishedAt(course.getPublishedAt());
         response.setCounts(counts);
         return response;
-    }
-
-    /** 이 코드를 쓰는 과정이 있는가. 버전과 상태를 구분하지 않는다. development가 신규 프로젝트의 과정 코드가 중복되는지 확인할 때 묻는다. */
-    @RequirePermission(CoursePermissions.READ)
-    @Transactional(readOnly = true)
-    public boolean isCodeUsed(@NotBlank String code) {
-        return mapper.existsByCode(code);
-    }
-
-    /** 이 개발 프로젝트로 등록한 과정이 있는가. development가 프로젝트를 삭제할 수 있는지 확인할 때 묻는다. */
-    @RequirePermission(CoursePermissions.READ)
-    @Transactional(readOnly = true)
-    public boolean isPublished(@NotNull UUID courseDevProjectId) {
-        return mapper.existsBySourceProjectId(courseDevProjectId);
     }
 
     private CourseEntity findCourseOrThrow(UUID courseId) {

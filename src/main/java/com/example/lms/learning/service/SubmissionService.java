@@ -13,7 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.example.lms.classes.common.EnrollmentExceptions;
 import com.example.lms.classes.common.LearningActivityEvent;
-import com.example.lms.classes.service.EnrollmentService;
+import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.common.file.CsvUtil;
 import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.paging.PageQuery;
@@ -65,7 +65,7 @@ public class SubmissionService {
     private final SubmissionMapper submissionMapper;
     private final AssignmentMapper assignmentMapper;
     private final SubmissionAccessChecker accessChecker;
-    private final EnrollmentService enrollmentService;
+    private final EnrollmentChecker enrollmentChecker;
     private final SubmissionFileStorage fileStorage;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -293,7 +293,7 @@ public class SubmissionService {
 
     /** 학습은 수강 중에만 할 수 있다. 수료한 뒤에도 제출하거나 재제출할 수 없다. */
     private void checkEnrolled(UUID enrollmentId, UUID classId) {
-        if (!enrollmentService.isOwnEnrolled(enrollmentId, UserContextUtil.getCurrentUserId(), classId)) {
+        if (!enrollmentChecker.isOwnEnrolled(enrollmentId, UserContextUtil.getCurrentUserId(), classId)) {
             throw EnrollmentExceptions.notEnrolled(enrollmentId);
         }
     }

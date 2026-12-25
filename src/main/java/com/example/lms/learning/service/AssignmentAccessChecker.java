@@ -4,7 +4,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import com.example.lms.classes.service.ClassService;
+import com.example.lms.classes.service.ClassChecker;
 import com.example.lms.learning.repository.dto.AssignmentEntity;
 import com.example.lms.security.Roles;
 import com.example.lms.security.UserContextUtil;
@@ -22,11 +22,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AssignmentAccessChecker {
 
-    private final ClassService classService;
+    private final ClassChecker classChecker;
 
     /** 이 차수의 과제와 제출 현황을 담당자로서 조회할 수 있는가. 과정 총괄 관리자이거나 그 차수의 운영자 또는 강사이면 true이다. */
     public boolean canManage(UUID classId) {
-        return isCourseManager() || classService.isStaff(classId, UserContextUtil.getCurrentUserId());
+        return isCourseManager() || classChecker.isStaff(classId, UserContextUtil.getCurrentUserId());
     }
 
     /** 이 차수에 과제를 등록할 수 있는가. 아직 과제가 없으므로 과제가 아니라 등록할 차수로 묻는다. */
@@ -41,7 +41,7 @@ public class AssignmentAccessChecker {
 
     /** 과정 총괄 관리자이거나 그 차수의 운영자인가. */
     private boolean isInScope(UUID classId) {
-        return isCourseManager() || classService.isOperator(classId, UserContextUtil.getCurrentUserId());
+        return isCourseManager() || classChecker.isOperator(classId, UserContextUtil.getCurrentUserId());
     }
 
     private static boolean isCourseManager() {

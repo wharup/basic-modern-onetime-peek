@@ -8,19 +8,17 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.stereotype.Component;
 
-import com.example.lms.identity.service.AuthService;
-
 import lombok.RequiredArgsConstructor;
 
-/** 토큰의 사용자 ID로 사용자, 역할, 권한을 DB에서 읽어 인증 객체를 생성한다. 조회는 사용자 모듈의 {@link AuthService}가 한다. */
+/** 토큰의 사용자 ID로 사용자, 역할, 권한을 DB에서 읽어 인증 객체를 생성한다. 조회는 {@link CurrentUserLoader}가 한다. */
 @Component
 @RequiredArgsConstructor
 public class AuthContextLoader {
 
-    private final AuthService authService;
+    private final CurrentUserLoader currentUserLoader;
 
     public CurrentUser load(UUID userId) {
-        CurrentUser user = authService.loadCurrentUser(userId);
+        CurrentUser user = currentUserLoader.loadCurrentUser(userId);
         if (user == null) {
             throw new InvalidBearerTokenException("사용할 수 없는 계정입니다.");
         }

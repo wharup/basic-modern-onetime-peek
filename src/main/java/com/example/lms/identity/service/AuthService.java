@@ -23,12 +23,12 @@ import com.example.lms.identity.service.dto.LoginRequest;
 import com.example.lms.identity.service.dto.LoginResponse;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.CurrentUser.RoleInfo;
+import com.example.lms.security.CurrentUserLoader;
 import com.example.lms.security.JwtService;
 import com.example.lms.security.PublicApi;
 import com.example.lms.security.UserContextUtil;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -39,7 +39,7 @@ import lombok.RequiredArgsConstructor;
 @Validated
 @RequiredArgsConstructor
 @Transactional
-public class AuthService {
+public class AuthService implements CurrentUserLoader {
 
     private static final String TOKEN_TYPE = "Bearer";
 
@@ -94,9 +94,10 @@ public class AuthService {
      * 토큰의 사용자 ID로 인증 정보(사용자, 역할, 역할별 권한)를 조회한다. 인증하기 전에 불리므로 권한을 요구하지 않는다. 요청마다
      * 조회하므로 역할과 권한의 변경은 발급된 토큰에도 다음 요청부터 반영된다. 사용자가 없거나 비활성이면 null이다.
      */
+    @Override
     @PublicApi
     @Transactional(readOnly = true)
-    public CurrentUser loadCurrentUser(@NotNull UUID userId) {
+    public CurrentUser loadCurrentUser(UUID userId) {
         //1. 조회
         UserEntity user = mapper.selectById(userId);
         if (user == null || !user.isActive()) {

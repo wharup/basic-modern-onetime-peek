@@ -29,7 +29,6 @@ import com.example.lms.learning.service.dto.AssignmentResponse;
 import com.example.lms.learning.service.dto.AssignmentUpdateRequest;
 import com.example.lms.learning.service.dto.MySubmissionResponse;
 import com.example.lms.security.RequirePermission;
-import com.example.lms.security.RequireSystem;
 import com.example.lms.security.UserContextUtil;
 
 import jakarta.validation.Valid;
@@ -37,7 +36,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 차수의 과제. 학습자와 담당자가 과제를 조회하고 운영자가 등록, 수정, 삭제한다. 차수를 개설할 때의 과제 복제와 수료 조건의 확인도 맡는다.
+ * 차수의 과제. 학습자와 담당자가 과제를 조회하고 운영자가 등록, 수정, 삭제한다. 차수를 개설할 때의 과제 복제도 맡는다.
  * 제출과 채점은 {@link SubmissionService}가 맡는다.
  */
 @Service
@@ -245,14 +244,5 @@ public class AssignmentService {
         assignment.setMaxScore(source.getMaxScore());
         assignment.setRequired(source.isRequired());
         assignmentMapper.insert(assignment);
-    }
-
-    // ---------- 시스템 처리 ----------
-
-    /** 수료 조건 가운데 과제를 충족하는가. 차수의 필수 과제를 모두 제출했으면 true이다. 반려된 제출은 제외하며, 필수 과제가 없으면 true이다. */
-    @RequireSystem
-    @Transactional(readOnly = true)
-    public boolean isRequiredAllSubmitted(@NotNull UUID enrollmentId) {
-        return !assignmentMapper.existsRequiredNotSubmitted(enrollmentId);
     }
 }

@@ -52,7 +52,7 @@ import com.example.lms.course.repository.dto.CourseStatus;
 import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseLessonResponse;
 import com.example.lms.course.service.dto.CourseResponse;
-import com.example.lms.identity.service.UserService;
+import com.example.lms.identity.service.UserChecker;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.Roles;
 import com.example.lms.security.UserContextUtil;
@@ -62,9 +62,9 @@ import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 차수. 과정으로 차수를 개설하고 조회, 수정, 오픈, 마감하고 담당자를 지정한다. 다른 모듈이 담당 범위를 판단할 때 묻는 메서드도
- * 있다. 담당자가 어떻게 저장되어 있는지는 차수 모듈만 안다. 운영자와 강사는 차수마다 여러 명일 수 있다. 차시는
- * {@link LessonService}가, 수강 신청과 승인은 {@link EnrollmentService}가 맡는다.
+ * 차수. 과정으로 차수를 개설하고 조회, 수정, 오픈, 마감하고 담당자를 지정한다. 운영자와 강사는 차수마다 여러 명일 수
+ * 있다. 차시는 {@link LessonService}가, 수강 신청과 승인은 {@link EnrollmentService}가, 다른 모듈이 묻는 담당자 판단은
+ * {@link ClassChecker}가 맡는다.
  */
 @Service
 @Validated
@@ -81,7 +81,7 @@ public class ClassService {
     private final EnrollmentMapper enrollmentMapper;
     private final ClassAccessChecker accessChecker;
     private final CourseService courseService;
-    private final UserService userService;
+    private final UserChecker userChecker;
     private final ApplicationEventPublisher eventPublisher;
 
     /** 과정 총괄 관리자는 모든 차수를, 그 밖의 사용자는 준비 상태가 아닌 차수와 담당하는 차수를 조회한다. */
@@ -436,7 +436,7 @@ public class ClassService {
             throw ClassExceptions.duplicateAssignees(staffRole, userIds);
         }
         String roleCode = staffRole == ClassStaffRole.OPERATOR ? Roles.COURSE_OPERATOR : Roles.COURSE_INSTRUCTOR;
-        if (!userIds.stream().allMatch(id -> id != null && userService.isAssignable(id, roleCode))) {
+        if (!userIds.stream().allMatch(id -> id != null && userChecker.isAssignable(id, roleCode))) {
             throw ClassExceptions.invalidAssignees(staffRole, userIds);
         }
     }
@@ -462,31 +462,6 @@ public class ClassService {
         assignee.setName(staff.getUserName());
         assignee.setEmail(staff.getUserEmail());
         return assignee;
-    }
-
-    /**
-     * 이 사용자가 이 차수의 운영자로 지정되어 있는가. 다른 모듈이 담당 범위를 판단할 때 쓴다. 차수의 담당자가 어떻게 저장되어
-     * 있는지는 차수 모듈만 안다. 판단만 답하며, 아닐 때 어떻게 응답할지는 묻는 쪽이 정한다. 차수가 없을 때도 false이다.
-     */
-    @RequirePermission(ClassPermissions.READ)
-    @Transactional(readOnly = true)
-    public boolean isOperator(@NotNull UUID classId, @NotNull UUID userId) {
-        return classMapper.existsStaff(classId, userId, ClassStaffRole.OPERATOR);
-    }
-
-    /** 이 사용자가 이 차수의 강사로 지정되어 있는가. 쓰는 방법은 {@link #isOperator}와 같다. */
-    @RequirePermission(ClassPermissions.READ)
-    @Transactional(readOnly = true)
-    public boolean isInstructor(@NotNull UUID classId, @NotNull UUID userId) {
-        return classMapper.existsStaff(classId, userId, ClassStaffRole.INSTRUCTOR);
-    }
-
-    /** 이 사용자가 이 차수의 담당자(운영자 또는 강사)로 지정되어 있는가. 쓰는 방법은 {@link #isOperator}와 같다. */
-    @RequirePermission(ClassPermissions.READ)
-    @Transactional(readOnly = true)
-    public boolean isStaff(@NotNull UUID classId, @NotNull UUID userId) {
-        return classMapper.existsStaff(classId, userId, ClassStaffRole.OPERATOR)
-                || classMapper.existsStaff(classId, userId, ClassStaffRole.INSTRUCTOR);
     }
 
     private ClassEntity findClassOrThrow(UUID classId) {

@@ -15,7 +15,7 @@ import org.springframework.validation.annotation.Validated;
 
 import com.example.lms.classes.common.EnrollmentExceptions;
 import com.example.lms.classes.common.LearningActivityEvent;
-import com.example.lms.classes.service.EnrollmentService;
+import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.common.error.ApiException.FieldViolation;
 import com.example.lms.common.file.CsvUtil;
 import com.example.lms.common.file.ExportFile;
@@ -93,7 +93,7 @@ public class ExamAttemptService {
     private final ExamMapper examMapper;
     private final ExamQuestionMapper questionMapper;
     private final ExamAccessChecker accessChecker;
-    private final EnrollmentService enrollmentService;
+    private final EnrollmentChecker enrollmentChecker;
     private final ApplicationEventPublisher eventPublisher;
 
     /**
@@ -105,7 +105,7 @@ public class ExamAttemptService {
         //1. 조회 및 접근 제어
         UUID currentUserId = UserContextUtil.getCurrentUserId();
         UUID enrollmentId = request.getEnrollmentId();
-        if (!enrollmentService.isOwner(enrollmentId, currentUserId)) {
+        if (!enrollmentChecker.isOwner(enrollmentId, currentUserId)) {
             throw EnrollmentExceptions.notFound(enrollmentId);
         }
         ExamEntity exam = examMapper.selectByIdAndEnrollmentId(examId, enrollmentId);
@@ -116,7 +116,7 @@ public class ExamAttemptService {
         //2. 요청 검증
         Instant now = Instant.now();
         //2.1 수강 상태와 응시 기간
-        if (!enrollmentService.isOwnEnrolled(enrollmentId, currentUserId, exam.getClassId())) {
+        if (!enrollmentChecker.isOwnEnrolled(enrollmentId, currentUserId, exam.getClassId())) {
             throw EnrollmentExceptions.notEnrolled(enrollmentId);
         }
         if (!exam.isOpenAt(now)) {
@@ -133,7 +133,7 @@ public class ExamAttemptService {
             }
         }
         //2.3 자동 제출로 합격해 수료했으면 새로 응시할 수 없다. 이때 자동 제출과 수료도 롤백되고 배치가 처리한다
-        if (!enrollmentService.isOwnEnrolled(enrollmentId, currentUserId, exam.getClassId())) {
+        if (!enrollmentChecker.isOwnEnrolled(enrollmentId, currentUserId, exam.getClassId())) {
             throw EnrollmentExceptions.notEnrolled(enrollmentId);
         }
         //2.4 응시 횟수

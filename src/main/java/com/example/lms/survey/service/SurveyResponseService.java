@@ -17,7 +17,7 @@ import org.springframework.validation.annotation.Validated;
 
 import com.example.lms.classes.common.EnrollmentExceptions;
 import com.example.lms.classes.common.LearningActivityEvent;
-import com.example.lms.classes.service.EnrollmentService;
+import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.common.error.ApiException.FieldViolation;
 import com.example.lms.common.file.CsvUtil;
 import com.example.lms.common.file.ExportFile;
@@ -67,7 +67,7 @@ public class SurveyResponseService {
     private final SurveyResponseMapper surveyResponseMapper;
     private final SurveyMapper surveyMapper;
     private final SurveyAccessChecker accessChecker;
-    private final EnrollmentService enrollmentService;
+    private final EnrollmentChecker enrollmentChecker;
     private final ApplicationEventPublisher eventPublisher;
 
     /** 본인의 수강 건으로 그 차수의 설문에 응답한다. 필수 설문이면 수료 조건이 달라지므로 수료 판정을 요청한다. */
@@ -77,7 +77,7 @@ public class SurveyResponseService {
         //1.1 본인의 수강 건인지 확인
         UUID enrollmentId = request.getEnrollmentId();
         UUID currentUserId = UserContextUtil.getCurrentUserId();
-        if (!enrollmentService.isOwner(enrollmentId, currentUserId)) {
+        if (!enrollmentChecker.isOwner(enrollmentId, currentUserId)) {
             throw EnrollmentExceptions.notFound(enrollmentId);
         }
         //1.2 수강 건의 차수의 설문인지 확인
@@ -88,7 +88,7 @@ public class SurveyResponseService {
 
         //2. 요청 검증
         //2.1 수강 상태, 응답 기간, 중복 제출 확인
-        if (!enrollmentService.isOwnEnrolled(enrollmentId, currentUserId, survey.getClassId())) {
+        if (!enrollmentChecker.isOwnEnrolled(enrollmentId, currentUserId, survey.getClassId())) {
             throw EnrollmentExceptions.notEnrolled(enrollmentId);
         }
         Instant now = Instant.now();
