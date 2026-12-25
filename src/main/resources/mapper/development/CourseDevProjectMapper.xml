@@ -91,10 +91,10 @@
                 <foreach collection="statuses" item="status" open="(" separator=", " close=")">#{status}</foreach>
             </if>
             <if test="keyword != null and !keyword.isBlank()">
-                <bind name="keywordPattern" value="'%' + keyword.trim().toLowerCase() + '%'"/>
-                AND (LOWER(P.TITLE) LIKE #{keywordPattern}
-                OR LOWER(D.TITLE) LIKE #{keywordPattern}
-                OR LOWER(D.CODE) LIKE #{keywordPattern})
+                <bind name="keywordPattern" value="@com.example.lms.common.util.LikeUtil@contains(keyword)"/>
+                AND (LOWER(P.TITLE) LIKE #{keywordPattern} ESCAPE '\'
+                OR LOWER(D.TITLE) LIKE #{keywordPattern} ESCAPE '\'
+                OR LOWER(D.CODE) LIKE #{keywordPattern} ESCAPE '\')
             </if>
         </where>
     </sql>

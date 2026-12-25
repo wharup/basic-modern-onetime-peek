@@ -3,6 +3,7 @@ package com.example.lms.course.common;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import com.example.lms.common.error.ApiException.FieldViolation;
 import com.example.lms.common.error.CommonErrorCode;
@@ -22,6 +23,9 @@ public final class QuestionValidator {
 
     /** 선택지 하나와 단답형 정답, 답안의 최대 길이 */
     private static final int MAX_TEXT_LENGTH = 500;
+
+    /** 선택지 번호의 표기. 부호, 앞의 0, 공백이 없어야 정답과 답안을 문자열로 비교해도 채점이 틀리지 않는다 */
+    private static final Pattern CHOICE_NO = Pattern.compile("[1-9][0-9]*");
 
     private QuestionValidator() {
     }
@@ -104,10 +108,13 @@ public final class QuestionValidator {
     }
 
     private static boolean isChoiceNo(String value, int choiceCount) {
+        if (!CHOICE_NO.matcher(value).matches()) {
+            return false;
+        }
         try {
-            int choiceNo = Integer.parseInt(value.trim());
-            return choiceNo >= 1 && choiceNo <= choiceCount;
+            return Integer.parseInt(value) <= choiceCount;
         } catch (NumberFormatException e) {
+            // int의 범위를 벗어난 큰 수이다
             return false;
         }
     }

@@ -169,6 +169,22 @@ class CourseDevProjectMapperTest {
     }
 
     @Test
+    void selectList는_검색어의_퍼센트와_밑줄을_그_문자로_찾는다() {
+        //1. 프로젝트명, 과정명, 과정 코드에 퍼센트나 밑줄이 든 프로젝트와, 그 자리에 다른 문자가 든 프로젝트 저장
+        insert("완성률 50% 개발", "RATE", "과정", p -> { });
+        insert("완성률 500 개발", "COUNT", "과정", p -> { });
+        insert("과정명의 밑줄", "TITLE_A", "file_name 규칙", p -> { });
+        insert("과정명의 붙임표", "TITLE_B", "file-name 규칙", p -> { });
+        insert("과정 코드의 밑줄", "JAVA_BASIC", "과정", p -> { });
+        insert("과정 코드의 붙임표", "JAVA-BASIC", "과정", p -> { });
+
+        //2. 퍼센트와 밑줄을 임의의 문자가 아니라 그 문자로 찾는지 확인
+        assertThat(titles(criteria -> criteria.setKeyword("50%"))).containsExactly("완성률 50% 개발");
+        assertThat(titles(criteria -> criteria.setKeyword("file_name"))).containsExactly("과정명의 밑줄");
+        assertThat(titles(criteria -> criteria.setKeyword("java_basic"))).containsExactly("과정 코드의 밑줄");
+    }
+
+    @Test
     void selectList는_여러_조건에_모두_일치하는_프로젝트만_조회한다() {
         //1. 과정 개발자, 검수자, 상태, 프로젝트명의 조합이 다른 프로젝트 저장
         UUID userId = UUID.randomUUID();

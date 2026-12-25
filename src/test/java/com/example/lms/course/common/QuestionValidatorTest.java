@@ -42,6 +42,25 @@ class QuestionValidatorTest {
     }
 
     @Test
+    void 선택지의_번호는_부호와_앞의_0과_공백이_없는_정수_표기이다() {
+        //1. 첫 번호와 두 자리인 마지막 번호는 위반이 없는지 확인
+        List<String> choices = Collections.nCopies(10, "가");
+        for (String choiceNo : List.of("1", "10")) {
+            assertThat(QuestionValidator.checkQuestion(QuestionType.MULTIPLE, choices, choiceNo)).isEmpty();
+            assertThat(QuestionValidator.checkAnswer(QuestionType.MULTIPLE, choices, choiceNo)).isEmpty();
+        }
+
+        //2. 다른 표기이거나 선택지 수보다 크면 정답과 답안의 위반인지 확인
+        // 마지막 값은 int의 범위를 벗어난다
+        for (String choiceNo : List.of("01", "+1", " 1 ", "1 ", "0", "11", "１", "99999999999")) {
+            assertViolation(QuestionValidator.checkQuestion(QuestionType.MULTIPLE, choices, choiceNo), "answer",
+                    CommonErrorCode.COMMON_NOT_ALLOWED_VALUE);
+            assertViolation(QuestionValidator.checkAnswer(QuestionType.MULTIPLE, choices, choiceNo), "answerText",
+                    CommonErrorCode.COMMON_NOT_ALLOWED_VALUE);
+        }
+    }
+
+    @Test
     void 객관식의_선택지는_2개에서_10개이다() {
         //1. 2개와 10개는 위반이 없는지 확인
         assertThat(QuestionValidator.checkQuestion(QuestionType.MULTIPLE, TWO_CHOICES, "1")).isEmpty();

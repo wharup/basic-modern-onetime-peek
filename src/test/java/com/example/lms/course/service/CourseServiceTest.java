@@ -453,12 +453,13 @@ class CourseServiceTest {
             Instant before = Instant.now();
             CoursePublishResponse response = courseService.publish(source, new CoursePublishRequest());
 
-            //3. 버전 1의 ACTIVE 과정으로 저장했는지 확인
+            //3. 새 ID를 가진 버전 1의 ACTIVE 과정으로 저장했는지 확인
             CourseEntity saved = savedCourse();
+            assertThat(saved.getId()).isNotNull();
             assertThat(saved.getVersionNo()).isEqualTo(1);
             assertThat(saved.getStatus()).isEqualTo(CourseStatus.ACTIVE);
 
-            //4. 프로젝트의 내용과 등록자, 등록 일시를 저장했는지 확인
+            //4. 프로젝트의 내용과 등록자, 서로 같은 등록 일시, 생성 일시, 수정 일시를 저장했는지 확인
             assertThat(saved.getSourceProjectId()).isEqualTo(source.getCourseDevProjectId());
             assertThat(saved.getCode()).isEqualTo("SPRING_BASIC");
             assertThat(saved.getTitle()).isEqualTo("스프링 기초");
@@ -466,6 +467,8 @@ class CourseServiceTest {
             assertThat(saved.getDescription()).isEqualTo("설명");
             assertThat(saved.getCreatedBy()).isEqualTo(CURRENT_USER_ID);
             assertThat(saved.getPublishedAt()).isBetween(before, Instant.now());
+            assertThat(saved.getCreatedAt()).isEqualTo(saved.getPublishedAt());
+            assertThat(saved.getUpdatedAt()).isEqualTo(saved.getPublishedAt());
 
             //5. 등록한 과정이 응답에 담겼는지 확인
             assertThat(response.getId()).isEqualTo(saved.getId());
@@ -502,6 +505,7 @@ class CourseServiceTest {
             verify(courseMapper).insertLesson(savedLesson.capture());
             assertThat(savedLesson.getValue()).usingRecursiveComparison().ignoringFields("id", "courseId")
                     .isEqualTo(lesson);
+            assertThat(savedLesson.getValue().getId()).isNotNull();
             assertThat(savedLesson.getValue().getCourseId()).isEqualTo(courseId);
 
             //4. 과제의 모든 값을 새 과정의 과제로 저장했는지 확인
@@ -509,6 +513,7 @@ class CourseServiceTest {
             verify(courseMapper).insertAssignment(savedAssignment.capture());
             assertThat(savedAssignment.getValue()).usingRecursiveComparison().ignoringFields("id", "courseId")
                     .isEqualTo(assignment);
+            assertThat(savedAssignment.getValue().getId()).isNotNull();
             assertThat(savedAssignment.getValue().getCourseId()).isEqualTo(courseId);
         }
 
@@ -528,6 +533,8 @@ class CourseServiceTest {
             ArgumentCaptor<CourseExamEntity> exams = ArgumentCaptor.forClass(CourseExamEntity.class);
             verify(courseMapper, times(2)).insertExam(exams.capture());
             assertThat(exams.getAllValues()).extracting(CourseExamEntity::getTitle).containsExactly("시험", "기말 시험");
+            assertThat(exams.getAllValues()).extracting(CourseExamEntity::getId).doesNotContainNull()
+                    .doesNotHaveDuplicates();
             assertThat(exams.getAllValues()).extracting(CourseExamEntity::getCourseId).containsOnly(courseId);
             CourseExamEntity first = exams.getAllValues().get(0);
             assertThat(first).usingRecursiveComparison().ignoringFields("id", "courseId", "questions")
@@ -542,6 +549,8 @@ class CourseServiceTest {
                             CourseExamQuestionEntity::getChoicesJson, CourseExamQuestionEntity::getAnswer)
                     .containsExactly(tuple(first.getId(), QuestionType.MULTIPLE, "[\"가\",\"나\"]", "2"),
                             tuple(exams.getAllValues().get(1).getId(), QuestionType.SHORT, null, "자바"));
+            assertThat(questions.getAllValues()).extracting(CourseExamQuestionEntity::getId).doesNotContainNull()
+                    .doesNotHaveDuplicates();
             assertThat(questions.getAllValues().get(0).getQuestion()).isEqualTo("문항");
             assertThat(questions.getAllValues().get(0).getPoints()).isEqualTo(10);
             assertThat(questions.getAllValues().get(0).getSortOrder()).isEqualTo(7);
@@ -565,6 +574,7 @@ class CourseServiceTest {
             CourseSurveyEntity saved = savedSurvey.getValue();
             assertThat(saved).usingRecursiveComparison().ignoringFields("id", "courseId", "questions")
                     .isEqualTo(survey);
+            assertThat(saved.getId()).isNotNull();
             assertThat(saved.getCourseId()).isEqualTo(courseId);
 
             //4. 문항을 새로 생성한 설문의 문항으로 저장했는지 확인
@@ -577,6 +587,8 @@ class CourseServiceTest {
                             CourseSurveyQuestionEntity::getSortOrder)
                     .containsExactly(tuple(saved.getId(), SurveyQuestionType.CHOICE, "문항", "[\"예\",\"아니오\"]", 7),
                             tuple(saved.getId(), SurveyQuestionType.RATING, "문항", null, 7));
+            assertThat(questions.getAllValues()).extracting(CourseSurveyQuestionEntity::getId).doesNotContainNull()
+                    .doesNotHaveDuplicates();
         }
 
         @Test
@@ -1109,10 +1121,9 @@ class CourseServiceTest {
             assertThat(criteria.getCode()).isEqualTo("SPRING_BASIC");
             assertThat(criteria.getKeyword()).isEqualTo("스프링");
 
-            //4. 첫 페이지에서 상한보다 한 건 많게 조회하는지 확인
-            // 상한을 초과했는지 확인하려고 한 건 더 조회한다
-            assertThat(criteria.getPage())
-                    .isEqualTo(new PageQuery<>(0, ExportFile.MAX_ROWS + 1, CourseSort.PUBLISHED_AT_DESC));
+            //4. 추출의 조회 범위로 조회하는지 확인
+            // 상한을 초과했는지 확인하려고 상한보다 한 건 많게 조회한다
+            assertThat(criteria.getPage()).isEqualTo(PageQuery.forExport(CourseSort.class));
         }
 
         @Test

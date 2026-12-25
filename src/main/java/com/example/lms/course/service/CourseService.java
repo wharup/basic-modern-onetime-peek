@@ -108,7 +108,7 @@ public class CourseService {
         queryCriteria.setStatus(request.getStatus());
         queryCriteria.setCode(request.getCode());
         queryCriteria.setKeyword(request.getKeyword());
-        queryCriteria.setPage(new PageQuery<>(0, ExportFile.MAX_ROWS + 1, CourseSort.PUBLISHED_AT_DESC));
+        queryCriteria.setPage(PageQuery.forExport(CourseSort.class));
         return queryCriteria;
     }
 

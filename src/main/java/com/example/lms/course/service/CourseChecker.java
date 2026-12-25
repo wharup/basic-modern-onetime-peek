@@ -1,7 +1,5 @@
 package com.example.lms.course.service;
 
-import java.util.UUID;
-
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -9,7 +7,6 @@ import org.springframework.validation.annotation.Validated;
 import com.example.lms.course.repository.CourseMapper;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -26,11 +23,5 @@ public class CourseChecker {
     @Transactional(readOnly = true)
     public boolean isCodeUsed(@NotBlank String code) {
         return mapper.existsByCode(code);
-    }
-
-    /** 이 개발 프로젝트로 등록한 과정이 있는가. */
-    @Transactional(readOnly = true)
-    public boolean isPublished(@NotNull UUID courseDevProjectId) {
-        return mapper.existsBySourceProjectId(courseDevProjectId);
     }
 }

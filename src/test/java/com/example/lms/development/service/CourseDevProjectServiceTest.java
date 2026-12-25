@@ -3,6 +3,7 @@ package com.example.lms.development.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
@@ -13,6 +14,7 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -339,6 +341,7 @@ class CourseDevProjectServiceTest {
 
             //2. 프로젝트가 DRAFT 상태로 저장되고 생성자가 현재 사용자인지 확인
             CourseDevProjectEntity project = savedProject();
+            assertCreated(project.getId(), project.getCreatedAt(), project.getUpdatedAt());
             assertThat(project.getTitle()).isEqualTo("스프링 개발");
             assertThat(project.getStatus()).isEqualTo(DevProjectStatus.DRAFT);
             assertThat(project.getCreatedBy()).isEqualTo(CURRENT_USER_ID);
@@ -347,6 +350,7 @@ class CourseDevProjectServiceTest {
 
             //3. 개발과정이 그 프로젝트에 저장되었는지 확인
             DevCourseEntity devCourse = savedDevCourse();
+            assertCreated(devCourse.getId(), devCourse.getCreatedAt(), devCourse.getUpdatedAt());
             assertThat(devCourse.getProjectId()).isEqualTo(project.getId());
             assertThat(devCourse.getCode()).isEqualTo("SPRING_BASIC");
             assertThat(devCourse.getTitle()).isEqualTo("스프링 기초");
@@ -538,6 +542,7 @@ class CourseDevProjectServiceTest {
             ArgumentCaptor<DevLessonEntity> lessons = ArgumentCaptor.forClass(DevLessonEntity.class);
             verify(curriculumMapper).insertLesson(lessons.capture());
             DevLessonEntity copiedLesson = lessons.getValue();
+            assertCreated(copiedLesson.getId(), copiedLesson.getCreatedAt(), copiedLesson.getUpdatedAt());
             assertThat(copiedLesson.getId()).isNotEqualTo(lesson.getId());
             assertThat(copiedLesson.getDevCourseId()).isEqualTo(savedDevCourse().getId());
             assertThat(copiedLesson.getTitle()).isEqualTo("1강");
@@ -549,6 +554,7 @@ class CourseDevProjectServiceTest {
             ArgumentCaptor<DevAssignmentEntity> assignments = ArgumentCaptor.forClass(DevAssignmentEntity.class);
             verify(curriculumMapper).insertAssignment(assignments.capture());
             DevAssignmentEntity copiedAssignment = assignments.getValue();
+            assertCreated(copiedAssignment.getId(), copiedAssignment.getCreatedAt(), copiedAssignment.getUpdatedAt());
             assertThat(copiedAssignment.getId()).isNotEqualTo(assignment.getId());
             assertThat(copiedAssignment.getDevCourseId()).isEqualTo(savedDevCourse().getId());
             assertThat(copiedAssignment.getTitle()).isEqualTo("과제");
@@ -581,6 +587,7 @@ class CourseDevProjectServiceTest {
             ArgumentCaptor<DevExamEntity> exams = ArgumentCaptor.forClass(DevExamEntity.class);
             verify(curriculumMapper).insertExam(exams.capture());
             DevExamEntity copied = exams.getValue();
+            assertCreated(copied.getId(), copied.getCreatedAt(), copied.getUpdatedAt());
             assertThat(copied.getId()).isNotEqualTo(exam.getId());
             assertThat(copied.getDevCourseId()).isEqualTo(savedDevCourse().getId());
             assertThat(copied.getTitle()).isEqualTo("시험");
@@ -600,6 +607,8 @@ class CourseDevProjectServiceTest {
                             DevExamQuestionEntity::getSortOrder)
                     .containsExactly(tuple(copied.getId(), QuestionType.MULTIPLE, "문항 1", "[\"가\",\"나\"]", "2", 10, 1),
                             tuple(copied.getId(), QuestionType.ESSAY, "문항 2", null, null, 10, 2));
+            assertThat(questions.getAllValues()).extracting(DevExamQuestionEntity::getId).doesNotContainNull().doesNotHaveDuplicates();
+            assertThat(questions.getAllValues()).extracting(DevExamQuestionEntity::getCreatedAt).doesNotContainNull();
         }
 
         @Test
@@ -622,6 +631,7 @@ class CourseDevProjectServiceTest {
             ArgumentCaptor<DevSurveyEntity> surveys = ArgumentCaptor.forClass(DevSurveyEntity.class);
             verify(curriculumMapper).insertSurvey(surveys.capture());
             DevSurveyEntity copied = surveys.getValue();
+            assertCreated(copied.getId(), copied.getCreatedAt(), copied.getUpdatedAt());
             assertThat(copied.getId()).isNotEqualTo(survey.getId());
             assertThat(copied.getDevCourseId()).isEqualTo(savedDevCourse().getId());
             assertThat(copied.getTitle()).isEqualTo("설문");
@@ -638,6 +648,8 @@ class CourseDevProjectServiceTest {
                             DevSurveyQuestionEntity::getSortOrder)
                     .containsExactly(tuple(copied.getId(), SurveyQuestionType.CHOICE, "문항 1", "[\"예\",\"아니오\"]", 1),
                             tuple(copied.getId(), SurveyQuestionType.RATING, "문항 2", null, 2));
+            assertThat(questions.getAllValues()).extracting(DevSurveyQuestionEntity::getId).doesNotContainNull().doesNotHaveDuplicates();
+            assertThat(questions.getAllValues()).extracting(DevSurveyQuestionEntity::getCreatedAt).doesNotContainNull();
         }
 
         @Test
@@ -814,12 +826,13 @@ class CourseDevProjectServiceTest {
             assertThat(project.getTitle()).isEqualTo("바꾼 프로젝트명");
             assertThat(project.getUpdatedAt()).isAfter(PAST);
 
-            //3. 개발과정의 값이 저장되었는지 확인
+            //3. 개발과정의 값과 수정 일시가 저장되었는지 확인
             DevCourseEntity devCourse = updatedDevCourse();
             assertThat(devCourse.getId()).isEqualTo(project.getDevCourseId());
             assertThat(devCourse.getTitle()).isEqualTo("바꾼 과정명");
             assertThat(devCourse.getObjective()).isEqualTo("바꾼 교육 목표");
             assertThat(devCourse.getDescription()).isEqualTo("바꾼 설명");
+            assertThat(devCourse.getUpdatedAt()).isAfter(PAST);
 
             //4. 응답에 프로젝트가 담겼는지 확인
             assertProject(response, project);
@@ -1702,6 +1715,13 @@ class CourseDevProjectServiceTest {
             assertThat(e.getCode()).isEqualTo(CommonErrorCode.COMMON_FORBIDDEN);
             assertThat(e.getDetails()).containsEntry("permission", permission);
         });
+    }
+
+    /** 새 ID와, 서로 같은 생성 일시와 수정 일시가 저장되었는지 확인한다. */
+    private static void assertCreated(UUID id, Instant createdAt, Instant updatedAt) {
+        assertThat(id).isNotNull();
+        assertThat(createdAt).isCloseTo(Instant.now(), within(1, ChronoUnit.MINUTES));
+        assertThat(updatedAt).isEqualTo(createdAt);
     }
 
     /** 프로젝트를 생성한다. 저장한 뒤 다시 조회되는 프로젝트의 값은 확인하지 않는다. */

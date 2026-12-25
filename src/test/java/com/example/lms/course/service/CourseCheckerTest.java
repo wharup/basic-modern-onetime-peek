@@ -4,8 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
-import java.util.UUID;
-
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -33,7 +31,7 @@ class CourseCheckerTest {
     private CourseMapper courseMapper;
 
     @Nested
-    @DisplayName("과정 코드와 프로젝트의 등록 여부 확인")
+    @DisplayName("과정 코드의 사용 여부 확인")
     class Usage {
 
         @Test
@@ -47,22 +45,10 @@ class CourseCheckerTest {
         }
 
         @Test
-        void 프로젝트로_등록한_과정이_있는지_확인한다() {
-            //1. 과정을 등록한 프로젝트 준비
-            UUID courseDevProjectId = UUID.randomUUID();
-            when(courseMapper.existsBySourceProjectId(courseDevProjectId)).thenReturn(true);
-
-            //2. 그 프로젝트만 등록되었는지 확인
-            assertThat(courseChecker.isPublished(courseDevProjectId)).isTrue();
-            assertThat(courseChecker.isPublished(UUID.randomUUID())).isFalse();
-        }
-
-        @Test
-        void 과정_코드나_프로젝트_ID가_누락된_경우_오류를_반환한다() {
+        void 과정_코드가_누락된_경우_오류를_반환한다() {
             //1. null이나 공백을 넘기면 입력 오류를 반환하는지 확인
             assertInvalid(() -> courseChecker.isCodeUsed(null), "isCodeUsed.code");
             assertInvalid(() -> courseChecker.isCodeUsed(" "), "isCodeUsed.code");
-            assertInvalid(() -> courseChecker.isPublished(null), "isPublished.courseDevProjectId");
         }
     }
 

@@ -170,6 +170,19 @@ class CourseMapperTest {
     }
 
     @Test
+    void selectList는_검색어의_퍼센트와_밑줄을_그_문자로_찾는다() {
+        //1. 과정명이나 과정 코드에 퍼센트나 밑줄이 든 과정과, 그 자리에 다른 문자가 든 과정 저장
+        insert("완성률 50% 과정", c -> c.setCode("RATE"));
+        insert("완성률 500 과정", c -> c.setCode("COUNT"));
+        insert("밑줄", c -> c.setCode("JAVA_BASIC"));
+        insert("붙임표", c -> c.setCode("JAVA-BASIC"));
+
+        //2. 퍼센트와 밑줄을 임의의 문자가 아니라 그 문자로 찾는지 확인
+        assertThat(titles(criteria -> criteria.setKeyword("50%"))).containsExactly("완성률 50% 과정");
+        assertThat(titles(criteria -> criteria.setKeyword("java_basic"))).containsExactly("밑줄");
+    }
+
+    @Test
     void selectList는_빈_검색어와_빈_과정_코드를_적용하지_않는다() {
         //1. 과정 저장
         insert("자바", c -> { });
