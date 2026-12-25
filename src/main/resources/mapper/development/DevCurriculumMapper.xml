@@ -1,0 +1,443 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.lms.development.repository.DevCurriculumMapper">
+
+    <!-- 차시 -->
+    <insert id="insertLesson">
+        INSERT INTO DEV_LESSON (
+            ID,
+            DEV_COURSE_ID,
+            TITLE,
+            SORT_ORDER,
+            DURATION_SEC,
+            CONTENT_URL,
+            CREATED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{devCourseId},
+            #{title},
+            #{sortOrder},
+            #{durationSec},
+            #{contentUrl},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <update id="updateLesson">
+        UPDATE DEV_LESSON SET
+            TITLE = #{title},
+            SORT_ORDER = #{sortOrder},
+            DURATION_SEC = #{durationSec},
+            CONTENT_URL = #{contentUrl},
+            UPDATED_AT = #{updatedAt}
+        WHERE ID = #{id}
+    </update>
+
+    <delete id="deleteLesson">
+        DELETE FROM DEV_LESSON WHERE ID = #{id}
+    </delete>
+
+    <delete id="deleteLessonsByDevCourseId">
+        DELETE FROM DEV_LESSON WHERE DEV_COURSE_ID = #{devCourseId}
+    </delete>
+
+    <select id="selectLessonById" resultType="com.example.lms.development.repository.dto.DevLessonEntity">
+        SELECT ID,
+               DEV_COURSE_ID,
+               TITLE,
+               SORT_ORDER,
+               DURATION_SEC,
+               CONTENT_URL,
+               CREATED_AT,
+               UPDATED_AT
+        FROM DEV_LESSON
+        WHERE ID = #{id}
+    </select>
+
+    <select id="selectLessonsByDevCourseId" resultType="com.example.lms.development.repository.dto.DevLessonEntity">
+        SELECT ID,
+               DEV_COURSE_ID,
+               TITLE,
+               SORT_ORDER,
+               DURATION_SEC,
+               CONTENT_URL,
+               CREATED_AT,
+               UPDATED_AT
+        FROM DEV_LESSON
+        WHERE DEV_COURSE_ID = #{devCourseId}
+        ORDER BY SORT_ORDER, ID
+    </select>
+
+    <select id="existsLessonBySortOrder" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM DEV_LESSON
+            WHERE DEV_COURSE_ID = #{devCourseId} AND SORT_ORDER = #{sortOrder}
+            <if test="excludeId != null">AND ID != #{excludeId}</if>
+        )
+    </select>
+
+    <!-- 과제 -->
+    <insert id="insertAssignment">
+        INSERT INTO DEV_ASSIGNMENT (
+            ID,
+            DEV_COURSE_ID,
+            TITLE,
+            DESCRIPTION,
+            MAX_SCORE,
+            REQUIRED,
+            SORT_ORDER,
+            CREATED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{devCourseId},
+            #{title},
+            #{description},
+            #{maxScore},
+            #{required},
+            #{sortOrder},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <update id="updateAssignment">
+        UPDATE DEV_ASSIGNMENT SET
+            TITLE = #{title},
+            DESCRIPTION = #{description},
+            MAX_SCORE = #{maxScore},
+            REQUIRED = #{required},
+            SORT_ORDER = #{sortOrder},
+            UPDATED_AT = #{updatedAt}
+        WHERE ID = #{id}
+    </update>
+
+    <delete id="deleteAssignment">
+        DELETE FROM DEV_ASSIGNMENT WHERE ID = #{id}
+    </delete>
+
+    <delete id="deleteAssignmentsByDevCourseId">
+        DELETE FROM DEV_ASSIGNMENT WHERE DEV_COURSE_ID = #{devCourseId}
+    </delete>
+
+    <select id="selectAssignmentById" resultType="com.example.lms.development.repository.dto.DevAssignmentEntity">
+        SELECT ID,
+               DEV_COURSE_ID,
+               TITLE,
+               DESCRIPTION,
+               MAX_SCORE,
+               REQUIRED,
+               SORT_ORDER,
+               CREATED_AT,
+               UPDATED_AT
+        FROM DEV_ASSIGNMENT
+        WHERE ID = #{id}
+    </select>
+
+    <select id="selectAssignmentsByDevCourseId" resultType="com.example.lms.development.repository.dto.DevAssignmentEntity">
+        SELECT ID,
+               DEV_COURSE_ID,
+               TITLE,
+               DESCRIPTION,
+               MAX_SCORE,
+               REQUIRED,
+               SORT_ORDER,
+               CREATED_AT,
+               UPDATED_AT
+        FROM DEV_ASSIGNMENT
+        WHERE DEV_COURSE_ID = #{devCourseId}
+        ORDER BY SORT_ORDER, ID
+    </select>
+
+    <!-- 시험 -->
+    <insert id="insertExam">
+        INSERT INTO DEV_EXAM (
+            ID,
+            DEV_COURSE_ID,
+            TITLE,
+            TIME_LIMIT_MIN,
+            PASS_SCORE,
+            MAX_ATTEMPTS,
+            REQUIRED,
+            SORT_ORDER,
+            CREATED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{devCourseId},
+            #{title},
+            #{timeLimitMin},
+            #{passScore},
+            #{maxAttempts},
+            #{required},
+            #{sortOrder},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <update id="updateExam">
+        UPDATE DEV_EXAM SET
+            TITLE = #{title},
+            TIME_LIMIT_MIN = #{timeLimitMin},
+            PASS_SCORE = #{passScore},
+            MAX_ATTEMPTS = #{maxAttempts},
+            REQUIRED = #{required},
+            SORT_ORDER = #{sortOrder},
+            UPDATED_AT = #{updatedAt}
+        WHERE ID = #{id}
+    </update>
+
+    <delete id="deleteExam">
+        DELETE FROM DEV_EXAM WHERE ID = #{id}
+    </delete>
+
+    <delete id="deleteExamsByDevCourseId">
+        DELETE FROM DEV_EXAM WHERE DEV_COURSE_ID = #{devCourseId}
+    </delete>
+
+    <select id="selectExamById" resultType="com.example.lms.development.repository.dto.DevExamEntity">
+        SELECT ID,
+               DEV_COURSE_ID,
+               TITLE,
+               TIME_LIMIT_MIN,
+               PASS_SCORE,
+               MAX_ATTEMPTS,
+               REQUIRED,
+               SORT_ORDER,
+               CREATED_AT,
+               UPDATED_AT
+        FROM DEV_EXAM
+        WHERE ID = #{id}
+    </select>
+
+    <select id="selectExamsByDevCourseId" resultType="com.example.lms.development.repository.dto.DevExamEntity">
+        SELECT ID,
+               DEV_COURSE_ID,
+               TITLE,
+               TIME_LIMIT_MIN,
+               PASS_SCORE,
+               MAX_ATTEMPTS,
+               REQUIRED,
+               SORT_ORDER,
+               CREATED_AT,
+               UPDATED_AT
+        FROM DEV_EXAM
+        WHERE DEV_COURSE_ID = #{devCourseId}
+        ORDER BY SORT_ORDER, ID
+    </select>
+
+    <!-- 시험 문항 -->
+    <insert id="insertExamQuestion">
+        INSERT INTO DEV_EXAM_QUESTION (
+            ID,
+            DEV_EXAM_ID,
+            TYPE,
+            QUESTION,
+            CHOICES_JSON,
+            ANSWER,
+            POINTS,
+            SORT_ORDER,
+            CREATED_AT
+        )
+        VALUES (
+            #{id},
+            #{devExamId},
+            #{type},
+            #{question},
+            #{choicesJson},
+            #{answer},
+            #{points},
+            #{sortOrder},
+            #{createdAt}
+        )
+    </insert>
+
+    <update id="updateExamQuestion">
+        UPDATE DEV_EXAM_QUESTION SET
+            TYPE = #{type},
+            QUESTION = #{question},
+            CHOICES_JSON = #{choicesJson},
+            ANSWER = #{answer},
+            POINTS = #{points},
+            SORT_ORDER = #{sortOrder}
+        WHERE ID = #{id}
+    </update>
+
+    <delete id="deleteExamQuestion">
+        DELETE FROM DEV_EXAM_QUESTION WHERE ID = #{id}
+    </delete>
+
+    <delete id="deleteExamQuestionsByDevExamId">
+        DELETE FROM DEV_EXAM_QUESTION WHERE DEV_EXAM_ID = #{devExamId}
+    </delete>
+
+    <delete id="deleteExamQuestionsByDevCourseId">
+        DELETE FROM DEV_EXAM_QUESTION WHERE DEV_EXAM_ID IN (SELECT ID FROM DEV_EXAM WHERE DEV_COURSE_ID = #{devCourseId})
+    </delete>
+
+    <select id="selectExamQuestionById" resultType="com.example.lms.development.repository.dto.DevExamQuestionEntity">
+        SELECT ID,
+               DEV_EXAM_ID,
+               TYPE,
+               QUESTION,
+               CHOICES_JSON,
+               ANSWER,
+               POINTS,
+               SORT_ORDER,
+               CREATED_AT
+        FROM DEV_EXAM_QUESTION
+        WHERE ID = #{id}
+    </select>
+
+    <select id="selectExamQuestionsByDevCourseId" resultType="com.example.lms.development.repository.dto.DevExamQuestionEntity">
+        SELECT Q.ID,
+               Q.DEV_EXAM_ID,
+               Q.TYPE,
+               Q.QUESTION,
+               Q.CHOICES_JSON,
+               Q.ANSWER,
+               Q.POINTS,
+               Q.SORT_ORDER,
+               Q.CREATED_AT
+        FROM DEV_EXAM_QUESTION Q
+        JOIN DEV_EXAM P ON P.ID = Q.DEV_EXAM_ID
+        WHERE P.DEV_COURSE_ID = #{devCourseId}
+        ORDER BY Q.DEV_EXAM_ID, Q.SORT_ORDER, Q.ID
+    </select>
+
+    <select id="existsExamQuestionBySortOrder" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM DEV_EXAM_QUESTION
+            WHERE DEV_EXAM_ID = #{devExamId} AND SORT_ORDER = #{sortOrder}
+            <if test="excludeId != null">AND ID != #{excludeId}</if>
+        )
+    </select>
+
+    <!-- 설문 -->
+    <insert id="insertSurvey">
+        INSERT INTO DEV_SURVEY (
+            ID,
+            DEV_COURSE_ID,
+            TITLE,
+            REQUIRED,
+            SORT_ORDER,
+            CREATED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{devCourseId},
+            #{title},
+            #{required},
+            #{sortOrder},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <update id="updateSurvey">
+        UPDATE DEV_SURVEY SET
+            TITLE = #{title},
+            REQUIRED = #{required},
+            SORT_ORDER = #{sortOrder},
+            UPDATED_AT = #{updatedAt}
+        WHERE ID = #{id}
+    </update>
+
+    <delete id="deleteSurvey">
+        DELETE FROM DEV_SURVEY WHERE ID = #{id}
+    </delete>
+
+    <delete id="deleteSurveysByDevCourseId">
+        DELETE FROM DEV_SURVEY WHERE DEV_COURSE_ID = #{devCourseId}
+    </delete>
+
+    <select id="selectSurveyById" resultType="com.example.lms.development.repository.dto.DevSurveyEntity">
+        SELECT ID,
+               DEV_COURSE_ID,
+               TITLE,
+               REQUIRED,
+               SORT_ORDER,
+               CREATED_AT,
+               UPDATED_AT
+        FROM DEV_SURVEY
+        WHERE ID = #{id}
+    </select>
+
+    <select id="selectSurveysByDevCourseId" resultType="com.example.lms.development.repository.dto.DevSurveyEntity">
+        SELECT ID,
+               DEV_COURSE_ID,
+               TITLE,
+               REQUIRED,
+               SORT_ORDER,
+               CREATED_AT,
+               UPDATED_AT
+        FROM DEV_SURVEY
+        WHERE DEV_COURSE_ID = #{devCourseId}
+        ORDER BY SORT_ORDER, ID
+    </select>
+
+    <!-- 설문 문항 -->
+    <insert id="insertSurveyQuestion">
+        INSERT INTO DEV_SURVEY_QUESTION (
+            ID,
+            DEV_SURVEY_ID,
+            TYPE,
+            QUESTION,
+            CHOICES_JSON,
+            SORT_ORDER,
+            CREATED_AT
+        )
+        VALUES (
+            #{id},
+            #{devSurveyId},
+            #{type},
+            #{question},
+            #{choicesJson},
+            #{sortOrder},
+            #{createdAt}
+        )
+    </insert>
+
+    <delete id="deleteSurveyQuestionsByDevSurveyId">
+        DELETE FROM DEV_SURVEY_QUESTION WHERE DEV_SURVEY_ID = #{devSurveyId}
+    </delete>
+
+    <delete id="deleteSurveyQuestionsByDevCourseId">
+        DELETE FROM DEV_SURVEY_QUESTION WHERE DEV_SURVEY_ID IN (SELECT ID FROM DEV_SURVEY WHERE DEV_COURSE_ID = #{devCourseId})
+    </delete>
+
+    <select id="selectSurveyQuestionsByDevCourseId" resultType="com.example.lms.development.repository.dto.DevSurveyQuestionEntity">
+        SELECT Q.ID,
+               Q.DEV_SURVEY_ID,
+               Q.TYPE,
+               Q.QUESTION,
+               Q.CHOICES_JSON,
+               Q.SORT_ORDER,
+               Q.CREATED_AT
+        FROM DEV_SURVEY_QUESTION Q
+        JOIN DEV_SURVEY P ON P.ID = Q.DEV_SURVEY_ID
+        WHERE P.DEV_COURSE_ID = #{devCourseId}
+        ORDER BY Q.DEV_SURVEY_ID, Q.SORT_ORDER, Q.ID
+    </select>
+
+    <!-- 종류별 건수와 차시의 총 재생 시간 -->
+    <select id="selectCounts" resultType="com.example.lms.development.repository.dto.DevCurriculumCountsEntity">
+        SELECT (SELECT COUNT(*) FROM DEV_LESSON WHERE DEV_COURSE_ID = #{devCourseId}) AS LESSONS,
+               (SELECT COUNT(*) FROM DEV_ASSIGNMENT WHERE DEV_COURSE_ID = #{devCourseId}) AS ASSIGNMENTS,
+               (SELECT COUNT(*) FROM DEV_EXAM WHERE DEV_COURSE_ID = #{devCourseId}) AS EXAMS,
+               (SELECT COUNT(*) FROM DEV_EXAM_QUESTION Q JOIN DEV_EXAM E ON E.ID = Q.DEV_EXAM_ID WHERE E.DEV_COURSE_ID = #{devCourseId}) AS EXAM_QUESTIONS,
+               (SELECT COUNT(*) FROM DEV_SURVEY WHERE DEV_COURSE_ID = #{devCourseId}) AS SURVEYS,
+               (SELECT COUNT(*) FROM DEV_SURVEY_QUESTION Q JOIN DEV_SURVEY S ON S.ID = Q.DEV_SURVEY_ID WHERE S.DEV_COURSE_ID = #{devCourseId}) AS SURVEY_QUESTIONS,
+               (SELECT COALESCE(SUM(DURATION_SEC), 0) FROM DEV_LESSON WHERE DEV_COURSE_ID = #{devCourseId}) AS TOTAL_DURATION_SEC
+    </select>
+
+</mapper>
