@@ -1,0 +1,129 @@
+# 오케스트레이션 상태 (나의 작업 메모. 컨텍스트가 요약되면 이 파일부터 읽는다)
+
+## 요청 (2026-12-25, 사용자 원문)
+
+> 지금 basic-modern을 다듬고 있는데 원래 Full 기능은 lms-api-v2에 있거든.
+> 같은 레벨로 /basic-modern-onetime-peek 프로젝트를 만들어서 /basic-modern의 기능을 복제하고
+> lms-api-v2에 남아있는 기능을 /basic-modern과 동일한 기준으로 추가해줘
+> 그리고 테스트 목록을 현재 /basic-modern 처럼 \build\test-list에 추가해주는데
+> 이름을 notice-test-summary-exp.html로 만들어줘
+> 명심할 것은 /basic-modern, /lms-api-v2는 수정하지 말아줘
+
+Ultracode on (워크플로 사용, 워크플로 하나는 에이전트 10개 미만 지침).
+
+## 확인한 사실
+
+- basic-modern = `D:\50_dev\52_repos_npb\261215_example\lms-api-basic` (settings.gradle의 rootProject.name이 basic-modern). HEAD 5a6436f, 작업 트리 깨끗했음.
+- lms-api-v2 = 같은 레벨. 테스트 없음. main 342파일 16.5k LOC, 매퍼 XML 38개. 작업 트리 깨끗했음.
+- 새 프로젝트 = `D:\50_dev\52_repos_npb\261215_example\basic-modern-onetime-peek`. lms-api-basic의 추적 파일 109개를 복사, settings.gradle 이름만 변경. 기준 테스트 171개 통과(22s).
+- 새 프로젝트에 임시 git 저장소(main, 86a51a9 "복제"). core.autocrlf=false. 병렬 작업은 worktree로. **끝나면 .git을 지울지 정한다**(CLAUDE.md "커밋은 요청이 있을 때만").
+- 스키마(schema.sql, schema-h2.sql)는 이미 39개 테이블 전부 있음(v2 38개 + class_staff, is_ 접두어 없음).
+- 설계 문서(04 API 정의서)는 basic-modern 기준으로 갱신되어 있음(불리언 이름, operatorIds/instructorIds, 6.2 접근 제어, 오류 형식). v2 코드는 예전 방식. **명세가 우선.**
+- API 수: 2장 34, 3장 21, 4장 16, 5장 36(공지 11), 6장 16. 공지 빼고 약 112개.
+- 컴퓨터: 8 논리 CPU, RAM 31.5GB. Gradle 동시 실행은 3개 정도까지.
+- 절전 방지 요청함(session_idle).
+
+## 작업 파일
+
+- NOTES = `C:\Users\wharu\AppData\Local\Temp\claude\s\873004704476\scratchpad\peek`
+- RULES.md (에이전트 공통 규칙), dossier-*.md (모듈별 자료), cookbook.md (작성 방식), PORTING-GUIDE.md (전체 설계, 작성 예정)
+- 테스트 표 도구: 스크래치패드 상위의 final.txt, final_table.py, merge_table.py, show.py (lms-api-basic의 notice-test-summary.html을 만든 것)
+
+## 진행
+
+1. [완료] 범위 확인, 복제, 기준 테스트, git 준비
+2. [진행] WF1 understand (run wf_d588ce86-6cb): 도시에 7개 + crosscut + cookbook
+3. [예정] 전체 설계(PORTING-GUIDE.md) → 설계 검토 워크플로
+4. [예정] 기반(common, security) + identity
+5. [예정] course → development ∥ classes → learning ∥ survey → completion (웨이브마다 worktree, 병합, 전체 테스트)
+6. [예정] 모듈별 테스트(매퍼, Service, E2E), 검토와 수정
+7. [예정] 새 프로젝트 CLAUDE.md 갱신, 테스트 표(notice-test-summary-exp.html), 최종 검증, 원본 두 폴더 무변경 확인, .git 처리
+
+## 설계 방향 (잠정. WF1 결과로 확정)
+
+- 모듈: identity, development, course, classes(차수, 담당자, 차시, 수강, 차시 진도), learning(과제, 제출, 시험, 문항, 응시, 답안), survey, notice, completion(수료 판정)
+- 차시 진도(LESSON_PROGRESS)는 v2는 learning이지만 엔티티 정의서의 묶음(차수, 수강)대로 classes에 둔다 → LessonProgressProbe 확장점이 필요 없어진다
+- 모듈 의존은 한 방향: identity ← course ← development; course ← classes ← learning, survey, notice; completion → classes, learning, survey
+- 아래 모듈이 위 모듈에 일을 시켜야 하는 곳(차수 개설 시 과제/시험/설문 복제, 학습 활동 뒤 수료 판정)은 스프링 이벤트(동기, 같은 트랜잭션)
+- 시스템 처리(7장): SYSTEM 주체로 명시 실행(`SystemContextUtil.runAsSystem`), 배치(@Scheduled Job)와 이벤트 핸들러가 사용
+- 표시용 값(이름, 건수)은 조회 SQL의 조인/서브쿼리, 판단은 그 모듈의 Service에 질문
+- 오류 코드 enum과 메시지 파일은 영역 접두어별(ENROLLMENT_, ASSIGNMENT_, EXAM_, SURVEY_), 권한 상수는 리소스별 `{Resource}Permissions`
+
+## 추가 요청 (2026-12-25 05:00경, 사용자 원문)
+
+> 아직 Fable 사용량이 남았다면, /basic-modern-onetime-peek 의 코드 리뷰도 해줘. 가감없이 냉철하게 비판해줘
+> 지금까지 내가 이야기한 것들을 판단해서 기술자로서의 나에 대해서 이야기해줘. 일종의 프로필을 작성해줘봐. ...
+
+- 프로필: 05:05경 닫는 메시지로 답함. 메모리 `user-author-architect.md` 저장.
+- 코드 리뷰: **이식이 끝난 뒤** 새 프로젝트 전체를 대상으로 한다(복제한 공지/공통/보안 = 사용자의 기준, 이식한 모듈, 기준 자체가 전체 시스템에서 버티는지). 가감 없이. `code-review` 스킬(경로 대상, 내 판단으로는 xhigh까지)과 설계 비판을 함께.
+- 사용량(05:02 확인): Max 플랜. 5시간 한도 51%(06:50 KST 재설정), 주간 전체 10%, 주간 Fable 16%(12/29 재설정). 추가 사용량(크레딧) 꺼짐. → 웨이브마다 get_usage로 확인하고, 5시간 한도에 닿으면 재설정 뒤 resumeFromRunId로 이어 간다.
+- 내 컨텍스트: 05:02에 86%(자동 요약 92%). 상태는 이 파일에 계속 적는다.
+- WF1(run wf_d588ce86-6cb): 05:01 현재 9개 가운데 6개 실행 중(identity, development, course, classes, learning-a, learning-b), 도시에 파일은 아직 없음. 나머지 3개(survey, crosscut, cookbook)는 대기.
+- 테스트 표 생성기: `NOTES/test_table.py` (사용: `python test_table.py <루트> <출력 html> <입력 txt>...`, 검사만은 `--check`). 공지 원본은 `NOTES/testlist-00-notice.txt`. 원본과 같은 구조(3표 120행)가 나오는 것을 확인함.
+
+## 2026-12-25 12:35~ 재개 (요약 뒤 상태)
+
+- 사용자 지시(원문): "현재 어디까지하고 멈춘거지? 11:50에 다시 시작하면 5시간 한도의 90%에서 잠시 멈추고 현황을 알려줘. 진행 상태에 따라 계속할지 말지를 정할거야."
+  → **5시간 한도 90%에서 멈추고 현황 보고.** 계속 여부는 사용자가 정한다. 단계마다 get_usage 확인.
+- WF1 완료(12:31). 07:27경 5시간 한도에 닿아 멈췄다가 11:50 재설정 뒤 이어짐. 도시에 9개 13.3k줄. 결과 요약은 `NOTES/wf1-results.json`.
+- 사용량(12:34): 5시간 57%(16:50 KST 재설정), 주간 전체 39%, **주간 Fable 73%**(분석 전 16%). 분석 9개 에이전트(Fable, max)가 5시간 창 약 2개 = 주간 Fable 57%p를 썼다.
+  → 에이전트 1개 ≈ 5시간 창의 23%. 창 1개 ≈ 주간 Fable 28%p, 주간 전체 14%p. 주간 Fable 남은 27% ≈ 창 1개.
+  → **전체 이식을 Fable 에이전트로 하는 것은 이번 주 한도로 불가능.** 구현 에이전트는 Opus 5.6 + effort high로, Fable은 오케스트레이션·설계·리뷰에만 쓰는 안을 사용자에게 제시한다(멈출 때 보고).
+- 설계 확정: `NOTES/PORTING-GUIDE.md` 작성(12:55경). 핵심: completion 모듈(조건은 각 Service에 질문, @RequireSystem), 이벤트 둘(ClassCreatedEvent=사용자 주체 복제, LearningActivityEvent=SYSTEM 수료 판정), @PublicApi/@RequireSystem/SystemContextUtil, 차시 진도는 classes, 문항 유형은 course, csv만, 로그인과 시드는 identity.
+- 다음: 기반(common, security)을 내가 직접 작성 → 테스트 통과 → 커밋 → (한도 여유가 있으면) identity/course 보정용 웨이브.
+- 웨이브 계획: W0 기반(나) → W1 identity ∥ course → W2 development ∥ classes → W3 learning-a ∥ learning-b ∥ survey → W4 completion + 모듈 간 E2E → W5 검토·수정, CLAUDE.md, 표, 최종 검증, Fable 코드 리뷰.
+- Workflow의 isolation:'worktree'는 세션의 저장소(lms-api-basic) 기준이라 쓰지 않는다. NEW의 임시 git에서 `git worktree add <NOTES/wt/이름> -b <브랜치> main`으로 직접 만든다.
+
+## 2026-12-25 12:55 상태 (컨텍스트 85%. 요약되면 여기부터 읽는다)
+
+- **사용자 지시: 5시간 한도 90%에서 멈추고 현황 보고**(계속 여부는 사용자가 정한다). 지금 62%(16:50 KST 재설정), 주간 Fable 74%, 주간 전체 39%.
+- W0 기반 완료: NEW main 커밋 `2b36c92`. 테스트 182개 통과(171 + SystemContextUtilTest 4 + CsvUtilTest 7).
+  추가: security(@PublicApi 표시, @RequireSystem, SystemContextUtil), classes.common(ClassCreatedEvent, LearningActivityEvent), common.file(CsvUtil, ExportFile, FileResponseUtil, ImportMode, ImportResult), ApiException.validation(List), 사유 코드 10개와 메시지, 멀티파트 예외 처리 2개, JsonUtil.toList, application.yml(basename 4개, app.job.*), 빈 메시지 파일 8개, NoticeApiDocsTest:111을 hasItems로.
+- 설계: `NOTES/PORTING-GUIDE.md`(확정). 설계 검토 워크플로는 한도 때문에 생략했다(보고에 적을 것).
+- W1(identity ∥ course): 구현 에이전트는 **Opus 5.6 + effort high**(주간 Fable을 리뷰용으로 남기려고 내가 정함. 보고에 적을 것). worktree `NOTES/wt/identity`(w1-identity), `NOTES/wt/course`(w1-course). 단계는 main → test(파이프라인).
+- W1 실행 중에는 5분 간격으로 get_usage를 확인하고 88~90%에 닿으면 TaskStop으로 멈춘 뒤 보고한다. 멈춘 워크플로는 resumeFromRunId로 이어 갈 수 있다(작업 폴더에 남은 파일에서 이어서 하라고 프롬프트에 적어 둠).
+- 멈출 때 보고할 것: (1) 한 것/안 한 것 (2) 비용: 분석 9개(Fable max) = 창 2개 = 주간 Fable 57%p (3) 남은 일의 추정과 선택지: A 전부 Fable(불가능: 주간 Fable 26% ≈ 창 1개), B 구현은 Opus high·설계와 리뷰는 Fable(권장), C 범위 축소 (4) 내가 임의로 정한 설계(PORTING-GUIDE 4, 5절: 이벤트 둘, completion 모듈, @PublicApi/@RequireSystem, csv만, 로그인 이식, 차시 진도는 classes) (5) 원본 두 폴더는 수정하지 않음(12:34 확인: basic 5a6436f 깨끗, v2 f1e3d3b 깨끗).
+- 끝날 때 할 일(잊지 말 것): 두 원본 git status 재확인, worktree와 임시 .git 처리(사용자에게 물을 것), `./gradlew --stop`은 내가 띄운 데몬이 없으므로(--no-daemon) 불필요, 새 프로젝트 CLAUDE.md 갱신, notice-test-summary-exp.html(표 생성기 `NOTES/test_table.py`, 입력 `NOTES/testlist-*.txt`), Fable 코드 리뷰(사용자 요청, 가감 없이).
+- W1 시작 12:58: Task ID `wr2cqsbdr`, Run ID `wf_d2e46ffe-17b`, 스크립트 `C:\Users\wharu\.claude\projects\D--50-dev-52-repos-npb-261215-example-lms-api-basic\d40e8322-ce8c-4ee5-9938-e156b4a68db5\workflows\scripts\peek-w1-identity-course-wf_d2e46ffe-17b.js`. 에이전트 4개(main:identity, main:course → test:identity, test:course), Opus high. 시작 시 5시간 한도 62%.
+- 끝나면: 각 브랜치(w1-identity, w1-course)를 NEW main에 병합(충돌은 CommonErrorCode/메시지/공용 파일), 전체 테스트, 보고의 "범위 밖 수정"과 decisions-*.md 확인.
+
+## 2026-12-25 13:03 사용자가 일의 순서를 변경 (원문. 이 순서가 지금의 계획이다)
+
+> 일의 순서를 바꾸자, 일단 개발, 차수, 학습, 설문, 수료 기능을 이식하는걸 맨 마지막으로 바꾸자.
+> 빌드와 테스트 검증
+> 테스트 목록 표 만들기
+> 새 프로젝트 코드 리뷰(냉정한 비판)
+> 나머지 모듈 이식(개발, 차수, 학습, 설문, 수료)
+> 나머지 모듈의 잔여 작업 (빌드, 테스트) //나머지 모듈의 코드 리뷰는 일단 하지 말아줘
+> 전체범위 테스트목록표 생성 (새파일로)
+> 결과 검토와 보고
+
+해석:
+1. 진행 중인 W1(identity, course)을 마치고 main에 병합한다.
+2. 빌드와 테스트 검증(NEW main 전체).
+3. 테스트 목록 표: NEW `build/test-list/notice-test-summary-exp.html` (이 시점의 범위: 공지 + identity + course. 입력 `NOTES/testlist-00-notice.txt`, `testlist-10-identity.txt`, `testlist-20-course.txt`).
+4. 새 프로젝트 코드 리뷰(Fable, 가감 없이). 대상은 이 시점의 NEW 전체(복제한 공지·공통·보안 = 사용자의 기준, 기반, identity, course).
+5. 그 뒤에 나머지 모듈(development, classes, learning, survey, completion) 이식 → 빌드와 테스트. **나머지 모듈의 코드 리뷰는 하지 않는다.**
+6. 전체 범위 테스트 목록 표는 **새 파일**로 만든다(3번의 파일을 덮어쓰지 않는다. 이름은 그때 정해 알린다. 예: `test-summary-exp-full.html`).
+7. 결과 검토와 보고.
+- 5시간 한도 90%에서 멈추고 현황을 보고하라는 지시는 그대로이다. 13:02 현재 66%.
+- 13:09: W1의 main:identity(커밋 16ede6c), main:course, test:course(커밋 ff1cc62) 완료. test:identity 실행 중. 5시간 한도 68%(에이전트 3개에 약 6%p. Opus high는 Fable max보다 훨씬 싸다 → 나머지 이식도 이 설정으로 가능해 보인다). 주간 전체 40%, 주간 Fable 74%.
+- 13:12: w1-course를 NEW main에 ff 병합(main = ff1cc62). course: main 33파일, 테스트 93개(CourseServiceTest 61, CourseMapperTest 22, CourseE2ETest 2, QuestionValidatorTest 8), 전체 275개 통과(에이전트 보고). testlist-20-course.txt 작성됨. decisions-course.md 있음.
+- identity main 보고: 51파일, Service 3(Auth, User, Role), Controller 5, 시드(DataSeeder: 권한 89, 역할 9, 개발용 계정 10). 범위 밖 수정 2(AuthContextLoader, UserContextUtil: 지시한 것). **NEW CLAUDE.md의 loadCurrentUser 설명(75, 170, 189줄)을 갱신해야 한다.** test:identity 실행 중.
+- 보고할 것: test:course 에이전트가 application.yml을 읽다가 개발용 시드 비밀번호와 JWT 시크릿 기본값을 자기 도구 출력에 표시했다(파일, 로그, 커밋에는 없음. 에이전트가 스스로 보고).
+- learning 작업자에게 전할 것: QuestionValidator는 선택지 번호 `01`, `+1`도 통과시킨다. 채점은 숫자로 비교해야 한다.
+- 다음: test:identity 완료 → w1-identity를 main에 병합(충돌 확인) → 전체 테스트 → 표(notice-test-summary-exp.html) → CLAUDE.md 갱신 → Fable 코드 리뷰 → (그 뒤) 나머지 모듈.
+- 13:17: 5시간 한도 73%, 주간 Fable 75%, 주간 전체 41%. 내 컨텍스트 80%(곧 요약됨). **리뷰용으로 main 코드(공지, 공통, 보안, course, identity)를 모두 읽었고 관찰은 `NOTES/REVIEW-NOTES.md`에 줄 번호와 함께 적어 두었다(D1~D9, C1~C8, I1~I19, G1~G8, 명세 관계). 리뷰 보고는 이 파일로 쓴다. 테스트 코드는 아직 읽지 않았다(관례는 grep으로, 표본 몇 개만).** 리뷰 워크플로(Opus 탐색 에이전트)는 한도 때문에 돌리지 않기로 했다(내가 직접 읽음. 보고에 적을 것).
+- test:identity는 아직 실행 중(테스트 파일 12개 작성, 커밋 전). 끝나면 병합 → 전체 테스트 → 표 → CLAUDE.md → 리뷰 보고.
+- 13:25: W1 완료(에이전트 4개, subagent_tokens 1,004,904). w1-identity를 main에 병합(9ab13e8). 병합 후 테스트 436개 중 1개 실패(CourseMapperTest 차수의_건수…: 같은 밀리초에 생성한 UUIDv7의 순서에 기댐. UuidV7.next()는 같은 밀리초 안에서 단조 증가가 아니다) → 테스트를 수정해 커밋. `./gradlew cleanTest build` 성공, 436개 통과(classes 4, common 33, course 93, identity 161, notice 138, security 7).
+- 실제 서버 확인(java -jar, 포트 18089, 시드 계정으로 로그인): 로그인 200, /auth/context(SYSTEM_ADMIN, 권한 13), /users 10명, /roles 9, /permissions 89, 권한 없는 /courses 403(details.permission=course:read), 토큰 없음 401, 공지 작성→게시→학습자의 게시된 공지 조회→읽음 처리, 학습자의 /notices(관리 목록)는 200에 0건(D9 확인), 운영자의 전체 공지 작성 403 NOTICE_CREATE_FORBIDDEN, api-docs 경로 24개·태그 6개. 서버는 종료함.
+- 두 원본 무변경 확인(13:21: basic 5a6436f, v2 f1e3d3b, status 0줄).
+- 다음: 표(notice-test-summary-exp.html) → CLAUDE.md 갱신 → 리뷰 보고(REVIEW-NOTES.md) → 사용량 확인 후 나머지 모듈(W2: development ∥ classes).
+- 주의: `gradlew clean`은 build/test-list를 지운다. 표는 clean 뒤에 다시 생성해야 한다.
+- 13:40: 3~5단계 완료. 표 `NEW/build/test-list/notice-test-summary-exp.html`(표 10개, 기능 237, 행 330), 리뷰 `NEW/CODE-REVIEW.md`(SendUserFile로 전달함), NEW `CLAUDE.md` 갱신, 표 생성 스크립트와 입력을 `NEW/scripts/test-list/`에 복사. NEW main = 3c06803. 중간 보고를 채팅에 적었다.
+- 13:41: **W2 시작**. 워크플로 Task ID `w2kmfra3p`, Run ID `wf_a8799a0f-e47`, 스크립트 `...\workflows\scripts\peek-w2-development-classes-wf_a8799a0f-e47.js`, 저널 `...\subagents\workflows\wf_a8799a0f-e47\journal.jsonl`. development(브랜치 w2-development, worktree NOTES/wt/development, testlist-30) ∥ classes(w2-classes, NOTES/wt/classes, testlist-40). 각각 main → test. Opus high. 작업자용 메모 `NOTES/W1-NOTES.md` 추가.
+- 5시간 한도: 13:28에 77%. **90%에 닿으면 `TaskStop`으로 w2kmfra3p를 멈추고 현황 보고**(작업 폴더의 파일은 남는다. 재개는 `resumeFromRunId: wf_a8799a0f-e47`. 프롬프트가 "중단된 작업의 파일을 확인하고 이어서 한다"를 포함한다).
+- W2가 끝나면: 두 브랜치를 main에 병합(공용 파일 충돌 확인) → `./gradlew cleanTest build` → 표는 아직 만들지 않는다(전체 범위 표는 모든 모듈 뒤에 새 파일 `test-summary-exp-full.html`로). 다음은 W3(learning-a ∥ learning-b ∥ survey), W4(completion + 모듈 간 E2E).
+- W3 전에 할 것: QuestionValidator의 선택지 번호 정규화 여부를 learning 작업자에게 알릴 것(W1-NOTES에 적음).
+- 14:12: W2 진행. main:development(f7c243c, 65파일, Service 2: CourseDevProjectService 10 + DevCurriculumService 19 메서드), test:development(b073f57, 테스트 211개, testlist-30-development.txt, main 결함 1건 수정) 완료 → **w2-development를 NEW main에 병합(8ba9077), 전체 테스트 647개 통과(내가 직접 실행)**. main:classes(fe8c898, 78파일, Service 4개 공개 메서드 34개, 범위 밖 수정: ClassServiceTest의 컨텍스트) 완료, **test:classes 실행 중**(14:11에 테스트 파일 14개, 커밋 전). 5시간 한도 89%.
+- 90%가 되면 TaskStop(w2kmfra3p) 후 보고. test:classes가 끝났으면: w2-classes 병합 → 전체 테스트 → 보고.

@@ -1,0 +1,578 @@
+#UC-E05 개설 차수 목록 조회|GET /classes|차수와 수강/ClassService
+=차수를 조회한다
+>정상|차수가 담당자, 인원과 함께 조회된다
+차수의 기간, 정원, 점유 인원, 대기 인원, 차시 수가 조회된다|대기 인원은 대기 상태의 수강 건만 센다|ClassServiceTest.Search.차수가_신청_상태와_인원과_담당자의_이름과_함께_조회된다;ClassMapperTest.selectOverviewById와_selectList는_모든_필드를_대기_인원과_차시_수와_신청_상태와_함께_읽는다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+운영자와 강사의 이름이 차수마다 자리별로 조회된다|담당자가 없으면 빈 배열이다|ClassServiceTest.Search.차수가_신청_상태와_인원과_담당자의_이름과_함께_조회된다;ClassMapperTest.selectStaffsByClassIds는_insertStaff로_저장한_모든_필드를_이름과_이메일과_함께_읽는다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+전체 건수와 페이지 수가 함께 조회된다||ClassServiceTest.Search.차수가_신청_상태와_인원과_담당자의_이름과_함께_조회된다
+>정상|차수마다 신청 가능 여부와 현재 사용자의 신청 상태가 조회된다
+신청할 수 있으면 OPEN, 정원이 찼으면 FULL, 신청할 수 없으면 CLOSED, 활성 신청이 있으면 APPLIED로 조회된다|신청 시작 일시부터 신청 종료 일시 직전까지 신청할 수 있다. 활성 신청은 신청, 대기, 수강 중이다|ClassMapperTest.신청_상태는_활성_신청과_모집_상태와_신청_기간과_정원으로_정한다;ClassServiceTest.Search.차수가_신청_상태와_인원과_담당자의_이름과_함께_조회된다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+현재 사용자의 가장 최근 수강 건의 상태가 조회된다|취소한 뒤 다시 신청한 경우를 확인한다. 신청 기록이 없으면 null이다|ClassMapperTest.현재_사용자의_신청_상태는_가장_최근_수강_건의_상태이다;ClassServiceTest.Search.차수가_신청_상태와_인원과_담당자의_이름과_함께_조회된다
+>정상|조회할 수 있는 차수의 범위는 사용자마다 다르다
+과정 총괄 관리자에게는 모든 상태의 차수가 조회된다||ClassServiceTest.Search.과정_총괄_관리자에게는_모든_차수가_조회된다;ClassMapperTest.selectList는_조건이_없으면_모든_상태의_차수를_조회한다
+그 밖의 사용자에게는 모집 중이거나 마감된 차수와 담당하는 준비 상태의 차수가 조회된다|학습자, 운영자, 강사. 담당하지 않는 준비 상태의 차수는 제외된다|ClassServiceTest.Search.그_밖의_사용자에게는_준비_상태가_아닌_차수와_담당하는_차수만_조회된다;ClassMapperTest.visibleUserId가_있으면_준비_상태의_차수는_담당하는_것만_조회한다
+>정상|조회할 수 있는 차수가 없으면 빈 목록이다
+오류 없이 빈 목록과 0건이 조회된다|학습자가 준비 상태를 선택한 경우도 같다|ClassServiceTest.Search.조회할_수_있는_차수가_없으면_빈_목록이다;ClassMapperTest.visibleUserId가_있으면_준비_상태의_차수는_담당하는_것만_조회한다
+=검색하여 조회한다
+>대안|과정명으로 차수를 검색한다
+과정명에 검색어가 들어 있는 차수만 조회된다|앞뒤 공백과 대소문자는 무시한다. 공백뿐이면 적용하지 않는다|ClassServiceTest.Search.과정명과_상태와_과정과_신청_가능_여부로_조회한다;ClassMapperTest.selectList는_앞뒤_공백과_대소문자를_무시하고_과정명의_일부로_찾는다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+>대안|특정 상태의 차수만 조회한다
+선택한 상태의 차수만 조회된다||ClassServiceTest.Search.과정명과_상태와_과정과_신청_가능_여부로_조회한다;ClassMapperTest.selectList는_상태와_과정이_모두_일치하는_차수만_조회한다
+>대안|특정 과정의 차수만 조회한다
+선택한 과정으로 개설한 차수만 조회된다||ClassServiceTest.Search.과정명과_상태와_과정과_신청_가능_여부로_조회한다;ClassMapperTest.selectList는_상태와_과정이_모두_일치하는_차수만_조회한다
+>대안|신청 가능 여부별 목록 조회
+선택한 신청 가능 여부의 차수만 조회된다|OPEN, FULL, CLOSED, APPLIED|ClassServiceTest.Search.과정명과_상태와_과정과_신청_가능_여부로_조회한다;ClassMapperTest.selectList는_신청_상태가_같은_차수만_조회한다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+=정렬과 페이지를 선택하여 조회한다
+>대안|선택한 정렬로 조회한다
+선택한 순서대로 조회된다|생성 일시, 신청 종료 일시, 학습 시작일, 과정명의 오름차순과 내림차순. 선택하지 않으면 생성 일시의 최신순이다|ClassServiceTest.Search.선택한_정렬로_페이지_단위로_조회한다;ClassServiceTest.Search.과정_총괄_관리자에게는_모든_차수가_조회된다;ClassMapperTest.모든_정렬_값을_XML에서_처리한다
+>대안|페이지 단위로 선택하여 조회한다
+선택한 페이지의 차수만 조회된다|전체 건수는 페이지와 무관하다|ClassServiceTest.Search.선택한_정렬로_페이지_단위로_조회한다;ClassMapperTest.페이지로_나눠_조회하고_건수는_전체를_센다
+=입력이 올바르지 않으면 오류를 반환한다
+>예외|검색어가 50자를 초과하면 오류를 반환한다
+검색어가 50자를 초과하면 오류를 반환한다(400)|51자|ClassServiceTest.Search.검색어가_50자를_초과하면_오류를_반환한다
+>예외|페이지와 정렬이 허용 범위 밖이면 오류를 반환한다
+페이지 번호가 음수이거나 한 페이지의 건수가 1~100을 벗어나면 오류를 반환한다(400)|-1, 0건, 101건|ClassServiceTest.Search.페이지가_허용_범위_밖이면_오류를_반환한다
+허용하지 않는 정렬이면 오류를 반환한다(400)|정원순|ClassServiceTest.Search.허용하지_않는_정렬이면_오류를_반환한다
+=권한이 없으면 오류를 반환한다
+>예외|조회 권한이 없으면 오류를 반환한다
+조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(class:read)을 응답에 포함한다|ClassServiceTest.Search.조회_권한이_없으면_403이다
+#UC-M08 담당 차수 조회|GET /classes?mine=true|차수와 수강/ClassService
+=담당하는 차수를 조회한다
+>대안|담당자로 지정된 차수만 조회한다
+운영자나 강사로 지정된 차수만 조회된다|두 자리에 모두 지정된 차수도 한 번만 조회된다|ClassServiceTest.Search.담당자로_지정된_차수만_조회한다;ClassMapperTest.staffUserId가_있으면_어느_자리든_담당하는_차수만_한_번씩_조회한다;ClassE2ETest.운영자가_담당하는_차수를_조회하고_추출한다
+과정 총괄 관리자도 담당자로 지정된 차수만 조회된다||ClassServiceTest.Search.담당자로_지정된_차수만_조회한다
+지정된 차수가 없으면 빈 목록이 조회된다||ClassMapperTest.staffUserId가_있으면_어느_자리든_담당하는_차수만_한_번씩_조회한다
+#UC-E06 차수 상세 조회|GET /classes/{classId}|차수와 수강/ClassService
+=차수의 상세를 조회한다
+>정상|차수의 소개, 기간, 정원, 수료 기준, 담당자가 조회된다
+차수의 모든 값과 담당자의 이름이 조회된다||ClassServiceTest.Get.차수의_소개와_기간과_정원과_수료_기준과_담당자가_조회된다;ClassMapperTest.selectOverviewById와_selectList는_모든_필드를_대기_인원과_차시_수와_신청_상태와_함께_읽는다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+신청 가능 여부와 현재 사용자의 신청 상태가 함께 조회된다||ClassServiceTest.Get.차수의_소개와_기간과_정원과_수료_기준과_담당자가_조회된다;ClassMapperTest.신청_상태는_활성_신청과_모집_상태와_신청_기간과_정원으로_정한다;ClassMapperTest.현재_사용자의_신청_상태는_가장_최근_수강_건의_상태이다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+마감된 차수는 담당자가 아니어도 조회된다||ClassServiceTest.Get.마감된_차수는_담당자가_아니어도_조회된다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+>대안|준비 상태의 차수는 담당자와 과정 총괄 관리자가 조회한다
+과정 총괄 관리자, 운영자, 강사가 준비 상태의 차수를 조회한다||ClassServiceTest.Get.준비_상태의_차수는_과정_총괄_관리자와_그_차수의_담당자가_조회한다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+=조회할 수 없는 차수에는 오류를 반환한다
+>예외|조회할 수 없는 차수는 없는 차수와 동일하게 찾을 수 없다
+없는 차수는 찾을 수 없다(404)|찾으려던 차수 ID를 응답에 포함한다|ClassServiceTest.Get.담당하지_않는_준비_상태의_차수는_없는_차수와_같은_404이다;ClassMapperTest.selectById는_없는_ID면_null이다
+담당하지 않는 준비 상태의 차수는 찾을 수 없다(404)|학습자, 다른 차수의 운영자|ClassServiceTest.Get.담당하지_않는_준비_상태의_차수는_없는_차수와_같은_404이다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+>예외|차수 ID가 null이면 오류를 반환한다
+차수 ID가 null이면 오류를 반환한다(400)|다른 모듈이 Service를 직접 호출한 경우이다. 상세, 수정, 모집 시작, 마감, 담당자 지정|ClassServiceTest.차수나_사용자의_ID가_null이면_입력_오류를_반환한다
+>예외|조회 권한이 없으면 오류를 반환한다
+조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(class:read)을 응답에 포함한다|ClassServiceTest.Get.조회_권한이_없으면_403이다
+#UC-E01 차수 개설|POST /classes|차수와 수강/ClassService
+=차수를 개설한다
+>정상|차수를 준비 상태로 개설한다
+요청의 값이 저장된다|차수명과 과정명의 앞뒤 공백은 제거한다|ClassServiceTest.Create.준비_상태의_차수를_과정의_버전과_개설자와_함께_저장한다;ClassMapperTest.selectById와_selectByIdForUpdate는_insert로_저장한_모든_필드를_그대로_읽는다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+과정의 버전과 개설자를 남기고 점유 인원은 0이다||ClassServiceTest.Create.준비_상태의_차수를_과정의_버전과_개설자와_함께_저장한다
+>정상|과정의 표준 구성을 복제한다
+과정의 표준 차시가 차수의 차시로 저장된다|제목, 순서, 재생 시간, 콘텐츠 경로를 복제하고 ID는 새로 부여한다|ClassServiceTest.Create.과정의_표준_차시를_차수의_차시로_복제한다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+과제, 시험, 설문의 복제를 요청한다|차수 개설 이벤트에 차수와 원본 과정을 담는다. 복제는 각 모듈이 한다|ClassServiceTest.Create.과제와_시험과_설문의_복제를_요청하고_복제한_건수를_반환한다
+복제한 건수를 응답에 포함한다|차시, 과제, 시험, 시험 문항, 설문, 설문 문항|ClassServiceTest.Create.과제와_시험과_설문의_복제를_요청하고_복제한_건수를_반환한다;ClassMapperTest.selectCopiedCounts는_그_차수의_차시와_과제와_시험과_설문을_센다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+>정상|운영자와 강사를 함께 지정한다
+자리마다 지정한 사용자와 함께 저장된다|한 사용자를 운영자와 강사로 함께 지정한 경우를 포함한다|ClassServiceTest.Create.운영자와_강사를_함께_지정한다
+>대안|선택 항목이 누락된 경우 기본값으로 개설한다
+최소 진도율이 누락된 경우 과정의 기본값으로 저장한다||ClassServiceTest.Create.담당자와_최소_진도율이_누락된_경우_담당자_없이_과정의_기본값으로_개설한다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+담당자가 누락된 경우 담당자 없이 개설한다||ClassServiceTest.Create.담당자와_최소_진도율이_누락된_경우_담당자_없이_과정의_기본값으로_개설한다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+=입력이 올바르지 않으면 오류를 반환한다
+>예외|필수 값이 누락되거나 길이, 범위가 올바르지 않으면 오류를 반환한다
+필수 값이 누락된 경우 오류를 반환한다(400)|차수명과 과정명은 공백뿐이어도 같다|ClassServiceTest.Create.필수_항목이_누락된_경우_개설할_수_없다
+길이나 범위를 벗어나면 오류를 반환한다(400)|차수명 101자, 과정명 201자, 설명 10,001자, 정원 0명, 최소 진도율 -1과 100.01|ClassServiceTest.Create.길이나_범위가_올바르지_않으면_개설할_수_없다
+>예외|기간의 순서가 올바르지 않으면 오류를 반환한다
+신청 시작 일시가 신청 종료 일시보다 빠르지 않으면 오류를 반환한다(400)|두 일시가 같은 경우|ClassServiceTest.Create.신청_시작이_신청_종료보다_빠르지_않거나_학습_시작일이_종료일보다_늦으면_개설할_수_없다
+학습 시작일이 학습 종료일보다 늦으면 오류를 반환한다(400)|두 날짜가 같으면 개설된다|ClassServiceTest.Create.신청_시작이_신청_종료보다_빠르지_않거나_학습_시작일이_종료일보다_늦으면_개설할_수_없다
+신청 종료 일시가 학습 종료일이 끝난 뒤이면 오류를 반환한다(400)|학습 종료일은 요청의 시간대의 날짜이다. 그날의 마지막 시각은 개설된다|ClassServiceTest.Create.신청_종료가_학습_종료일이_끝난_뒤이면_개설할_수_없다;ClassServiceTest.Create.학습_종료일은_요청의_시간대의_날짜로_해석한다
+>예외|지정할 수 없는 담당자이면 오류를 반환한다
+그 자리의 역할이 없거나 비활성인 사용자이면 오류를 반환한다(400)||ClassServiceTest.Create.지정할_수_없는_사용자를_담당자로_지정하면_개설할_수_없다
+같은 목록에 같은 사용자가 중복되면 오류를 반환한다(400)||ClassServiceTest.Create.지정할_수_없는_사용자를_담당자로_지정하면_개설할_수_없다
+=개설할 수 없는 과정이면 오류를 반환한다
+>예외|사용 중단된 과정으로는 개설할 수 없다
+사용 중단된 과정이면 오류를 반환한다(400)|저장도 복제 요청도 하지 않는다|ClassServiceTest.Create.사용_중단된_과정으로는_개설할_수_없다
+>예외|없는 과정이면 찾을 수 없다
+없는 과정이면 오류를 반환한다(404)|찾으려던 과정 ID를 응답에 포함한다|ClassServiceTest.Create.없는_과정이면_404이다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|과정 총괄 관리자가 아니면 개설할 수 없다
+개설 권한이 있어도 과정 총괄 관리자가 아니면 오류를 반환한다(403)||ClassServiceTest.Create.과정_총괄_관리자가_아니면_개설_권한이_있어도_403이다
+>예외|개설 권한이 없으면 오류를 반환한다
+개설 권한이 없으면 오류를 반환한다(403)|입력 오류보다 먼저 확인한다. 필요한 권한(class:create)을 응답에 포함한다|ClassServiceTest.Create.개설_권한이_없으면_입력_오류가_있어도_403이다
+#UC-E03 차수 정보, 차시 관리|PUT /classes/{classId}|차수와 수강/ClassService
+=차수의 정보를 수정한다
+>정상|준비 상태의 차수는 모든 필드를 수정한다
+요청의 값과 수정 일시가 저장된다|과정, 과정의 버전, 점유 인원, 개설자는 변경되지 않는다|ClassServiceTest.Update.준비_상태의_차수는_모든_필드를_수정한다;ClassMapperTest.update는_내용과_상태를_변경하고_과정과_점유_인원과_개설자는_변경하지_않는다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+운영자가 운영하는 차수를 수정한다||ClassServiceTest.Update.운영자는_운영하는_차수를_수정한다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+>대안|모집 중인 차수는 과정명, 설명, 신청 종료 일시, 정원, 학습 종료일만 수정한다
+과정명, 설명, 정원이 수정되고 신청 종료 일시와 학습 종료일이 연장된다||ClassServiceTest.Update.모집_중인_차수는_과정명과_설명과_정원을_수정하고_신청_종료와_학습_종료일을_연장한다
+변경할 수 없는 필드도 지금과 같은 값이면 수정된다|차수명의 앞뒤 공백이나 최소 진도율의 소수 자릿수만 다른 경우|ClassServiceTest.Update.모집_중인_차수의_변경할_수_없는_필드도_지금과_같은_값이면_수정된다
+>대안|설명이 누락된 경우 null로 저장한다
+설명이 누락된 경우 null로 저장된다||ClassServiceTest.Update.설명이_누락된_경우_null로_저장한다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+=지금의 상태에서 수정할 수 없으면 오류를 반환한다
+>예외|마감된 차수는 수정할 수 없다
+마감된 차수를 수정하면 오류를 반환한다(400)||ClassServiceTest.Update.마감된_차수는_수정할_수_없다
+>예외|모집 중인 차수의 변경할 수 없는 필드를 변경하면 오류를 반환한다
+차수명, 신청 시작 일시, 학습 시작일, 최소 진도율을 변경하면 오류를 반환한다(400)|필드마다 하나씩 변경한 경우|ClassServiceTest.Update.모집_중인_차수의_차수명과_신청_시작과_학습_시작일과_최소_진도율은_변경할_수_없다
+신청 종료 일시나 학습 종료일을 앞당기면 오류를 반환한다(400)||ClassServiceTest.Update.모집_중인_차수의_신청_종료와_학습_종료일은_앞당길_수_없다
+>예외|정원이 점유 인원보다 적으면 오류를 반환한다
+정원이 점유 인원보다 적으면 오류를 반환한다(400)|점유 인원과 같으면 저장된다|ClassServiceTest.Update.정원은_점유_인원보다_적을_수_없다;ClassMapperTest.update는_점유_인원보다_적은_정원이면_한_행도_변경하지_않는다
+>예외|조회한 뒤 다른 요청이 상태를 변경한 경우 오류를 반환한다
+조회한 뒤 상태나 점유 인원이 변경되어 저장되지 않으면 오류를 반환한다(400)||ClassServiceTest.Update.조회한_뒤_다른_요청이_상태를_변경하여_저장되지_않으면_400이다;ClassMapperTest.update는_조회했을_때의_상태와_다르면_한_행도_변경하지_않는다;ClassMapperTest.update는_점유_인원보다_적은_정원이면_한_행도_변경하지_않는다
+=입력이 올바르지 않으면 오류를 반환한다
+>예외|필수 값, 길이, 범위, 기간의 순서가 올바르지 않으면 오류를 반환한다
+필수 값이 누락된 경우 오류를 반환한다(400)|개설과 달리 최소 진도율도 필수이다|ClassServiceTest.Update.필수_항목이_누락된_경우_수정할_수_없다
+길이, 범위, 기간의 순서가 올바르지 않으면 오류를 반환한다(400)||ClassServiceTest.Update.길이나_범위나_기간의_순서가_올바르지_않으면_수정할_수_없다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|담당하지 않는 차수는 없는 차수와 동일하게 찾을 수 없다
+담당하지 않는 차수, 강사로만 지정된 차수, 없는 차수는 찾을 수 없다(404)||ClassServiceTest.Update.범위_밖의_차수는_없는_차수와_같은_404이다
+>예외|수정 권한이 없으면 오류를 반환한다
+수정 권한이 없으면 오류를 반환한다(403)|필요한 권한(class:update)을 응답에 포함한다|ClassServiceTest.Update.수정_권한이_없으면_입력_오류가_있어도_403이다
+#UC-E02 모집 시작, 마감|POST /classes/{classId}/open|차수와 수강/ClassService
+=모집을 시작한다
+>정상|준비 상태의 차수를 모집 중으로 변경한다
+모집 중으로 저장되고 변경된 상태가 반환된다|신청 시작 일시 전에도 오픈한다|ClassServiceTest.Open.준비_상태의_차수를_모집_중으로_변경한다;ClassServiceTest.Open.신청_기간이_종료된_차수는_오픈할_수_없다;ClassMapperTest.update는_내용과_상태를_변경하고_과정과_점유_인원과_개설자는_변경하지_않는다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+>대안|강사가 없으면 경고를 응답에 포함한다
+강사가 없으면 INSTRUCTOR_NOT_ASSIGNED 경고와 함께 오픈된다||ClassServiceTest.Open.강사가_없으면_경고와_함께_오픈한다
+=지금의 상태에서 오픈할 수 없으면 오류를 반환한다
+>예외|준비 상태가 아닌 차수는 오픈할 수 없다
+모집 중이거나 마감된 차수를 오픈하면 오류를 반환한다(400)||ClassServiceTest.Open.준비_상태가_아닌_차수는_오픈할_수_없다
+>예외|차시가 없는 차수는 오픈할 수 없다
+차시가 없는 차수를 오픈하면 오류를 반환한다(400)||ClassServiceTest.Open.차시가_없는_차수는_오픈할_수_없다;LessonMapperTest.selectListByClassId와_selectCountByClassId는_그_차수의_차시만_정렬_순서대로_조회한다
+>예외|신청 기간이 종료된 차수는 오픈할 수 없다
+신청 종료 일시가 지난 차수를 오픈하면 오류를 반환한다(400)||ClassServiceTest.Open.신청_기간이_종료된_차수는_오픈할_수_없다
+>예외|조회한 뒤 다른 요청이 상태를 변경한 경우 오류를 반환한다
+조회한 뒤 상태가 변경되어 저장되지 않으면 오류를 반환한다(400)||ClassServiceTest.Open.조회한_뒤_다른_요청이_상태를_변경하여_저장되지_않으면_400이다;ClassMapperTest.update는_조회했을_때의_상태와_다르면_한_행도_변경하지_않는다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|담당하지 않는 차수는 없는 차수와 동일하게 찾을 수 없다
+담당하지 않는 차수, 강사로만 지정된 차수, 없는 차수는 찾을 수 없다(404)||ClassServiceTest.Open.범위_밖의_차수는_없는_차수와_같은_404이다
+>예외|오픈 권한이 없으면 오류를 반환한다
+오픈 권한이 없으면 오류를 반환한다(403)|필요한 권한(class:open)을 응답에 포함한다|ClassServiceTest.Open.오픈_권한이_없으면_403이다
+#UC-E02 모집 시작, 마감|POST /classes/{classId}/close|차수와 수강/ClassService
+=모집을 마감한다
+>정상|모집 중인 차수를 마감으로 변경한다
+마감으로 저장되고 변경된 상태가 반환된다||ClassServiceTest.Close.모집_중인_차수를_마감하고_수강_건은_변경하지_않는다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+수강 중인 건과 신청, 대기 건은 변경되지 않는다||ClassServiceTest.Close.모집_중인_차수를_마감하고_수강_건은_변경하지_않는다
+>대안|처리하지 않은 신청이나 대기가 있으면 경고를 응답에 포함한다
+신청이나 대기가 있으면 PENDING_ENROLLMENTS_EXIST 경고와 함께 마감된다|수강 중이거나 종료된 수강 건만 있으면 경고하지 않는다|ClassServiceTest.Close.처리하지_않은_신청이나_대기가_있으면_경고와_함께_마감한다;EnrollmentMapperTest.existsPending은_그_차수에_신청이나_대기가_있을_때만_참이다
+=지금의 상태에서 마감할 수 없으면 오류를 반환한다
+>예외|모집 중이 아닌 차수는 마감할 수 없다
+준비 상태이거나 이미 마감된 차수를 마감하면 오류를 반환한다(400)||ClassServiceTest.Close.모집_중이_아닌_차수는_마감할_수_없다
+>예외|조회한 뒤 다른 요청이 상태를 변경한 경우 오류를 반환한다
+조회한 뒤 상태가 변경되어 저장되지 않으면 오류를 반환한다(400)||ClassServiceTest.Close.조회한_뒤_다른_요청이_상태를_변경하여_저장되지_않으면_400이다;ClassMapperTest.update는_조회했을_때의_상태와_다르면_한_행도_변경하지_않는다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|담당하지 않는 차수는 없는 차수와 동일하게 찾을 수 없다
+담당하지 않는 차수, 강사로만 지정된 차수, 없는 차수는 찾을 수 없다(404)||ClassServiceTest.Close.범위_밖의_차수는_없는_차수와_같은_404이다
+>예외|마감 권한이 없으면 오류를 반환한다
+마감 권한이 없으면 오류를 반환한다(403)|필요한 권한(class:close)을 응답에 포함한다|ClassServiceTest.Close.마감_권한이_없으면_403이다
+#UC-E04 담당자 지정|PUT /classes/{classId}/assignees|차수와 수강/ClassService
+=담당자를 지정한다
+>정상|운영자와 강사를 각각 여러 명 지정한다
+자리마다 지정 일시와 지정한 사용자를 남긴다|한 사용자를 운영자와 강사로 함께 지정한 경우를 포함한다|ClassServiceTest.Assign.운영자와_강사를_여러_명_지정하고_이름과_이메일을_반환한다;ClassMapperTest.selectStaffsByClassIds는_insertStaff로_저장한_모든_필드를_이름과_이메일과_함께_읽는다
+지정한 담당자의 이름과 이메일이 반환된다||ClassServiceTest.Assign.운영자와_강사를_여러_명_지정하고_이름과_이메일을_반환한다;ClassMapperTest.selectStaffsByClassIds는_insertStaff로_저장한_모든_필드를_이름과_이메일과_함께_읽는다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+지정된 담당자는 그 차수를 담당 범위로 다룬다|준비 상태의 차수를 조회하고 모집을 시작한다|ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+>정상|기존 담당자를 요청의 목록으로 교체한다
+목록에 없는 담당자는 해제되고 새 담당자가 저장된다|유지되는 담당자의 지정 일시는 변경되지 않는다. 같은 사용자의 다른 자리는 해제되지 않는다|ClassServiceTest.Assign.목록에_없는_담당자는_해제하고_유지되는_담당자는_그대로_둔다;ClassMapperTest.deleteStaff는_차수와_사용자와_자리가_모두_맞는_담당자만_삭제한다
+>대안|빈 목록이면 그 자리의 담당자를 모두 해제한다
+운영자와 강사가 모두 해제된다||ClassServiceTest.Assign.빈_목록이면_그_자리의_담당자를_모두_해제한다
+>대안|어느 상태의 차수든 지정한다
+준비 상태, 모집 중, 마감된 차수에 지정된다||ClassServiceTest.Assign.어느_상태의_차수에도_지정한다
+=입력이 올바르지 않으면 오류를 반환한다
+>예외|그 자리의 역할을 가진 활성 사용자가 아니면 지정할 수 없다
+역할이 없거나 비활성인 사용자가 하나라도 있으면 오류를 반환한다(400)|역할과 활성 상태의 판단은 사용자 모듈이 한다|ClassServiceTest.Assign.그_자리의_역할을_가진_활성_사용자가_아니면_지정할_수_없다;UserServiceTest.IsAssignable.묻는_사용자의_권한과_관계없이_그_역할을_가진_활성_사용자인지_반환한다
+>예외|같은 목록에 같은 사용자가 중복되면 오류를 반환한다
+운영자나 강사의 목록에 같은 사용자가 중복되면 오류를 반환한다(400)||ClassServiceTest.Assign.같은_목록에_같은_사용자가_중복되면_지정할_수_없다
+>예외|운영자나 강사의 목록이 누락된 경우 오류를 반환한다
+두 목록 가운데 누락된 것마다 오류를 반환한다(400)||ClassServiceTest.Assign.운영자나_강사의_목록이_누락된_경우_지정할_수_없다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|과정 총괄 관리자가 아니면 없는 차수와 동일하게 찾을 수 없다
+담당하는 운영자도 찾을 수 없다(404)|지정 권한이 있는 경우이다|ClassServiceTest.Assign.과정_총괄_관리자가_아니면_담당하는_차수도_없는_차수와_같은_404이다
+>예외|지정 권한이 없으면 오류를 반환한다
+지정 권한이 없으면 오류를 반환한다(403)|필요한 권한(class:assign)을 응답에 포함한다|ClassServiceTest.Assign.지정_권한이_없으면_403이다
+#UC-M24 현황, 성적 추출|GET /classes/export|차수와 수강/ClassService
+=차수를 파일로 추출한다
+>정상|차수마다 한 줄로 추출한다
+차수의 기간, 정원, 인원, 담당자의 이름이 csv 파일로 추출된다|담당자가 여러 명이면 쌍반점으로 잇는다|ClassServiceTest.Export.차수를_담당자의_이름과_함께_csv_파일로_추출한다;ClassMapperTest.selectExportList는_모든_필드를_대기_인원과_이어_붙인_담당자의_이름과_함께_읽는다;ClassE2ETest.운영자가_담당하는_차수를_조회하고_추출한다
+>정상|조회할 수 있는 범위의 차수를 추출한다
+과정 총괄 관리자는 모든 차수를 추출한다|담당하는 차수만 선택할 수도 있다|ClassServiceTest.Export.과정_총괄_관리자는_모든_차수를_추출하고_담당_차수만_선택할_수도_있다
+그 밖의 사용자는 담당하는 차수만 추출한다||ClassServiceTest.Export.그_밖의_사용자는_담당하는_차수만_추출한다;ClassMapperTest.staffUserId가_있으면_어느_자리든_담당하는_차수만_한_번씩_조회한다;ClassE2ETest.운영자가_담당하는_차수를_조회하고_추출한다
+>정상|목록과 같은 조건을 적용하고 페이지는 적용하지 않는다
+검색어, 상태, 과정, 신청 가능 여부에 모두 일치하는 차수가 추출된다||ClassServiceTest.Export.목록과_같은_조건으로_페이지_없이_추출한다;ClassMapperTest.selectExportList는_목록과_같은_조건으로_조회한다;ClassE2ETest.운영자가_담당하는_차수를_조회하고_추출한다
+>대안|추출할 차수가 없으면 내용이 없는 파일을 반환한다
+열 이름만 있는 파일이 반환된다||ClassServiceTest.Export.일치하는_차수가_없으면_열_이름만_있는_파일이다
+=추출할 수 없으면 오류를 반환한다
+>예외|추출할 차수가 상한을 초과하면 오류를 반환한다
+50,000건을 초과하면 오류를 반환한다(400)||ClassServiceTest.Export.추출할_차수가_상한을_초과하면_오류를_반환한다
+>예외|입력이 올바르지 않으면 오류를 반환한다
+지원하지 않는 형식이거나 검색어가 50자를 초과하면 오류를 반환한다(400)|xlsx, 51자|ClassServiceTest.Export.지원하지_않는_형식이거나_검색어가_50자를_초과하면_오류를_반환한다
+>예외|추출 권한이 없으면 오류를 반환한다
+추출 권한이 없으면 오류를 반환한다(403)|필요한 권한(class:export)을 응답에 포함한다|ClassServiceTest.Export.추출_권한이_없으면_403이다
+#(유스케이스 없음) 담당자 판단|다른 모듈이 호출(API 없음)|차수와 수강/ClassService
+=차수의 담당자인지 판단한다
+>정상|지정된 자리로 판단한다
+운영자로 지정된 차수이면 운영자, 강사로 지정된 차수이면 강사이다||ClassServiceTest.Staff.담당자인지는_그_사용자가_지정된_자리만으로_판단한다;ClassMapperTest.담당자인지는_차수와_사용자와_자리가_모두_맞아야_한다
+어느 자리든 지정되어 있으면 담당자이다||ClassServiceTest.Staff.담당자인지는_그_사용자가_지정된_자리만으로_판단한다
+>대안|지정되지 않은 자리이면 거짓이다
+다른 자리로만 지정되었거나 지정되지 않았거나 없는 차수이면 거짓이다|현재 사용자의 역할과 상관없이 받은 사용자로만 판단한다|ClassServiceTest.Staff.담당자인지는_그_사용자가_지정된_자리만으로_판단한다;ClassMapperTest.담당자인지는_차수와_사용자와_자리가_모두_맞아야_한다
+=판단할 수 없으면 오류를 반환한다
+>예외|차수 ID나 사용자 ID가 null이면 오류를 반환한다
+차수 ID나 사용자 ID가 null이면 오류를 반환한다(400)||ClassServiceTest.차수나_사용자의_ID가_null이면_입력_오류를_반환한다
+>예외|조회 권한이 없으면 오류를 반환한다
+조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(class:read)을 응답에 포함한다|ClassServiceTest.Staff.조회_권한이_없으면_403이다
+#UC-E06 차수 상세 조회|GET /classes/{classId}/lessons|차수와 수강/LessonService
+=차수의 차시를 조회한다
+>정상|차시가 정렬 순서대로 조회된다
+그 차수의 모든 차시가 정렬 순서의 오름차순으로 조회된다|다른 차수의 차시는 제외된다|LessonServiceTest.Search.차수의_차시가_매퍼가_준_순서대로_모두_조회된다;LessonMapperTest.selectById와_selectListByClassId는_insert로_저장한_모든_필드를_그대로_읽는다;LessonMapperTest.selectListByClassId와_selectCountByClassId는_그_차수의_차시만_정렬_순서대로_조회한다;ClassE2ETest.차시를_등록하고_수정하고_삭제하고_파일에서_가져온다
+>정상|수강생과 담당자에게는 콘텐츠 경로가 함께 조회된다
+수강 중이거나 수료한 학습자, 운영자, 강사, 과정 총괄 관리자에게 콘텐츠 경로가 조회된다||LessonServiceTest.Search.콘텐츠_경로는_그_차수의_담당자와_수강생에게_응답한다;LessonServiceTest.Search.차수의_차시가_매퍼가_준_순서대로_모두_조회된다;ClassE2ETest.차시를_등록하고_수정하고_삭제하고_파일에서_가져온다
+>대안|그 밖의 사용자에게는 콘텐츠 경로가 null이다
+수강 중이거나 수료한 건이 없는 학습자에게는 콘텐츠 경로가 null이다|차시의 나머지 값은 조회된다|LessonServiceTest.Search.수강생이_아닌_학습자에게는_콘텐츠_경로를_응답하지_않는다;EnrollmentMapperTest.existsByStatuses는_차수와_사용자와_상태가_모두_맞아야_참이다
+>대안|차시가 없으면 빈 목록이다
+오류 없이 빈 목록이 조회된다||LessonServiceTest.Search.차시가_없으면_빈_목록이다;LessonMapperTest.selectListByClassId와_selectCountByClassId는_그_차수의_차시만_정렬_순서대로_조회한다
+=조회할 수 없는 차수에는 오류를 반환한다
+>예외|조회할 수 없는 차수는 없는 차수와 동일하게 찾을 수 없다
+없는 차수와 담당하지 않는 준비 상태의 차수는 찾을 수 없다(404)|담당자는 준비 상태의 차수도 조회한다|LessonServiceTest.Search.담당하지_않는_준비_상태의_차수는_없는_차수와_같은_404이다
+>예외|차수나 차시의 ID가 null이면 오류를 반환한다
+차수나 차시의 ID가 null이면 오류를 반환한다(400)|다른 모듈이 Service를 직접 호출한 경우이다. 조회, 등록, 수정, 삭제, 가져오기|LessonServiceTest.차수나_차시의_ID가_null이면_입력_오류를_반환한다
+>예외|조회 권한이 없으면 오류를 반환한다
+조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(lesson:read)을 응답에 포함한다|LessonServiceTest.Search.조회_권한이_없으면_403이다
+#UC-E03 차수 정보, 차시 관리|POST /classes/{classId}/lessons|차수와 수강/LessonService
+=차시를 등록한다
+>정상|준비 상태나 모집 중인 차수에 차시를 등록한다
+요청의 값이 저장되고 차시 ID가 반환된다|제목의 앞뒤 공백은 제거한다|LessonServiceTest.Create.준비_상태와_모집_중인_차수에_차시를_등록한다;LessonMapperTest.selectById와_selectListByClassId는_insert로_저장한_모든_필드를_그대로_읽는다;ClassE2ETest.차시를_등록하고_수정하고_삭제하고_파일에서_가져온다
+운영자가 운영하는 차수에 등록한다||LessonServiceTest.Create.운영자는_운영하는_차수에_등록한다;ClassE2ETest.차시를_등록하고_수정하고_삭제하고_파일에서_가져온다
+>대안|콘텐츠 경로가 누락된 경우 null로 저장한다
+콘텐츠 경로가 누락된 경우 null로 저장된다||LessonServiceTest.Create.콘텐츠_경로가_누락된_경우_null로_저장한다
+=등록할 수 없으면 오류를 반환한다
+>예외|정렬 순서가 차수 안에서 중복되면 오류를 반환한다
+이미 사용 중인 정렬 순서이면 오류를 반환한다(400)|다른 차수의 정렬 순서와는 중복이 아니다|LessonServiceTest.Create.정렬_순서가_중복되면_등록할_수_없다;LessonMapperTest.정렬_순서의_중복은_같은_차수_안에서만_판단한다
+>예외|마감된 차수에는 등록할 수 없다
+마감된 차수에 등록하면 오류를 반환한다(400)||LessonServiceTest.Create.마감된_차수에는_등록할_수_없다
+>예외|입력이 올바르지 않으면 오류를 반환한다
+제목, 정렬 순서, 재생 시간이 누락되거나 길이, 범위를 벗어나면 오류를 반환한다(400)|제목 201자와 공백, 정렬 순서와 재생 시간 0, 콘텐츠 경로 501자|LessonServiceTest.Create.필수_항목이_누락되거나_값이_허용_범위를_벗어나면_등록할_수_없다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|담당하지 않는 차수는 없는 차수와 동일하게 찾을 수 없다
+담당하지 않는 차수, 강사로만 지정된 차수, 없는 차수는 찾을 수 없다(404)||LessonServiceTest.Create.범위_밖의_차수는_없는_차수와_같은_404이다
+>예외|등록 권한이 없으면 오류를 반환한다
+등록 권한이 없으면 오류를 반환한다(403)|필요한 권한(lesson:create)을 응답에 포함한다|LessonServiceTest.Create.등록_권한이_없으면_입력_오류가_있어도_403이다
+#UC-E03 차수 정보, 차시 관리|PUT /classes/{classId}/lessons/{lessonId}|차수와 수강/LessonService
+=차시를 수정한다
+>정상|차시의 제목, 정렬 순서, 재생 시간, 콘텐츠 경로를 수정한다
+요청의 값과 수정 일시가 저장되고 수정한 차시가 반환된다|콘텐츠 경로가 누락된 경우 null이다. 차수는 변경되지 않는다|LessonServiceTest.Update.차시의_모든_필드를_수정한다;LessonMapperTest.update는_그_차시의_내용만_변경하고_차수는_변경하지_않는다;ClassE2ETest.차시를_등록하고_수정하고_삭제하고_파일에서_가져온다
+>대안|진도 기록이 있는 차시도 재생 시간을 변경하지 않으면 수정한다
+진도 기록이 있는 차시의 제목이 수정된다||LessonServiceTest.Update.진도_기록이_있는_차시는_재생_시간만_변경할_수_없다;LessonProgressMapperTest.existsByLessonId는_그_차시의_진도가_있을_때만_참이다
+>대안|정렬 순서를 변경하지 않으면 중복이 아니다
+지금의 정렬 순서 그대로 수정된다||LessonServiceTest.Update.정렬_순서를_변경하지_않으면_중복으로_판단하지_않는다
+=수정할 수 없으면 오류를 반환한다
+>예외|진도 기록이 있는 차시의 재생 시간은 변경할 수 없다
+재생 시간을 변경하면 오류를 반환한다(400)||LessonServiceTest.Update.진도_기록이_있는_차시는_재생_시간만_변경할_수_없다;LessonProgressMapperTest.existsByLessonId는_그_차시의_진도가_있을_때만_참이다
+>예외|마감된 차수의 차시는 수정할 수 없다
+마감된 차수의 차시를 수정하면 오류를 반환한다(400)||LessonServiceTest.Update.마감된_차수의_차시는_수정할_수_없다
+>예외|변경한 정렬 순서가 다른 차시와 중복되면 오류를 반환한다
+다른 차시가 사용 중인 정렬 순서이면 오류를 반환한다(400)||LessonServiceTest.Update.다른_차시의_정렬_순서로_변경할_수_없다;LessonMapperTest.정렬_순서의_중복은_같은_차수_안에서만_판단한다
+>예외|입력이 올바르지 않으면 오류를 반환한다
+필수 값이 누락되거나 길이, 범위를 벗어나면 오류를 반환한다(400)||LessonServiceTest.Update.필수_항목이_누락되거나_값이_허용_범위를_벗어나면_수정할_수_없다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|다른 차수의 차시는 없는 차시와 동일하게 찾을 수 없다
+다른 차수의 차시, 없는 차시, 먼저 삭제된 차시는 찾을 수 없다(404)||LessonServiceTest.Update.다른_차수의_차시는_없는_차시와_같은_404이다
+>예외|담당하지 않는 차수는 없는 차수와 동일하게 찾을 수 없다
+담당하지 않는 차수, 강사로만 지정된 차수, 없는 차수는 찾을 수 없다(404)||LessonServiceTest.Update.범위_밖의_차수는_없는_차수와_같은_404이다
+>예외|수정 권한이 없으면 오류를 반환한다
+수정 권한이 없으면 오류를 반환한다(403)|필요한 권한(lesson:update)을 응답에 포함한다|LessonServiceTest.Update.수정_권한이_없으면_403이다
+#UC-E03 차수 정보, 차시 관리|DELETE /classes/{classId}/lessons/{lessonId}|차수와 수강/LessonService
+=차시를 삭제한다
+>정상|차시를 삭제한다
+진도 기록이 없는 차시가 삭제된다|준비 상태와 모집 중인 차수|LessonServiceTest.Delete.진도_기록이_없는_차시를_삭제한다;LessonMapperTest.delete는_그_차시만_삭제한다;ClassE2ETest.차시를_등록하고_수정하고_삭제하고_파일에서_가져온다
+=삭제할 수 없으면 오류를 반환한다
+>예외|진도 기록이 있는 차시는 삭제할 수 없다
+진도 기록이 있는 차시를 삭제하면 오류를 반환한다(400)||LessonServiceTest.Delete.진도_기록이_있는_차시는_삭제할_수_없다;LessonProgressMapperTest.existsByLessonId는_그_차시의_진도가_있을_때만_참이다
+>예외|마감된 차수의 차시는 삭제할 수 없다
+마감된 차수의 차시를 삭제하면 오류를 반환한다(400)||LessonServiceTest.Delete.마감된_차수의_차시는_삭제할_수_없다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|다른 차수의 차시는 없는 차시와 동일하게 찾을 수 없다
+다른 차수의 차시, 없는 차시, 먼저 삭제된 차시는 찾을 수 없다(404)||LessonServiceTest.Delete.다른_차수의_차시는_없는_차시와_같은_404이다
+>예외|담당하지 않는 차수는 없는 차수와 동일하게 찾을 수 없다
+담당하지 않는 차수, 강사로만 지정된 차수, 없는 차수는 찾을 수 없다(404)||LessonServiceTest.Delete.범위_밖의_차수는_없는_차수와_같은_404이다
+>예외|삭제 권한이 없으면 오류를 반환한다
+삭제 권한이 없으면 오류를 반환한다(403)|필요한 권한(lesson:delete)을 응답에 포함한다|LessonServiceTest.Delete.삭제_권한이_없으면_403이다
+#UC-E03 차수 정보, 차시 관리|POST /classes/{classId}/lessons/import|차수와 수강/LessonService
+=파일에서 차시를 가져온다
+>정상|검증만 하면 저장하지 않고 결과를 반환한다
+전체 행 수, 유효한 행 수, 오류 행 수가 반환된다|모드가 누락된 경우도 검증만 한다|LessonServiceTest.ImportFile.검증만_하면_행_수를_반환하고_저장하지_않는다;ClassE2ETest.차시를_등록하고_수정하고_삭제하고_파일에서_가져온다
+>정상|저장하면 행마다 차시를 등록한다
+모든 행이 유효하면 차시가 저장되고 저장한 건수가 반환된다||LessonServiceTest.ImportFile.저장하면_행마다_차시를_등록한다;ClassE2ETest.차시를_등록하고_수정하고_삭제하고_파일에서_가져온다
+>대안|오류 행이 있으면 행 번호, 필드, 사유를 반환한다
+차시 등록과 같은 규칙으로 검증한다|정수가 아닌 값도 오류이다|LessonServiceTest.ImportFile.오류_행을_행_번호와_필드와_사유와_함께_반환한다
+정렬 순서가 기존 차시나 파일 안의 앞 행과 중복되면 오류 행이다||LessonServiceTest.ImportFile.이미_있거나_파일_안에서_중복된_정렬_순서의_행은_오류_행이다
+=가져올 수 없으면 오류를 반환한다
+>예외|오류 행이 하나라도 있으면 한 건도 저장하지 않는다
+저장할 때 오류 행이 있으면 행 번호가 붙은 오류를 반환한다(400)||LessonServiceTest.ImportFile.오류_행이_하나라도_있으면_저장하지_않는다
+>예외|파일이나 모드가 올바르지 않으면 오류를 반환한다
+파일이 누락되거나 정해진 모드가 아니면 오류를 반환한다(400)||LessonServiceTest.ImportFile.파일이_누락되거나_모드가_올바르지_않으면_오류를_반환한다
+csv가 아니거나 행 수가 상한을 초과하면 오류를 반환한다(400)|1,000행. 모든 가져오기에 공통이다|CsvUtilTest.파일이_없거나_csv가_아니거나_행이_상한을_넘으면_입력_오류를_반환한다
+>예외|준비 상태가 아닌 차수에는 가져올 수 없다
+모집 중이거나 마감된 차수에 가져오면 오류를 반환한다(400)||LessonServiceTest.ImportFile.준비_상태가_아닌_차수에는_가져올_수_없다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|담당하지 않는 차수는 없는 차수와 동일하게 찾을 수 없다
+담당하지 않는 차수, 강사로만 지정된 차수, 없는 차수는 찾을 수 없다(404)||LessonServiceTest.ImportFile.범위_밖의_차수는_없는_차수와_같은_404이다
+>예외|가져오기 권한이 없으면 오류를 반환한다
+가져오기 권한이 없으면 오류를 반환한다(403)|필요한 권한(lesson:import)을 응답에 포함한다|LessonServiceTest.ImportFile.가져오기_권한이_없으면_403이다
+#UC-E07 수강 신청, 재신청|POST /classes/{classId}/enrollments|차수와 수강/EnrollmentService
+=수강을 신청한다
+>정상|정원에 여유가 있으면 신청 상태로 저장한다
+신청 상태의 수강 건이 저장되고 점유 인원이 1 늘어난다||EnrollmentServiceTest.Apply.정원에_여유가_있으면_신청_상태로_저장하고_점유_인원을_늘린다;EnrollmentMapperTest.selectById와_selectFirstWaiting은_insert로_저장한_모든_필드를_그대로_읽는다;ClassMapperTest.updateEnrolledCount는_그_차수의_점유_인원만_변경한다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+>대안|정원이 찼으면 대기 상태로 저장한다
+마지막 순번의 다음 순번으로 대기한다|점유 인원은 변경되지 않는다|EnrollmentServiceTest.Apply.정원이_찼으면_마지막_대기_순번의_다음으로_대기한다;EnrollmentMapperTest.selectMaxWaitingNo는_그_차수의_마지막_대기_순번이고_대기자가_없으면_0이다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+>대안|종료된 수강 건이 있으면 새 수강 건으로 다시 신청한다
+취소, 만료, 수료한 뒤에 신청하면 새 수강 건이 저장되고 이전 수강 건은 그대로이다||EnrollmentServiceTest.Apply.취소되거나_만료되거나_수료한_뒤에는_새_수강_건으로_다시_신청한다;EnrollmentMapperTest.existsByStatuses는_차수와_사용자와_상태가_모두_맞아야_참이다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+>정상|동시에 신청해도 정원과 대기 순번이 어긋나지 않는다
+동시에 신청해도 정원을 초과하지 않고 대기 순번이 겹치지 않는다|차수를 잠근 뒤의 점유 인원으로 판단한다. 정원 3명에 10명이 신청|EnrollmentE2ETest.동시에_신청해도_정원을_초과하지_않고_대기_순번이_겹치지_않는다;EnrollmentServiceTest.Apply.점유_인원과_활성_신청은_차수를_잠근_뒤의_값으로_판단한다;ClassMapperTest.selectByIdForUpdate_뒤의_조회는_먼저_읽어_둔_결과를_사용하지_않는다
+같은 사용자가 동시에 신청해도 한 건만 저장된다||EnrollmentE2ETest.같은_사용자가_동시에_신청해도_한_건만_저장된다
+=신청할 수 없으면 오류를 반환한다
+>예외|이미 신청한 차수에는 신청할 수 없다
+신청, 대기, 수강 중인 수강 건이 있으면 오류를 반환한다(400)|ENROLLMENT_ALREADY_APPLIED|EnrollmentServiceTest.Apply.이미_신청했거나_수강_중이면_신청할_수_없다;EnrollmentMapperTest.existsByStatuses는_차수와_사용자와_상태가_모두_맞아야_참이다;EnrollmentE2ETest.같은_사용자가_동시에_신청해도_한_건만_저장된다;EnrollmentErrorResponseTest.신청할_수_없는_이유를_코드와_메시지와_차수_ID로_응답한다
+>예외|모집 중이 아니거나 신청 기간이 아니면 신청할 수 없다
+마감된 차수, 신청 시작 전, 신청 종료 이후이면 오류를 반환한다(400)|ENROLLMENT_APPLY_PERIOD_CLOSED. 담당자가 준비 상태의 차수에 신청한 경우도 같다|EnrollmentServiceTest.Apply.모집_중이_아니거나_신청_기간이_아니면_신청할_수_없다;EnrollmentErrorResponseTest.신청할_수_없는_이유를_코드와_메시지와_차수_ID로_응답한다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|조회할 수 없는 차수는 없는 차수와 동일하게 찾을 수 없다
+없는 차수와 담당하지 않는 준비 상태의 차수는 찾을 수 없다(404)||EnrollmentServiceTest.Apply.준비_상태의_차수는_없는_차수와_같은_404이다
+>예외|차수나 수강 건의 ID가 null이면 오류를 반환한다
+차수나 수강 건의 ID가 null이면 오류를 반환한다(400)|다른 모듈이 Service를 직접 호출한 경우이다. 신청, 상세, 차수의 수강 목록, 추출, 취소, 승인, 반려, 강제 취소|EnrollmentServiceTest.ID가_null이면_입력_오류를_반환한다
+>예외|신청 권한이 없으면 오류를 반환한다
+신청 권한이 없으면 오류를 반환한다(403)|필요한 권한(enrollment:create)을 응답에 포함한다|EnrollmentServiceTest.Apply.신청_권한이_없으면_403이다
+#UC-E08 내 수강 목록 조회|GET /enrollments|차수와 수강/EnrollmentService
+=내 수강 건을 조회한다
+>정상|현재 사용자의 수강 건만 조회된다
+다른 사용자의 수강 건은 제외된다|관리자도 자기 수강 건만 조회한다. 모든 상태의 수강 건이 조회된다|EnrollmentServiceTest.Search.관리자도_자기_수강_건만_조회한다;EnrollmentMapperTest.selectList는_사용자나_차수가_일치하는_수강_건만_조회한다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+수강 건이 없으면 빈 목록이 조회된다||EnrollmentMapperTest.selectList는_앞뒤_공백과_대소문자를_무시하고_과정명으로_찾는다
+>정상|수강 건마다 과정과 학습 현황이 함께 조회된다
+과정명, 학습 기간, 진도율이 조회된다||EnrollmentServiceTest.Search.수강_건이_진도와_과제와_시험과_설문의_현황과_함께_조회된다;EnrollmentMapperTest.selectOverviewById와_selectList는_모든_필드를_신청자와_차수의_값과_함께_읽는다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+완료한 차시 수, 필수 과제와 시험과 설문의 완료 수와 전체 수가 조회된다|반려된 과제, 불합격한 시험, 필수가 아닌 항목은 제외한다|EnrollmentServiceTest.Search.수강_건이_진도와_과제와_시험과_설문의_현황과_함께_조회된다;EnrollmentMapperTest.학습_현황은_그_수강_건의_필수_과제와_시험과_설문만_센다
+신청과 대기만 취소할 수 있는 것으로 조회된다||EnrollmentServiceTest.Search.신청과_대기만_취소할_수_있는_것으로_응답한다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+=검색하여 조회한다
+>대안|특정 상태의 수강 건만 조회한다
+선택한 상태 가운데 하나인 수강 건이 조회된다|여러 상태를 함께 선택할 수 있다|EnrollmentServiceTest.Search.상태를_여러_개_선택하고_과정명으로_검색한다;EnrollmentMapperTest.selectList는_선택한_상태_가운데_하나인_수강_건만_조회한다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+>대안|과정명으로 수강 건을 검색한다
+과정명에 검색어가 들어 있는 수강 건만 조회된다|앞뒤 공백과 대소문자는 무시한다|EnrollmentServiceTest.Search.상태를_여러_개_선택하고_과정명으로_검색한다;EnrollmentMapperTest.selectList는_앞뒤_공백과_대소문자를_무시하고_과정명으로_찾는다
+=정렬과 페이지를 선택하여 조회한다
+>대안|선택한 정렬과 페이지로 조회한다
+선택한 순서대로 조회된다|신청 일시, 승인 일시, 학습 종료일. 선택하지 않으면 신청 일시의 최신순이다|EnrollmentServiceTest.Search.상태를_여러_개_선택하고_과정명으로_검색한다;EnrollmentServiceTest.Search.관리자도_자기_수강_건만_조회한다;EnrollmentMapperTest.모든_정렬_값을_XML에서_처리한다
+선택한 페이지의 수강 건만 조회된다|전체 건수는 페이지와 무관하다|EnrollmentServiceTest.Search.상태를_여러_개_선택하고_과정명으로_검색한다;EnrollmentServiceTest.Search.수강_건이_진도와_과제와_시험과_설문의_현황과_함께_조회된다;EnrollmentMapperTest.페이지로_나눠_조회하고_건수는_전체를_센다
+=조회할 수 없으면 오류를 반환한다
+>예외|검색어, 페이지, 정렬이 허용 범위 밖이면 오류를 반환한다
+검색어, 페이지, 정렬이 허용 범위 밖이면 오류를 반환한다(400)|51자, -1, 101건, 진도율순|EnrollmentServiceTest.Search.검색어나_페이지나_정렬이_허용_범위_밖이면_오류를_반환한다
+>예외|조회 권한이 없으면 오류를 반환한다
+조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(enrollment:read)을 응답에 포함한다|EnrollmentServiceTest.Search.조회_권한이_없으면_403이다
+#UC-E09 수강 상세 조회|GET /enrollments/{enrollmentId}|차수와 수강/EnrollmentService
+=수강 건의 상세를 조회한다
+>정상|수강 상태와 학습 현황이 조회된다
+상태, 대기 순번, 학습 기간, 진도율, 과제와 시험과 설문의 현황이 조회된다||EnrollmentServiceTest.Get.수강_상태와_학습_기간과_학습_현황이_조회된다;EnrollmentMapperTest.selectOverviewById와_selectList는_모든_필드를_신청자와_차수의_값과_함께_읽는다;EnrollmentMapperTest.학습_현황은_그_수강_건의_필수_과제와_시험과_설문만_센다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다;LessonProgressE2ETest.차시를_시청하며_진도를_저장하면_차시가_완료되고_진도율이_갱신된다
+=조회할 수 없으면 오류를 반환한다
+>예외|다른 사용자의 수강 건은 없는 수강 건과 동일하게 찾을 수 없다
+다른 사용자의 수강 건과 없는 수강 건은 찾을 수 없다(404)|과정 총괄 관리자도 같다|EnrollmentServiceTest.Get.다른_사용자의_수강_건은_없는_수강_건과_같은_404이다;EnrollmentMapperTest.selectById와_selectFirstWaiting은_insert로_저장한_모든_필드를_그대로_읽는다
+>예외|조회 권한이 없으면 오류를 반환한다
+조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(enrollment:read)을 응답에 포함한다|EnrollmentServiceTest.Get.조회_권한이_없으면_403이다
+#UC-E10 신청, 대기 취소|DELETE /enrollments/{enrollmentId}|차수와 수강/EnrollmentService
+=신청이나 대기를 취소한다
+>정상|신청이나 대기를 본인이 취소한다
+취소 상태가 되고 취소 주체(LEARNER)와 취소 일시가 남는다|대기 순번은 비운다|EnrollmentServiceTest.Cancel.신청이나_대기를_본인이_취소한다;EnrollmentMapperTest.update는_상태와_그에_딸린_값을_변경하고_신청자와_차수와_진도율은_변경하지_않는다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+=취소할 수 없으면 오류를 반환한다
+>예외|수강 중이거나 종료된 수강 건은 취소할 수 없다
+수강 중, 수료, 만료, 취소된 수강 건이면 오류를 반환한다(400)||EnrollmentServiceTest.Cancel.수강_중이거나_종료된_수강_건은_취소할_수_없다
+>예외|조회한 뒤 다른 요청이 상태를 변경한 경우 오류를 반환한다
+차수를 잠근 뒤 다시 조회한 상태로 판단한다(400)|동시에 두 번 취소하면 한 번만 처리된다|EnrollmentServiceTest.Cancel.차수를_잠그는_동안_다른_요청이_상태를_변경했으면_취소할_수_없다;EnrollmentE2ETest.동시에_취소해도_빈자리만큼만_승급한다;ClassMapperTest.selectByIdForUpdate_뒤의_조회는_먼저_읽어_둔_결과를_사용하지_않는다
+저장할 때 상태가 달라져 저장되지 않으면 오류를 반환한다(400)|승인은 차수를 잠그지 않는다|EnrollmentServiceTest.Cancel.저장할_때_상태가_달라져_저장되지_않으면_400이다;EnrollmentMapperTest.update는_조회했을_때의_상태와_다르면_한_행도_변경하지_않는다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|다른 사용자의 수강 건은 없는 수강 건과 동일하게 찾을 수 없다
+다른 사용자의 수강 건과 없는 수강 건은 찾을 수 없다(404)|과정 총괄 관리자도 같다|EnrollmentServiceTest.Cancel.다른_사용자의_수강_건은_없는_수강_건과_같은_404이다
+>예외|취소 권한이 없으면 오류를 반환한다
+취소 권한이 없으면 오류를 반환한다(403)|필요한 권한(enrollment:delete)을 응답에 포함한다|EnrollmentServiceTest.Cancel.취소_권한이_없으면_403이다
+#UC-E11 신청자 목록 조회|GET /classes/{classId}/enrollments|차수와 수강/EnrollmentService
+=차수의 수강 건을 조회한다
+>정상|그 차수의 수강 건이 신청자와 함께 조회된다
+신청자의 이름, 이메일, 상태, 대기 순번이 조회된다|다른 차수의 수강 건은 제외된다|EnrollmentServiceTest.SearchByClass.차수의_수강_건이_신청자와_학습_현황과_함께_조회된다;EnrollmentMapperTest.selectOverviewById와_selectList는_모든_필드를_신청자와_차수의_값과_함께_읽는다;EnrollmentMapperTest.selectList는_사용자나_차수가_일치하는_수강_건만_조회한다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+조건을 선택하지 않으면 모든 수강 건이 먼저 신청한 순서로 조회된다||EnrollmentServiceTest.SearchByClass.조건을_선택하지_않으면_그_차수의_모든_수강_건을_먼저_신청한_순서로_조회한다;EnrollmentMapperTest.모든_정렬_값을_XML에서_처리한다
+>정상|담당하는 차수의 수강 건을 조회한다
+운영자와 강사는 담당하는 차수, 과정 총괄 관리자는 모든 차수를 조회한다||EnrollmentServiceTest.SearchByClass.운영자와_강사는_담당하는_차수를_조회한다;EnrollmentServiceTest.SearchByClass.차수의_수강_건이_신청자와_학습_현황과_함께_조회된다
+=검색하여 조회한다
+>대안|상태와 이름이나 이메일로 조회한다
+선택한 상태 가운데 하나인 수강 건이 조회된다||EnrollmentServiceTest.SearchByClass.상태와_이름이나_이메일과_수료_여부로_조회한다;EnrollmentMapperTest.selectList는_선택한_상태_가운데_하나인_수강_건만_조회한다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+이름이나 이메일에 검색어가 들어 있는 수강 건만 조회된다|앞뒤 공백과 대소문자는 무시한다|EnrollmentServiceTest.SearchByClass.상태와_이름이나_이메일과_수료_여부로_조회한다;EnrollmentMapperTest.selectList는_앞뒤_공백과_대소문자를_무시하고_이름이나_이메일로_찾는다
+>대안|선택한 정렬과 페이지로 조회한다
+선택한 순서대로 조회된다|신청 일시, 대기 순번, 이름, 진도율|EnrollmentServiceTest.SearchByClass.상태와_이름이나_이메일과_수료_여부로_조회한다;EnrollmentMapperTest.모든_정렬_값을_XML에서_처리한다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+선택한 페이지의 수강 건만 조회된다||EnrollmentServiceTest.SearchByClass.상태와_이름이나_이메일과_수료_여부로_조회한다;EnrollmentMapperTest.페이지로_나눠_조회하고_건수는_전체를_센다
+=조회할 수 없으면 오류를 반환한다
+>예외|담당하지 않는 차수는 없는 차수와 동일하게 찾을 수 없다
+담당하지 않는 차수와 없는 차수는 찾을 수 없다(404)|학습자, 다른 차수의 운영자와 강사|EnrollmentServiceTest.SearchByClass.담당하지_않는_차수는_없는_차수와_같은_404이다
+>예외|검색어, 페이지, 정렬이 허용 범위 밖이면 오류를 반환한다
+검색어, 페이지, 정렬이 허용 범위 밖이면 오류를 반환한다(400)|51자, -1, 0건, 학습 종료일순|EnrollmentServiceTest.SearchByClass.검색어나_페이지나_정렬이_허용_범위_밖이면_오류를_반환한다
+>예외|조회 권한이 없으면 오류를 반환한다
+조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(enrollment:read)을 응답에 포함한다|EnrollmentServiceTest.SearchByClass.조회_권한이_없으면_403이다
+#UC-M07 학습 현황 조회|GET /classes/{classId}/enrollments|차수와 수강/EnrollmentService
+=차수의 학습 현황을 조회한다
+>정상|수강 건마다 학습 현황이 조회된다
+진도율, 완료한 차시 수, 필수 과제와 시험과 설문의 현황이 조회된다||EnrollmentServiceTest.SearchByClass.차수의_수강_건이_신청자와_학습_현황과_함께_조회된다;EnrollmentMapperTest.학습_현황은_그_수강_건의_필수_과제와_시험과_설문만_센다
+>대안|수료 여부별 목록 조회
+선택한 수료 여부의 수강 건만 조회된다||EnrollmentServiceTest.SearchByClass.상태와_이름이나_이메일과_수료_여부로_조회한다;EnrollmentMapperTest.selectList는_수료_여부가_같은_수강_건만_조회한다
+#UC-E12 신청 승인|POST /enrollments/{enrollmentId}/approve|차수와 수강/EnrollmentService
+=신청을 승인한다
+>정상|신청을 수강 중으로 변경한다
+승인자와 승인 일시를 남긴다|점유 인원은 변경되지 않는다|EnrollmentServiceTest.Approve.신청을_수강_중으로_변경하고_승인자와_승인_일시를_남긴다;EnrollmentMapperTest.update는_상태와_그에_딸린_값을_변경하고_신청자와_차수와_진도율은_변경하지_않는다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+운영자가 운영하는 차수의 신청을 승인한다||EnrollmentServiceTest.Approve.운영자는_운영하는_차수의_신청을_승인한다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+>대안|마감된 차수의 신청도 승인한다
+마감된 차수의 신청이 승인된다||EnrollmentServiceTest.Approve.마감된_차수의_신청도_승인한다
+=승인할 수 없으면 오류를 반환한다
+>예외|신청 상태가 아니면 승인할 수 없다
+대기, 수강 중, 수료, 만료, 취소된 수강 건이면 오류를 반환한다(400)||EnrollmentServiceTest.Approve.신청_상태가_아니면_승인할_수_없다
+>예외|조회한 뒤 다른 요청이 상태를 변경한 경우 오류를 반환한다
+조회한 뒤 상태가 변경되어 저장되지 않으면 오류를 반환한다(400)||EnrollmentServiceTest.Approve.저장할_때_상태가_달라져_저장되지_않으면_400이다;EnrollmentMapperTest.update는_조회했을_때의_상태와_다르면_한_행도_변경하지_않는다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|담당하지 않는 차수의 수강 건은 없는 수강 건과 동일하게 찾을 수 없다
+담당하지 않거나 강사로만 지정된 차수의 수강 건, 자기 수강 건, 없는 수강 건은 찾을 수 없다(404)||EnrollmentServiceTest.Approve.범위_밖의_수강_건은_없는_수강_건과_같은_404이다
+>예외|승인 권한이 없으면 오류를 반환한다
+승인 권한이 없으면 오류를 반환한다(403)|필요한 권한(enrollment:approve)을 응답에 포함한다|EnrollmentServiceTest.Approve.승인_권한이_없으면_403이다
+#UC-E13 신청 반려|POST /enrollments/{enrollmentId}/reject|차수와 수강/EnrollmentService
+=신청을 반려한다
+>정상|신청이나 대기를 사유와 함께 반려한다
+취소 상태가 되고 반려 사유와 취소 일시가 남는다|취소 주체와 취소 사유는 남기지 않는다|EnrollmentServiceTest.Reject.신청이나_대기를_사유와_함께_반려한다;EnrollmentMapperTest.update는_상태와_그에_딸린_값을_변경하고_신청자와_차수와_진도율은_변경하지_않는다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+=반려할 수 없으면 오류를 반환한다
+>예외|사유가 누락되거나 500자를 초과하면 오류를 반환한다
+사유가 누락되거나 공백뿐이거나 500자를 초과하면 오류를 반환한다(400)|501자|EnrollmentServiceTest.Reject.사유가_누락되거나_500자를_초과하면_반려할_수_없다
+>예외|신청이나 대기가 아니면 반려할 수 없다
+수강 중, 수료, 만료, 취소된 수강 건이면 오류를 반환한다(400)||EnrollmentServiceTest.Reject.신청이나_대기가_아니면_반려할_수_없다
+>예외|조회한 뒤 다른 요청이 상태를 변경한 경우 오류를 반환한다
+조회한 뒤 상태가 변경되어 저장되지 않으면 오류를 반환한다(400)|점유 인원도 변경하지 않는다|EnrollmentServiceTest.Reject.저장할_때_상태가_달라져_저장되지_않으면_400이다;EnrollmentMapperTest.update는_조회했을_때의_상태와_다르면_한_행도_변경하지_않는다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|담당하지 않는 차수의 수강 건은 없는 수강 건과 동일하게 찾을 수 없다
+담당하지 않거나 강사로만 지정된 차수의 수강 건, 자기 수강 건, 없는 수강 건은 찾을 수 없다(404)||EnrollmentServiceTest.Reject.범위_밖의_수강_건은_없는_수강_건과_같은_404이다
+>예외|반려 권한이 없으면 오류를 반환한다
+반려 권한이 없으면 오류를 반환한다(403)|필요한 권한(enrollment:reject)을 응답에 포함한다|EnrollmentServiceTest.Reject.반려_권한이_없으면_403이다
+#UC-E14 수강 강제 취소|POST /enrollments/{enrollmentId}/force-cancel|차수와 수강/EnrollmentService
+=수강을 강제로 취소한다
+>정상|수강 중인 건을 사유와 함께 취소한다
+취소 상태가 되고 취소 사유, 취소 주체(MANAGER), 취소 일시가 남는다||EnrollmentServiceTest.ForceCancel.신청과_대기와_수강_중인_건을_사유와_함께_취소한다;EnrollmentMapperTest.update는_상태와_그에_딸린_값을_변경하고_신청자와_차수와_진도율은_변경하지_않는다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+진도율은 그대로 남는다||EnrollmentServiceTest.ForceCancel.신청과_대기와_수강_중인_건을_사유와_함께_취소한다;EnrollmentMapperTest.update는_상태와_그에_딸린_값을_변경하고_신청자와_차수와_진도율은_변경하지_않는다
+>대안|신청이나 대기도 강제 취소한다
+신청과 대기 상태의 수강 건이 강제 취소된다||EnrollmentServiceTest.ForceCancel.신청과_대기와_수강_중인_건을_사유와_함께_취소한다
+=강제 취소할 수 없으면 오류를 반환한다
+>예외|사유가 누락되거나 500자를 초과하면 오류를 반환한다
+사유가 누락되거나 공백뿐이거나 500자를 초과하면 오류를 반환한다(400)|501자|EnrollmentServiceTest.ForceCancel.사유가_누락되거나_500자를_초과하면_강제_취소할_수_없다
+>예외|종료된 수강 건은 강제 취소할 수 없다
+수료, 만료, 취소된 수강 건이면 오류를 반환한다(400)||EnrollmentServiceTest.ForceCancel.수료하거나_만료되거나_취소된_수강_건은_강제_취소할_수_없다
+>예외|조회한 뒤 다른 요청이 상태를 변경한 경우 오류를 반환한다
+조회한 뒤 상태가 변경되어 저장되지 않으면 오류를 반환한다(400)|점유 인원도 변경하지 않는다|EnrollmentServiceTest.ForceCancel.저장할_때_상태가_달라져_저장되지_않으면_400이다;EnrollmentMapperTest.update는_조회했을_때의_상태와_다르면_한_행도_변경하지_않는다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|담당하지 않는 차수의 수강 건은 없는 수강 건과 동일하게 찾을 수 없다
+담당하지 않거나 강사로만 지정된 차수의 수강 건, 자기 수강 건, 없는 수강 건은 찾을 수 없다(404)||EnrollmentServiceTest.ForceCancel.범위_밖의_수강_건은_없는_수강_건과_같은_404이다
+>예외|강제 취소 권한이 없으면 오류를 반환한다
+강제 취소 권한이 없으면 오류를 반환한다(403)|필요한 권한(enrollment:cancel)을 응답에 포함한다|EnrollmentServiceTest.ForceCancel.강제_취소_권한이_없으면_403이다
+#UC-E15 대기자 자동 승급|취소, 반려, 강제 취소 API 안에서 실행|차수와 수강/EnrollmentService
+=빈자리에 대기자를 승급한다
+>정상|자리를 차지하던 수강 건이 취소되면 대기 1순위를 승급한다
+순번이 가장 빠른 대기자가 신청 상태가 되고 대기 순번이 비워진다|본인 취소, 반려, 강제 취소. 수강 중인 건이 취소된 경우도 같다|EnrollmentServiceTest.Promotion.자리를_차지하던_수강_건이_취소되면_대기_1순위가_신청으로_승급한다;EnrollmentServiceTest.Promotion.수강_중인_건이_강제_취소되어도_승급한다;EnrollmentMapperTest.selectFirstWaiting은_그_차수에서_순번이_가장_빠른_대기자를_조회한다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+남은 대기자의 순번이 한 칸씩 당겨진다|다른 차수의 대기 순번은 변경되지 않는다|EnrollmentServiceTest.Promotion.자리를_차지하던_수강_건이_취소되면_대기_1순위가_신청으로_승급한다;EnrollmentMapperTest.updateWaitingNos는_그_차수의_뒤_순번_대기자만_한_칸씩_당긴다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+점유 인원은 변경되지 않는다|빈자리를 승급한 사용자가 차지한다|EnrollmentServiceTest.Promotion.자리를_차지하던_수강_건이_취소되면_대기_1순위가_신청으로_승급한다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+>정상|동시에 취소해도 빈자리만큼만 승급한다
+점유 인원이 신청 건수와 일치하고 대기 순번이 1부터 이어진다|두 건이 동시에 두 번씩 취소된 경우|EnrollmentE2ETest.동시에_취소해도_빈자리만큼만_승급한다
+>대안|대기자가 없으면 점유 인원만 줄인다
+점유 인원이 1 줄어든다||EnrollmentServiceTest.Promotion.대기자가_없으면_점유_인원이_줄어든다;ClassMapperTest.updateEnrolledCount는_그_차수의_점유_인원만_변경한다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+>대안|대기가 취소되면 승급하지 않고 순번만 당긴다
+뒤의 대기자의 순번만 당겨지고 점유 인원은 변경되지 않는다||EnrollmentServiceTest.Promotion.대기가_취소되면_뒤의_대기_순번만_당긴다;EnrollmentMapperTest.updateWaitingNos는_그_차수의_뒤_순번_대기자만_한_칸씩_당긴다
+#UC-M24 현황, 성적 추출|GET /classes/{classId}/enrollments/export|차수와 수강/EnrollmentService
+=수강 현황을 파일로 추출한다
+>정상|수강 건마다 한 줄로 추출한다
+신청자, 상태, 진도율, 과제와 시험과 설문의 현황이 csv 파일로 추출된다|값이 없는 칸은 비어 있다|EnrollmentServiceTest.ExportByClass.수강_건을_학습_현황과_함께_csv_파일로_추출한다;EnrollmentMapperTest.selectOverviewById와_selectList는_모든_필드를_신청자와_차수의_값과_함께_읽는다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
+차수의 수강 목록과 같은 조건을 적용하고 페이지는 적용하지 않는다||EnrollmentServiceTest.ExportByClass.목록과_같은_조건으로_페이지_없이_추출한다
+=추출할 수 없으면 오류를 반환한다
+>예외|담당하지 않는 차수는 없는 차수와 동일하게 찾을 수 없다
+담당하지 않는 차수와 없는 차수는 찾을 수 없다(404)||EnrollmentServiceTest.ExportByClass.담당하지_않는_차수는_없는_차수와_같은_404이다
+>예외|추출할 수강 건이 상한을 초과하면 오류를 반환한다
+50,000건을 초과하면 오류를 반환한다(400)||EnrollmentServiceTest.ExportByClass.추출할_수강_건이_상한을_초과하면_오류를_반환한다
+>예외|입력이 올바르지 않으면 오류를 반환한다
+지원하지 않는 형식이거나 검색어가 50자를 초과하면 오류를 반환한다(400)|xlsx, 51자|EnrollmentServiceTest.ExportByClass.지원하지_않는_형식이거나_검색어가_50자를_초과하면_오류를_반환한다
+>예외|추출 권한이 없으면 오류를 반환한다
+추출 권한이 없으면 오류를 반환한다(403)|필요한 권한(enrollment:export)을 응답에 포함한다|EnrollmentServiceTest.ExportByClass.추출_권한이_없으면_403이다
+#(유스케이스 없음) 수강 판단|다른 모듈이 호출(API 없음)|차수와 수강/EnrollmentService
+=수강 건을 판단한다
+>정상|그 차수를 수강 중인지 판단한다
+그 사용자의 수강 중인 건이 그 차수에 있으면 참이다||EnrollmentServiceTest.Judgment.수강_중인지는_그_차수에_수강_중인_건이_있는지로_판단한다;EnrollmentMapperTest.existsByStatuses는_차수와_사용자와_상태가_모두_맞아야_참이다
+>정상|수강 중인 자기 수강 건인지 판단한다
+사용자, 차수, 수강 중인 상태가 모두 맞아야 참이다|없는 수강 건은 거짓이다|EnrollmentServiceTest.Judgment.자기_수강_건인지는_사용자와_차수와_수강_중인_상태가_모두_맞아야_한다
+>정상|수강 건의 본인인지 판단한다
+수강 상태와 상관없이 그 사용자의 수강 건이면 참이다|없는 수강 건은 거짓이다|EnrollmentServiceTest.Judgment.수강_건의_본인인지는_상태와_상관없이_판단한다
+>대안|수강 권한이 없는 사용자의 요청에서도 판단한다
+권한이 없는 사용자의 요청에서도 오류 없이 판단한다||EnrollmentServiceTest.Judgment.수강_권한이_없는_사용자의_요청에서도_판단한다
+>예외|ID가 null이면 오류를 반환한다
+차수, 수강 건, 사용자의 ID가 null이면 오류를 반환한다(400)||EnrollmentServiceTest.ID가_null이면_입력_오류를_반환한다
+#UC-M13 수료 판정|시스템 처리(API 없음)|차수와 수강/EnrollmentService
+=진도 조건을 확인하고 수료로 변경한다
+>정상|진도율이 최소 진도율 이상이면 진도 조건을 충족한다
+진도율이 차수의 최소 진도율과 같거나 크면 충족한다|79.99%는 충족하지 않고 80%는 충족한다. 과제, 시험, 설문의 조건과 전체 판정은 completion 모듈이 확인한다|EnrollmentServiceTest.SystemProcess.진도율이_수료_최소_진도율_이상이면_진도를_충족한다
+수강 중이 아니거나 없는 수강 건은 충족하지 않는다||EnrollmentServiceTest.SystemProcess.수강_중이_아니거나_없는_수강_건은_진도를_충족하지_않는다
+>정상|수강 중인 건을 수료로 변경한다
+수료 상태가 되고 수료 여부와 수료 일시가 남는다|점유 인원은 변경되지 않는다|EnrollmentServiceTest.SystemProcess.수강_중인_건을_수료로_변경하고_수료_일시를_남긴다;EnrollmentMapperTest.update는_상태와_그에_딸린_값을_변경하고_신청자와_차수와_진도율은_변경하지_않는다
+>대안|수강 중이 아닌 수강 건은 변경하지 않는다
+수료, 만료된 수강 건과 없는 수강 건은 오류 없이 넘어간다||EnrollmentServiceTest.SystemProcess.수강_중이_아니면_수료로_변경하지_않고_넘어간다
+조회한 뒤 상태가 변경되었으면 변경하지 않는다||EnrollmentMapperTest.update는_조회했을_때의_상태와_다르면_한_행도_변경하지_않는다
+>예외|사용자는 시스템 처리를 실행할 수 없다
+모든 수강 권한이 있는 사용자도 실행하면 오류를 반환한다(403)|진도 조건의 확인, 수료, 만료|EnrollmentServiceTest.SystemProcess.사용자는_시스템_처리를_실행할_수_없다
+#UC-M14 수강 기간 만료 처리|시스템 처리(API 없음)|차수와 수강/EnrollmentService
+=학습 종료일이 지난 수강 건을 만료로 변경한다
+>정상|학습 종료일이 지난 차수의 수강 중인 건을 만료로 변경한다
+학습 종료일의 다음 날부터 만료 상태가 되고 변경한 건수가 반환된다|종료일 당일에는 변경하지 않는다|EnrollmentMapperTest.updateExpired는_학습_종료일이_지난_차수의_수강_중인_건만_만료로_변경한다;EnrollmentServiceTest.SystemProcess.오늘을_기준으로_만료로_변경하고_건수를_반환한다
+서버의 기본 시간대의 오늘을 기준으로 시스템이 실행한다|로그인한 사용자가 없어도 실행된다|EnrollmentExpiryJobTest.기본_시간대의_오늘을_기준으로_만료_처리를_실행한다
+>대안|수강 중이 아닌 수강 건은 변경하지 않는다
+신청, 대기, 수료, 취소된 수강 건은 그대로이다|다시 실행하면 변경할 건이 없다|EnrollmentMapperTest.updateExpired는_학습_종료일이_지난_차수의_수강_중인_건만_만료로_변경한다
+#UC-L01 차시별 진도 조회|GET /enrollments/{enrollmentId}/lesson-progresses|차수와 수강/LessonProgressService
+=차시별 진도를 조회한다
+>정상|모든 차시의 진도가 차시 순서대로 조회된다
+마지막 재생 위치, 시청 시간, 완료 여부, 완료 일시가 조회된다|다른 수강 건의 진도는 제외된다|LessonProgressServiceTest.Search.차수의_모든_차시가_이어보기_위치와_시청_시간과_함께_조회된다;LessonProgressMapperTest.selectForUpdate와_selectListByEnrollmentId는_insert로_저장한_모든_필드를_그대로_읽는다;LessonProgressMapperTest.진도는_수강_건과_차시가_모두_일치하는_것만_조회한다;LessonProgressE2ETest.차시를_시청하며_진도를_저장하면_차시가_완료되고_진도율이_갱신된다
+>대안|진도 기록이 없는 차시는 시청하지 않은 것으로 조회된다
+재생 위치와 시청 시간이 0이고 완료되지 않은 것으로 조회된다|완료 일시는 null이다|LessonProgressServiceTest.Search.차수의_모든_차시가_이어보기_위치와_시청_시간과_함께_조회된다;LessonProgressE2ETest.차시를_시청하며_진도를_저장하면_차시가_완료되고_진도율이_갱신된다
+>대안|수강이 종료되거나 취소된 뒤에도 조회한다
+모든 상태의 수강 건에서 조회된다|차시가 없으면 빈 목록이다|LessonProgressServiceTest.Search.수강이_종료되거나_취소된_뒤에도_조회한다
+=조회할 수 없으면 오류를 반환한다
+>예외|다른 사용자의 수강 건은 없는 수강 건과 동일하게 찾을 수 없다
+다른 사용자의 수강 건과 없는 수강 건은 찾을 수 없다(404)|과정 총괄 관리자도 같다|LessonProgressServiceTest.Search.다른_사용자의_수강_건은_없는_수강_건과_같은_404이다
+>예외|ID가 null이면 오류를 반환한다
+수강 건, 차시, 차수의 ID가 null이면 오류를 반환한다(400)|다른 모듈이 Service를 직접 호출한 경우이다. 조회, 저장, 추출|LessonProgressServiceTest.ID가_null이면_입력_오류를_반환한다
+>예외|조회 권한이 없으면 오류를 반환한다
+조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(progress:read)을 응답에 포함한다|LessonProgressServiceTest.Search.조회_권한이_없으면_403이다
+#UC-L02 학습 진도 저장|PUT /enrollments/{enrollmentId}/lesson-progresses/{lessonId}|차수와 수강/LessonProgressService
+=재생 위치를 저장하고 시청 시간을 계산한다
+>정상|직전 저장 이후 시청한 구간을 시청 시간에 더한다
+앞으로 이동한 거리가 경과 시간에 배속을 곱하고 2초를 더한 값 이하이면 시청 시간에 더한다|저장 간격이 5초 이상 30초 이하일 때이다. 배속은 2.0까지 적용한다|LessonProgressServiceTest.Update.재생한_구간을_시청_시간에_더하고_위치를_저장한다;LessonProgressServiceTest.Update.배속으로_재생한_구간도_시청_시간에_더한다;WatchTimeCalculatorTest.간격이_5초에서_30초까지일_때만_시청으로_인정한다;WatchTimeCalculatorTest.앞으로_이동한_거리가_경과_시간에_2초를_더한_값_이하이면_시청으로_인정한다;WatchTimeCalculatorTest.배속을_곱한_거리까지_인정하고_2배속을_초과하면_2배속으로_계산한다;LessonProgressE2ETest.차시를_시청하며_진도를_저장하면_차시가_완료되고_진도율이_갱신된다
+이미 시청한 구간을 다시 시청하면 시청 시간이 늘지 않는다||LessonProgressServiceTest.Update.이미_시청한_구간을_다시_시청하면_시청_시간이_늘지_않는다;WatchTimeCalculatorTest.같은_구간을_반복해_시청해도_한_번만_센다
+마지막 재생 위치, 시청 시간, 완료 여부, 진도율이 반환된다||LessonProgressServiceTest.Update.재생한_구간을_시청_시간에_더하고_위치를_저장한다;LessonProgressMapperTest.update는_그_진도의_시청_값만_변경하고_수강_건과_차시는_변경하지_않는다;LessonProgressE2ETest.차시를_시청하며_진도를_저장하면_차시가_완료되고_진도율이_갱신된다
+시청한 구간은 약 9시간까지 기록한다|시청 맵 4,096바이트|WatchTimeCalculatorTest.시청_맵은_4096바이트를_초과하지_않는다
+>정상|재생 시간의 90% 이상을 시청하면 완료된다
+완료 여부와 완료 일시가 저장된다|90%부터 완료이다|LessonProgressServiceTest.Update.차시를_90퍼센트_이상_시청하면_완료하고_진도율을_갱신하고_수료_판정을_요청한다;WatchTimeCalculatorTest.재생_시간의_90퍼센트_이상을_시청하면_완료이다;LessonProgressE2ETest.차시를_시청하며_진도를_저장하면_차시가_완료되고_진도율이_갱신된다
+수강 건의 진도율이 갱신된다|완료한 차시의 비율을 소수 둘째 자리까지 반올림한다|LessonProgressServiceTest.Update.차시를_90퍼센트_이상_시청하면_완료하고_진도율을_갱신하고_수료_판정을_요청한다;WatchTimeCalculatorTest.진도율은_완료한_차시의_비율을_소수_둘째_자리까지_반올림한다;LessonProgressMapperTest.selectCompletedCount는_그_수강_건의_완료한_차시만_센다;LessonMapperTest.selectListByClassId와_selectCountByClassId는_그_차수의_차시만_정렬_순서대로_조회한다;EnrollmentMapperTest.updateProgressRate는_그_수강_건의_진도율과_수정_일시만_변경한다;LessonProgressE2ETest.차시를_시청하며_진도를_저장하면_차시가_완료되고_진도율이_갱신된다
+수료 판정을 요청한다|완료되지 않은 저장에서는 요청하지 않는다|LessonProgressServiceTest.Update.차시를_90퍼센트_이상_시청하면_완료하고_진도율을_갱신하고_수료_판정을_요청한다;LessonProgressServiceTest.Update.재생한_구간을_시청_시간에_더하고_위치를_저장한다
+>대안|이미 완료한 차시는 완료 일시를 유지한다
+다시 시청해도 완료 일시가 그대로이고 진도율 갱신과 수료 판정 요청을 다시 하지 않는다||LessonProgressServiceTest.Update.이미_완료한_차시는_완료_일시를_유지하고_진도율을_다시_갱신하지_않는다
+>대안|첫 저장은 위치만 저장한다
+시청 시간이 0인 진도 기록이 저장된다|같은 수강 건과 차시의 기록은 하나만 저장된다|LessonProgressServiceTest.Update.첫_저장은_위치만_저장하고_시청_시간은_0이다;LessonProgressMapperTest.insert는_같은_수강_건과_차시의_진도가_이미_있으면_저장하지_않는다;LessonProgressE2ETest.차시를_시청하며_진도를_저장하면_차시가_완료되고_진도율이_갱신된다
+>대안|시청으로 인정하지 않는 이동은 위치만 저장한다
+건너뛰거나 되감거나 30초를 초과한 뒤에 저장하면 시청 시간은 그대로이다||LessonProgressServiceTest.Update.건너뛰거나_되감거나_오래_멈춘_뒤에는_위치만_저장한다;WatchTimeCalculatorTest.간격이_5초에서_30초까지일_때만_시청으로_인정한다;WatchTimeCalculatorTest.앞으로_이동한_거리가_경과_시간에_2초를_더한_값_이하이면_시청으로_인정한다;WatchTimeCalculatorTest.되감거나_위치가_그대로이면_시청으로_인정하지_않는다
+>대안|직전 저장에서 5초가 지나지 않으면 저장하지 않는다
+저장하지 않고 저장된 값을 반환한다|5초이면 저장한다|LessonProgressServiceTest.Update.직전_저장에서_5초가_지나지_않으면_저장하지_않고_저장된_값을_반환한다;WatchTimeCalculatorTest.직전_저장에서_5초가_지나지_않으면_저장_간격이_짧다
+=저장할 수 없으면 오류를 반환한다
+>예외|수강 중이 아니면 저장할 수 없다
+신청, 대기, 수료, 만료, 취소된 수강 건이면 오류를 반환한다(400)|ENROLLMENT_NOT_ENROLLED|LessonProgressServiceTest.Update.수강_중이_아니면_저장할_수_없다;EnrollmentErrorResponseTest.수강_중이_아닌_수강_건의_오류를_코드와_메시지와_수강_건_ID로_응답한다
+>예외|재생 위치나 배속이 올바르지 않으면 오류를 반환한다
+재생 위치가 누락되거나 음수이면 오류를 반환한다(400)||LessonProgressServiceTest.Update.재생_위치가_누락되거나_음수이거나_배속이_0_5보다_작으면_오류를_반환한다
+재생 위치가 재생 시간을 초과하면 오류를 반환한다(400)|재생 시간과 같으면 저장된다|LessonProgressServiceTest.Update.차시의_끝까지_저장할_수_있고_재생_시간을_초과하면_오류를_반환한다
+배속이 0.5보다 작으면 오류를 반환한다(400)|0.49|LessonProgressServiceTest.Update.재생_위치가_누락되거나_음수이거나_배속이_0_5보다_작으면_오류를_반환한다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|다른 사용자의 수강 건은 없는 수강 건과 동일하게 찾을 수 없다
+다른 사용자의 수강 건과 없는 수강 건은 찾을 수 없다(404)||LessonProgressServiceTest.Update.다른_사용자의_수강_건은_없는_수강_건과_같은_404이다
+>예외|다른 차수의 차시는 없는 차시와 동일하게 찾을 수 없다
+다른 차수의 차시와 없는 차시는 찾을 수 없다(404)||LessonProgressServiceTest.Update.다른_차수의_차시는_없는_차시와_같은_404이다
+>예외|저장 권한이 없으면 오류를 반환한다
+저장 권한이 없으면 오류를 반환한다(403)|필요한 권한(progress:update)을 응답에 포함한다|LessonProgressServiceTest.Update.저장_권한이_없으면_403이다
+#UC-M24 현황, 성적 추출|GET /classes/{classId}/lesson-progresses/export|차수와 수강/LessonProgressService
+=차수의 진도를 파일로 추출한다
+>정상|수강 건과 차시마다 한 줄로 추출한다
+승인된 적이 있는 수강 건의 차시별 시청 시간과 완료 여부가 추출된다|진도 기록이 없는 차시도 포함한다|LessonProgressServiceTest.ExportByClass.수강_건과_차시마다_한_줄로_csv_파일을_추출한다;LessonProgressMapperTest.selectExportList는_승인된_적이_있는_수강_건과_차시마다_한_행을_조회한다;LessonProgressE2ETest.차시를_시청하며_진도를_저장하면_차시가_완료되고_진도율이_갱신된다
+운영자와 강사가 담당하는 차수를 추출한다||LessonProgressServiceTest.ExportByClass.운영자와_강사는_담당하는_차수를_추출한다;LessonProgressE2ETest.차시를_시청하며_진도를_저장하면_차시가_완료되고_진도율이_갱신된다
+=추출할 수 없으면 오류를 반환한다
+>예외|추출할 행이 상한을 초과하거나 지원하지 않는 형식이면 오류를 반환한다
+50,000행을 초과하거나 xlsx를 선택하면 오류를 반환한다(400)||LessonProgressServiceTest.ExportByClass.추출할_행이_상한을_초과하거나_지원하지_않는_형식이면_오류를_반환한다
+>예외|담당하지 않는 차수는 없는 차수와 동일하게 찾을 수 없다
+담당하지 않는 차수와 없는 차수는 찾을 수 없다(404)||LessonProgressServiceTest.ExportByClass.담당하지_않는_차수는_없는_차수와_같은_404이다
+>예외|추출 권한이 없으면 오류를 반환한다
+추출 권한이 없으면 오류를 반환한다(403)|필요한 권한(progress:export)을 응답에 포함한다|LessonProgressServiceTest.ExportByClass.추출_권한이_없으면_403이다
