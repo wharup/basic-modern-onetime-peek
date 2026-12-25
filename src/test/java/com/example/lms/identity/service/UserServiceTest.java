@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -58,6 +57,7 @@ import com.example.lms.common.file.ImportResult;
 import com.example.lms.common.file.ImportResult.RowError;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.identity.common.RolePermissions;
 import com.example.lms.identity.common.UserPermissions;
 import com.example.lms.identity.common.UserRolePermissions;
@@ -92,7 +92,8 @@ import jakarta.validation.ConstraintViolationException;
  * 확인한다. 넘긴 조건대로 SQL이 거르고 정렬하는지는 {@code UserMapperTest}가 확인한다. 권한 확인과 검증도 실제로
  * 동작한다({@link ServiceTestConfig}).
  */
-@SpringJUnitConfig({ServiceTestConfig.class, UserService.class, ErrorMessages.class, UserServiceTest.Config.class})
+@SpringJUnitConfig({ServiceTestConfig.class, UserService.class, UserImportValidator.class, PermissionManagerChecker.class,
+        ErrorMessages.class, UserServiceTest.Config.class})
 class UserServiceTest {
 
     /** 비밀번호 해시는 실제 구현을 사용하고 빠르게 계산하도록 강도만 낮춘다. 행별 오류의 문장은 실제 메시지 파일에서 읽는다. */
@@ -205,6 +206,9 @@ class UserServiceTest {
             //2. 오류 없이 빈 목록과 0건인지 확인
             assertThat(response.getItems()).isEmpty();
             assertThat(response.getTotalElements()).isZero();
+
+            //3. 역할은 조회하지 않는지 확인. 빈 목록으로 조회하면 SQL 오류이다
+            verify(userMapper, never()).selectRolesByUserIds(any());
         }
 
         @Test
@@ -321,16 +325,20 @@ class UserServiceTest {
             request.setName("  홍길동 ");
             UserResponse response = userService.create(request);
 
-            //3. 활성 상태로 저장했고 이름의 앞뒤 공백은 제거했는지 확인
+            //3. ID, 활성 상태, 같은 등록 일시와 수정 일시로 저장했고 이름의 앞뒤 공백은 제거했는지 확인
             UserEntity saved = savedUsers(1).get(0);
+            assertThat(saved.getId()).isNotNull();
             assertThat(saved.getEmail()).isEqualTo("hong@example.com");
             assertThat(saved.getName()).isEqualTo("홍길동");
             assertThat(saved.getStatus()).isEqualTo(UserStatus.ACTIVE);
+            assertThat(saved.getCreatedAt()).isNotNull().isEqualTo(saved.getUpdatedAt());
 
             //4. 학습자 역할만 부여했고 자동으로 부여했으므로 부여자는 없는지 확인
-            assertThat(savedRoles(1))
+            List<UserRoleEntity> savedRoles = savedRoles(1);
+            assertThat(savedRoles)
                     .extracting(UserRoleEntity::getUserId, UserRoleEntity::getRoleId, UserRoleEntity::getGrantedBy)
                     .containsExactly(tuple(saved.getId(), learnerRole.getId(), null));
+            assertThat(savedRoles).extracting(UserRoleEntity::getGrantedAt).doesNotContainNull();
 
             //5. 저장한 값과 역할이 응답에 담겼는지 확인
             assertThat(response.getUserId()).isEqualTo(saved.getId());
@@ -586,8 +594,7 @@ class UserServiceTest {
             assertThat(criteria.getKeyword()).isEqualTo("홍길동");
 
             //4. 상한을 초과하는지 확인할 수 있게 상한보다 한 건 많게 조회했는지 확인
-            assertThat(criteria.getPage())
-                    .isEqualTo(new PageQuery<>(0, ExportFile.MAX_ROWS + 1, UserSort.CREATED_AT_DESC));
+            assertThat(criteria.getPage()).isEqualTo(PageQuery.forExport(UserSort.class));
         }
 
         @Test
@@ -694,6 +701,9 @@ class UserServiceTest {
                     .containsExactly(tuple("hong@example.com", "홍길동", UserStatus.ACTIVE),
                             tuple("kim@example.com", "김철수", UserStatus.ACTIVE));
             assertThat(users).allMatch(user -> passwordEncoder.matches(PASSWORD, user.getPasswordHash()));
+            assertThat(users).extracting(UserEntity::getId).doesNotContainNull().doesNotHaveDuplicates();
+            assertThat(users).allSatisfy(
+                    user -> assertThat(user.getCreatedAt()).isNotNull().isEqualTo(user.getUpdatedAt()));
 
             //3. 계정마다 학습자 역할을 부여자 없이 부여했는지 확인
             assertThat(savedRoles(2))
@@ -927,10 +937,12 @@ class UserServiceTest {
             verify(userMapper, times(1)).deleteRole(any(), any());
 
             //4. 새 역할만 현재 사용자가 부여했는지 확인. 이미 가진 역할은 다시 저장하지 않아 부여 일시와 부여자가 유지된다
-            assertThat(savedRoles(2))
+            List<UserRoleEntity> savedRoles = savedRoles(2);
+            assertThat(savedRoles)
                     .extracting(UserRoleEntity::getUserId, UserRoleEntity::getRoleId, UserRoleEntity::getGrantedBy)
                     .containsExactly(tuple(userId, operator.getId(), CURRENT_USER_ID),
                             tuple(userId, noticeManager.getId(), CURRENT_USER_ID));
+            assertThat(savedRoles).extracting(UserRoleEntity::getGrantedAt).doesNotContainNull();
 
             //5. 교체한 뒤의 역할이 응답에 담겼는지 확인
             assertThat(responses).extracting(UserRoleResponse::getRoleCode).containsExactly(Roles.COURSE_OPERATOR);
@@ -1108,7 +1120,7 @@ class UserServiceTest {
             //1. 매퍼가 반환할 직접 부여한 역할과 자동으로 부여한 역할 준비
             UserRoleExportEntity operator = exportRole(Roles.COURSE_OPERATOR, "과정 운영자", CURRENT_USER_ID);
             UserRoleExportEntity learner = exportRole(Roles.LEARNER, "학습자", null);
-            when(userMapper.selectRoleExportList(anyInt())).thenReturn(List.of(operator, learner));
+            when(userMapper.selectRoleExportList(any())).thenReturn(List.of(operator, learner));
 
             //2. 형식을 선택하지 않고 추출
             ExportFile file = userService.exportRoles(new UserRoleExportRequest());
@@ -1122,7 +1134,7 @@ class UserServiceTest {
                             + ",LEARNER,학습자,2026-03-01T00:00:00Z,");
 
             //4. 상한을 초과하는지 확인할 수 있게 상한보다 한 건 많게 조회했는지 확인
-            verify(userMapper).selectRoleExportList(ExportFile.MAX_ROWS + 1);
+            verify(userMapper).selectRoleExportList(PageQuery.forExport());
         }
 
         @Test
@@ -1134,7 +1146,7 @@ class UserServiceTest {
                     tuple("format", CommonErrorCode.COMMON_NOT_ALLOWED_VALUE));
 
             //2. 상한보다 한 건 많으면 오류를 반환하는지 확인
-            when(userMapper.selectRoleExportList(anyInt())).thenReturn(
+            when(userMapper.selectRoleExportList(any())).thenReturn(
                     Collections.nCopies(ExportFile.MAX_ROWS + 1, exportRole(Roles.LEARNER, "학습자", null)));
             assertViolations(() -> userService.exportRoles(new UserRoleExportRequest()),
                     tuple("format", CommonErrorCode.COMMON_LIMIT_EXCEEDED));
@@ -1257,6 +1269,7 @@ class UserServiceTest {
 
     private static UserEntity user(UserStatus status) {
         UserEntity user = new UserEntity();
+        user.setId(UuidV7.next());
         user.setEmail(user.getId() + "@example.com");
         user.setPasswordHash("hash");
         user.setName("홍길동");
@@ -1268,6 +1281,7 @@ class UserServiceTest {
 
     private static RoleEntity role(String code) {
         RoleEntity role = new RoleEntity();
+        role.setId(UuidV7.next());
         role.setCode(code);
         role.setName(code + "의 이름");
         return role;

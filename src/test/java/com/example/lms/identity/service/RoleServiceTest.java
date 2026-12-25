@@ -42,6 +42,7 @@ import com.example.lms.common.error.ApiException.FieldViolation;
 import com.example.lms.common.error.CommonErrorCode;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.identity.common.PermissionCatalog;
 import com.example.lms.identity.common.RolePermissions;
 import com.example.lms.identity.common.UserRolePermissions;
@@ -69,7 +70,7 @@ import jakarta.validation.ConstraintViolationException;
  * 확인한다. 넘긴 조건대로 SQL이 거르고 정렬하는지는 {@code RoleMapperTest}가 확인한다. 권한 확인과 검증도 실제로
  * 동작한다({@link ServiceTestConfig}).
  */
-@SpringJUnitConfig({ServiceTestConfig.class, RoleService.class})
+@SpringJUnitConfig({ServiceTestConfig.class, RoleService.class, PermissionManagerChecker.class})
 class RoleServiceTest {
 
     private static final UUID CURRENT_USER_ID = UUID.fromString("019b0000-0000-7000-8000-000000000001");
@@ -331,18 +332,22 @@ class RoleServiceTest {
             request.setPermissionIds(permissionIds("notice:read", "course:read"));
             RoleResponse response = roleService.create(request);
 
-            //2. 시스템 역할이 아닌 역할로 저장했고 이름의 앞뒤 공백은 제거했는지 확인
+            //2. ID, 같은 등록 일시와 수정 일시로, 시스템 역할이 아닌 역할로 저장했고 이름의 앞뒤 공백은 제거했는지 확인
             RoleEntity saved = savedRole();
+            assertThat(saved.getId()).isNotNull();
+            assertThat(saved.getCreatedAt()).isNotNull().isEqualTo(saved.getUpdatedAt());
             assertThat(saved.getCode()).isEqualTo("CONTENT_VIEWER");
             assertThat(saved.getName()).isEqualTo("콘텐츠 담당자");
             assertThat(saved.getDescription()).isEqualTo("과정과 공지를 조회한다");
             assertThat(saved.isSystem()).isFalse();
 
             //3. 선택한 권한만 부여했는지 확인
-            assertThat(savedRolePermissions(2))
+            List<RolePermissionEntity> savedPermissions = savedRolePermissions(2);
+            assertThat(savedPermissions)
                     .extracting(RolePermissionEntity::getRoleId, RolePermissionEntity::getPermissionId)
                     .containsExactlyInAnyOrder(tuple(saved.getId(), permissionId("notice:read")),
                             tuple(saved.getId(), permissionId("course:read")));
+            assertThat(savedPermissions).extracting(RolePermissionEntity::getCreatedAt).doesNotContainNull();
 
             //4. 저장한 값과 권한 목록이 응답에 담겼는지 확인
             assertThat(response.getId()).isEqualTo(saved.getId());
@@ -767,6 +772,7 @@ class RoleServiceTest {
 
     private static RoleEntity role(String code, boolean system) {
         RoleEntity role = new RoleEntity();
+        role.setId(UuidV7.next());
         role.setCode(code);
         role.setName(code + "의 이름");
         role.setSystem(system);
@@ -777,6 +783,7 @@ class RoleServiceTest {
 
     private static PermissionEntity permission(String code) {
         PermissionEntity permission = new PermissionEntity();
+        permission.setId(UuidV7.next());
         permission.setResource(code.split(":")[0]);
         permission.setAction(code.split(":")[1]);
         return permission;

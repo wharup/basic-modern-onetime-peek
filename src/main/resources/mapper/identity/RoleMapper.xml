@@ -64,8 +64,8 @@
     <sql id="searchWhere">
         <where>
             <if test="keyword != null and !keyword.isBlank()">
-                <bind name="keywordPattern" value="'%' + keyword.trim().toLowerCase() + '%'"/>
-                AND (LOWER(R.NAME) LIKE #{keywordPattern} OR LOWER(R.CODE) LIKE #{keywordPattern})
+                <bind name="keywordPattern" value="@com.example.lms.common.util.LikeUtil@contains(keyword)"/>
+                AND (LOWER(R.NAME) LIKE #{keywordPattern} ESCAPE '\' OR LOWER(R.CODE) LIKE #{keywordPattern} ESCAPE '\')
             </if>
         </where>
     </sql>

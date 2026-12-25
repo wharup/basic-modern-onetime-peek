@@ -13,13 +13,12 @@ import org.springframework.validation.annotation.Validated;
 
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.identity.common.PermissionCatalog;
 import com.example.lms.identity.common.RoleExceptions;
 import com.example.lms.identity.common.RolePermissions;
 import com.example.lms.identity.common.UserExceptions;
-import com.example.lms.identity.common.UserRolePermissions;
 import com.example.lms.identity.repository.RoleMapper;
-import com.example.lms.identity.repository.UserMapper;
 import com.example.lms.identity.repository.dto.PermissionEntity;
 import com.example.lms.identity.repository.dto.RoleEntity;
 import com.example.lms.identity.repository.dto.RolePermissionEntity;
@@ -48,16 +47,16 @@ import lombok.RequiredArgsConstructor;
 @Transactional
 public class RoleService {
 
-    private final RoleMapper roleMapper;
-    private final UserMapper userMapper;
+    private final RoleMapper mapper;
+    private final PermissionManagerChecker permissionManagerChecker;
 
     @RequirePermission(RolePermissions.READ)
     @Transactional(readOnly = true)
     public PageResponse<RoleResponse> search(@Valid RoleSearchRequest request) {
         //1. 조회
         RoleQueryCriteria queryCriteria = createQueryCriteria(request);
-        List<RoleEntity> roles = roleMapper.selectList(queryCriteria);
-        long total = roleMapper.selectCount(queryCriteria);
+        List<RoleEntity> roles = mapper.selectList(queryCriteria);
+        long total = mapper.selectCount(queryCriteria);
 
         //2. 응답 생성 및 반환
         List<RoleResponse> responses = roles.stream().map(RoleService::toResponse).toList();
@@ -76,7 +75,7 @@ public class RoleService {
     public RoleResponse get(@NotNull UUID roleId) {
         //1. 조회
         RoleEntity role = findRoleOrThrow(roleId);
-        List<PermissionEntity> permissions = roleMapper.selectPermissionsByRoleId(roleId);
+        List<PermissionEntity> permissions = mapper.selectPermissionsByRoleId(roleId);
 
         //2. 응답 생성 및 반환
         return toResponse(role, permissions);
@@ -86,7 +85,7 @@ public class RoleService {
     @RequirePermission(RolePermissions.CREATE)
     public RoleResponse create(@Valid RoleCreateRequest request) {
         //1. 요청 검증
-        if (roleMapper.selectByCode(request.getCode()) != null) {
+        if (mapper.selectByCode(request.getCode()) != null) {
             throw RoleExceptions.duplicateCode();
         }
         List<UUID> permissionIds = request.getPermissionIds() == null ? List.of() : request.getPermissionIds();
@@ -110,11 +109,16 @@ public class RoleService {
     }
 
     private RoleEntity insert(RoleCreateRequest request) {
+        Instant now = Instant.now();
         RoleEntity role = new RoleEntity();
+        role.setId(UuidV7.next());
         role.setCode(request.getCode());
         role.setName(request.getName().trim());
         role.setDescription(request.getDescription());
-        roleMapper.insert(role);
+        role.setSystem(false);
+        role.setCreatedAt(now);
+        role.setUpdatedAt(now);
+        mapper.insert(role);
         return role;
     }
 
@@ -122,7 +126,8 @@ public class RoleService {
         RolePermissionEntity rolePermission = new RolePermissionEntity();
         rolePermission.setRoleId(roleId);
         rolePermission.setPermissionId(permissionId);
-        roleMapper.insertRolePermission(rolePermission);
+        rolePermission.setCreatedAt(Instant.now());
+        mapper.insertRolePermission(rolePermission);
     }
 
     /** 전체 교체이다. 코드와 시스템 역할 여부는 변경하지 않는다. 이미 부여한 권한은 부여한 일시를 유지한다. */
@@ -150,7 +155,7 @@ public class RoleService {
         //3.2 권한 교체
         replacePermissions(roleId, permissions);
         //3.3 권한 관리자가 남는지 확인. 남지 않으면 예외로 수정을 되돌린다
-        if (!hasPermissionManager()) {
+        if (!permissionManagerChecker.exists()) {
             throw UserExceptions.lastAdminRequired();
         }
 
@@ -168,25 +173,19 @@ public class RoleService {
         role.setName(request.getName().trim());
         role.setDescription(request.getDescription());
         role.setUpdatedAt(Instant.now());
-        roleMapper.update(role);
+        mapper.update(role);
     }
 
     /** 빠진 권한만 삭제하고 새 권한만 추가한다. */
     private void replacePermissions(UUID roleId, List<PermissionEntity> permissions) {
-        Set<UUID> before = toIds(roleMapper.selectPermissionsByRoleId(roleId));
+        Set<UUID> before = toIds(mapper.selectPermissionsByRoleId(roleId));
         Set<UUID> after = toIds(permissions);
-        before.stream().filter(id -> !after.contains(id)).forEach(id -> roleMapper.deleteRolePermission(roleId, id));
+        before.stream().filter(id -> !after.contains(id)).forEach(id -> mapper.deleteRolePermission(roleId, id));
         after.stream().filter(id -> !before.contains(id)).forEach(id -> insertRolePermission(roleId, id));
     }
 
     private static Set<UUID> toIds(List<PermissionEntity> permissions) {
         return permissions.stream().map(PermissionEntity::getId).collect(Collectors.toSet());
-    }
-
-    /** 역할을 수정하는 권한과 사용자의 역할을 수정하는 권한을 가진 활성 사용자가 각각 한 명 이상 있는가. */
-    private boolean hasPermissionManager() {
-        return userMapper.existsActiveByPermission(RolePermissions.UPDATE)
-                && userMapper.existsActiveByPermission(UserRolePermissions.UPDATE);
     }
 
     /** 시스템 역할과 사용자에게 부여된 역할은 삭제할 수 없다. */
@@ -205,23 +204,23 @@ public class RoleService {
 
         //3. 삭제
         //3.1 부여한 권한 삭제
-        roleMapper.deleteRolePermissionsByRoleId(roleId);
+        mapper.deleteRolePermissionsByRoleId(roleId);
         //3.2 역할 삭제
-        roleMapper.delete(roleId);
+        mapper.delete(roleId);
     }
 
     @RequirePermission(RolePermissions.READ)
     @Transactional(readOnly = true)
     public List<PermissionResponse> searchPermissions() {
         //1. 조회
-        List<PermissionEntity> permissions = roleMapper.selectPermissionList();
+        List<PermissionEntity> permissions = mapper.selectPermissionList();
 
         //2. 응답 생성 및 반환
         return permissions.stream().map(RoleService::toPermissionResponse).toList();
     }
 
     private RoleEntity findRoleOrThrow(UUID roleId) {
-        RoleEntity role = roleMapper.selectById(roleId);
+        RoleEntity role = mapper.selectById(roleId);
         if (role == null) {
             throw RoleExceptions.notFound(roleId);
         }
@@ -235,7 +234,7 @@ public class RoleService {
     /** 주어진 ID의 권한. 존재하지 않는 ID가 있으면 그만큼 적게 반환한다. */
     private List<PermissionEntity> findPermissions(List<UUID> permissionIds) {
         Set<UUID> ids = new HashSet<>(permissionIds);
-        return roleMapper.selectPermissionList().stream().filter(p -> ids.contains(p.getId())).toList();
+        return mapper.selectPermissionList().stream().filter(p -> ids.contains(p.getId())).toList();
     }
 
     private static RoleResponse toResponse(RoleEntity role) {

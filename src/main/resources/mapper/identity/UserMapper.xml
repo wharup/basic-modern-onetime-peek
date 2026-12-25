@@ -35,7 +35,6 @@
     <select id="selectById" resultType="com.example.lms.identity.repository.dto.UserEntity">
         SELECT ID,
                EMAIL,
-               PASSWORD_HASH,
                NAME,
                STATUS,
                CREATED_AT,
@@ -44,6 +43,7 @@
         WHERE ID = #{id}
     </select>
 
+    <!-- 로그인이 비밀번호를 대조하는 조회이다. 비밀번호 해시(PASSWORD_HASH)는 여기서만 읽는다. -->
     <select id="selectByEmail" resultType="com.example.lms.identity.repository.dto.UserEntity">
         SELECT ID,
                EMAIL,
@@ -64,8 +64,8 @@
             </if>
             <if test="status != null">AND U.STATUS = #{status}</if>
             <if test="keyword != null and !keyword.isBlank()">
-                <bind name="keywordPattern" value="'%' + keyword.trim().toLowerCase() + '%'"/>
-                AND (LOWER(U.NAME) LIKE #{keywordPattern} OR LOWER(U.EMAIL) LIKE #{keywordPattern})
+                <bind name="keywordPattern" value="@com.example.lms.common.util.LikeUtil@contains(keyword)"/>
+                AND (LOWER(U.NAME) LIKE #{keywordPattern} ESCAPE '\' OR LOWER(U.EMAIL) LIKE #{keywordPattern} ESCAPE '\')
             </if>
         </where>
     </sql>
@@ -86,7 +86,6 @@
     <select id="selectList" resultType="com.example.lms.identity.repository.dto.UserEntity">
         SELECT U.ID,
                U.EMAIL,
-               U.PASSWORD_HASH,
                U.NAME,
                U.STATUS,
                U.CREATED_AT,
@@ -211,7 +210,7 @@
         JOIN USERS U ON U.ID = UR.USER_ID
         JOIN ROLE R ON R.ID = UR.ROLE_ID
         ORDER BY U.EMAIL, R.CODE
-        LIMIT #{limit}
+        LIMIT #{page.size} OFFSET #{page.offset}
     </select>
 
 </mapper>

@@ -3,6 +3,7 @@ package com.example.lms.identity.seed;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.example.lms.common.paging.PageQuery;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.identity.common.PermissionCatalog;
 import com.example.lms.identity.common.PermissionCatalog.RoleDefinition;
 import com.example.lms.identity.repository.RoleMapper;
@@ -108,16 +110,21 @@ class DataSeederTest {
                         tuple("learner1@example.com", List.of(Roles.LEARNER)),
                         tuple("learner2@example.com", List.of(Roles.LEARNER)));
 
-        //3. 설정한 비밀번호의 해시를 저장했는지 확인
-        assertThat(users).allMatch(user -> passwordEncoder.matches(PASSWORD, user.getPasswordHash()));
+        //3. 활성 상태이고 설정한 비밀번호의 해시를 저장했는지 확인
+        assertThat(users).allMatch(UserEntity::isActive);
+        assertThat(users).extracting(user -> userMapper.selectByEmail(user.getEmail()).getPasswordHash())
+                .allMatch(passwordHash -> passwordEncoder.matches(PASSWORD, passwordHash));
     }
 
     @Test
     void 역할이_이미_있으면_아무것도_저장하지_않는다() {
         //1. 역할 하나만 있는 DB에서 시드 실행
         RoleEntity role = new RoleEntity();
+        role.setId(UuidV7.next());
         role.setCode("CONTENT_VIEWER");
         role.setName("콘텐츠 담당자");
+        role.setCreatedAt(Instant.now());
+        role.setUpdatedAt(Instant.now());
         roleMapper.insert(role);
         seed();
 

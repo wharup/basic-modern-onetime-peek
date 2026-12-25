@@ -18,5 +18,5 @@ public class RolePermissionEntity {
     private UUID permissionId;
 
     /** 매핑 일시 */
-    private Instant createdAt = Instant.now();
+    private Instant createdAt;
 }

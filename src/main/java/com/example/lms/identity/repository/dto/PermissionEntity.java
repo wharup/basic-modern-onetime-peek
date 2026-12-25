@@ -2,7 +2,6 @@ package com.example.lms.identity.repository.dto;
 
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -12,7 +11,7 @@ import lombok.Setter;
 public class PermissionEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 대상 엔티티(예: notice, submission) */
     private String resource;

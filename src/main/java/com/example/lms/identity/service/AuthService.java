@@ -38,7 +38,6 @@ import lombok.RequiredArgsConstructor;
 @Service
 @Validated
 @RequiredArgsConstructor
-@Transactional
 public class AuthService implements CurrentUserLoader {
 
     private static final String TOKEN_TYPE = "Bearer";
@@ -68,7 +67,6 @@ public class AuthService implements CurrentUserLoader {
 
     /** 요청의 인증 정보에 있는 값으로 응답한다. 인증 정보는 요청마다 DB에서 읽으므로 다시 조회하지 않는다. */
     @PublicApi
-    @Transactional(readOnly = true)
     public AuthContextResponse getContext() {
         return toResponse(UserContextUtil.getCurrentUser());
     }

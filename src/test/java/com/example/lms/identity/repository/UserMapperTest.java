@@ -18,6 +18,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.example.lms.common.paging.PageQuery;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.identity.repository.dto.PermissionEntity;
 import com.example.lms.identity.repository.dto.RoleEntity;
 import com.example.lms.identity.repository.dto.RolePermissionEntity;
@@ -58,9 +59,10 @@ class UserMapperTest {
 
     /** SELECT에서 컬럼을 빠뜨리면 오류 없이 값만 비므로, 모든 필드를 채워 넣고 그대로 조회되는지 확인한다. */
     @Test
-    void selectById와_selectByEmail과_selectList는_저장한_모든_필드를_그대로_읽는다() {
+    void selectByEmail은_모든_필드를_읽고_selectById와_selectList는_비밀번호_해시를_빼고_읽는다() {
         //1. 모든 필드를 기본값과 다르게 채운 사용자 저장
         UserEntity user = new UserEntity();
+        user.setId(UuidV7.next());
         user.setEmail("hong@example.com");
         user.setPasswordHash("hash");
         user.setName("홍길동");
@@ -69,9 +71,12 @@ class UserMapperTest {
         user.setUpdatedAt(BASE.plus(2, ChronoUnit.DAYS));
         assertThat(userMapper.insert(user)).isEqualTo(1);
 
-        //2. 저장한 값과 같은지 확인
-        assertThat(userMapper.selectById(user.getId())).usingRecursiveComparison().isEqualTo(user);
+        //2. 이메일로 조회하면 비밀번호 해시까지 저장한 값과 같은지 확인
         assertThat(userMapper.selectByEmail("hong@example.com")).usingRecursiveComparison().isEqualTo(user);
+
+        //3. ID로 조회하거나 목록을 조회하면 비밀번호 해시만 비어 있고 나머지는 저장한 값과 같은지 확인
+        user.setPasswordHash(null);
+        assertThat(userMapper.selectById(user.getId())).usingRecursiveComparison().isEqualTo(user);
         assertThat(userMapper.selectList(criteria(new PageQuery<>(0, 20, UserSort.CREATED_AT_DESC))))
                 .singleElement().usingRecursiveComparison().isEqualTo(user);
     }
@@ -111,15 +116,15 @@ class UserMapperTest {
         assertThat(userMapper.update(user)).isEqualTo(1);
 
         //3. 이름, 상태, 수정 일시는 변경되고 이메일과 비밀번호 해시는 그대로인지 확인
-        UserEntity updated = userMapper.selectById(user.getId());
+        UserEntity updated = userMapper.selectByEmail(email);
+        assertThat(updated.getId()).isEqualTo(user.getId());
         assertThat(updated.getName()).isEqualTo("바꾼 이름");
         assertThat(updated.getStatus()).isEqualTo(UserStatus.INACTIVE);
         assertThat(updated.getUpdatedAt()).isEqualTo(BASE.plus(1, ChronoUnit.DAYS));
-        assertThat(updated.getEmail()).isEqualTo(email);
         assertThat(updated.getPasswordHash()).isEqualTo("hash");
 
         //4. 다른 사용자는 그대로인지 확인
-        assertThat(userMapper.selectById(other.getId())).usingRecursiveComparison().isEqualTo(other);
+        assertThat(userMapper.selectByEmail(other.getEmail())).usingRecursiveComparison().isEqualTo(other);
     }
 
     // ---------- selectList, selectCount ----------
@@ -174,6 +179,17 @@ class UserMapperTest {
 
         //3. 일치하는 사용자가 없으면 빈 목록인지 확인
         assertThat(names(criteria -> criteria.setKeyword("없는이름"))).isEmpty();
+    }
+
+    @Test
+    void selectList는_검색어의_퍼센트와_밑줄을_그_문자로_찾는다() {
+        //1. 퍼센트나 밑줄이 있는 이름과 이메일, 그 자리에 다른 문자가 있는 이름과 이메일 저장
+        insert("할인 50% 담당", u -> u.setEmail("a_b@example.com"));
+        insert("할인 500 담당", u -> u.setEmail("a-b@example.com"));
+
+        //2. 퍼센트와 밑줄을 임의의 문자가 아니라 그 문자로 찾는지 확인
+        assertThat(names(criteria -> criteria.setKeyword("50%"))).containsExactly("할인 50% 담당");
+        assertThat(names(criteria -> criteria.setKeyword("a_b"))).containsExactly("할인 50% 담당");
     }
 
     @Test
@@ -415,7 +431,7 @@ class UserMapperTest {
         userMapper.insertRole(granted);
 
         //2. 사용자의 이메일, 역할의 코드 순서로 모든 필드가 조회되는지 확인
-        assertThat(userMapper.selectRoleExportList(10))
+        assertThat(userMapper.selectRoleExportList(PageQuery.forExport()))
                 .extracting(UserRoleExportEntity::getUserId, UserRoleExportEntity::getUserEmail,
                         UserRoleExportEntity::getUserName, UserRoleExportEntity::getRoleId,
                         UserRoleExportEntity::getRoleCode, UserRoleExportEntity::getRoleName,
@@ -429,7 +445,7 @@ class UserMapperTest {
                                 null));
 
         //3. 상한까지만 조회되는지 확인
-        assertThat(userMapper.selectRoleExportList(2)).hasSize(2);
+        assertThat(userMapper.selectRoleExportList(PageQuery.of(0, 2))).hasSize(2);
     }
 
     /** 조건에 일치하는 사용자의 이름. 건수(selectCount)와 추출(selectExportList)도 같은 조건인지 함께 확인한다. */
@@ -456,9 +472,11 @@ class UserMapperTest {
     /** 활성 사용자에서 필요한 값만 변경하여 저장한다. */
     private UserEntity insert(String name, Consumer<UserEntity> values) {
         UserEntity user = new UserEntity();
+        user.setId(UuidV7.next());
         user.setEmail(user.getId() + "@example.com");
         user.setPasswordHash("hash");
         user.setName(name);
+        user.setStatus(UserStatus.ACTIVE);
         user.setCreatedAt(BASE);
         user.setUpdatedAt(BASE);
         values.accept(user);
@@ -469,8 +487,11 @@ class UserMapperTest {
     /** 역할을 저장한다. */
     private RoleEntity role(String code) {
         RoleEntity role = new RoleEntity();
+        role.setId(UuidV7.next());
         role.setCode(code);
         role.setName(code + "의 이름");
+        role.setCreatedAt(BASE);
+        role.setUpdatedAt(BASE);
         roleMapper.insert(role);
         return role;
     }
@@ -478,6 +499,7 @@ class UserMapperTest {
     /** 권한을 저장한다. */
     private PermissionEntity permission(String resource, String action) {
         PermissionEntity permission = new PermissionEntity();
+        permission.setId(UuidV7.next());
         permission.setResource(resource);
         permission.setAction(action);
         roleMapper.insertPermission(permission);
@@ -488,6 +510,7 @@ class UserMapperTest {
         RolePermissionEntity rolePermission = new RolePermissionEntity();
         rolePermission.setRoleId(role.getId());
         rolePermission.setPermissionId(permission.getId());
+        rolePermission.setCreatedAt(BASE);
         roleMapper.insertRolePermission(rolePermission);
     }
 

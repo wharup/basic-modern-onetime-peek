@@ -29,6 +29,7 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.example.lms.ServiceTestConfig;
 import com.example.lms.common.error.ApiException;
 import com.example.lms.common.error.CommonErrorCode;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.identity.repository.UserMapper;
 import com.example.lms.identity.repository.dto.UserEntity;
 import com.example.lms.identity.repository.dto.UserRolePermissionEntity;
@@ -281,6 +282,7 @@ class AuthServiceTest {
     /** 매퍼가 이메일과 ID로 반환할 사용자 */
     private UserEntity user(UserStatus status) {
         UserEntity user = new UserEntity();
+        user.setId(UuidV7.next());
         user.setEmail(EMAIL);
         user.setPasswordHash(passwordEncoder.encode(PASSWORD));
         user.setName("홍길동");

@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import com.example.lms.common.paging.PageQuery;
 import com.example.lms.identity.repository.dto.UserEntity;
 import com.example.lms.identity.repository.dto.UserExportEntity;
 import com.example.lms.identity.repository.dto.UserQueryCriteria;
@@ -26,7 +27,7 @@ public interface UserMapper {
 
     UserEntity selectById(@Param("id") UUID id);
 
-    /** 이메일은 대소문자를 구분하지 않고 찾는다. */
+    /** 이메일은 대소문자를 구분하지 않고 찾는다. 비밀번호를 대조할 수 있게 비밀번호 해시도 읽는다. */
     UserEntity selectByEmail(@Param("email") String email);
 
     List<UserEntity> selectList(UserQueryCriteria criteria);
@@ -55,5 +56,5 @@ public interface UserMapper {
     /** 인증 정보를 구성할 사용자의 역할과 권한. 권한이 하나도 없는 역할도 조회한다. */
     List<UserRolePermissionEntity> selectRolePermissionsByUserId(@Param("userId") UUID userId);
 
-    List<UserRoleExportEntity> selectRoleExportList(@Param("limit") int limit);
+    List<UserRoleExportEntity> selectRoleExportList(@Param("page") PageQuery<Void> page);
 }
