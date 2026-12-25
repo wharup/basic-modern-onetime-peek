@@ -153,18 +153,16 @@ API 요청 시 필수 여부 파라미터가 누락된 경우 false가 된다|�
 차수 개설 권한이 없으면 오류를 반환한다(403)|필요한 권한(class:create)을 응답에 포함한다|SurveyServiceTest.CopyFromCourse.차수_개설_권한이_없으면_403이다
 >예외|차수 ID나 과정 ID가 누락된 경우 오류를 반환한다
 다른 모듈이 null을 넘기면 오류를 반환한다(400)||SurveyServiceTest.CopyFromCourse.차수_ID나_과정_ID가_null이면_입력_오류를_반환한다
-#UC-M13 수료 판정|시스템 처리|설문/SurveyService
+#UC-M13 수료 판정|다른 모듈이 호출(API 없음)|설문/SurveyChecker
 =필수 설문의 응답 여부를 수료 조건으로 제공한다
 >정상|차수의 필수 설문에 모두 응답한 수강 건은 조건을 충족한다
-필수 설문에 모두 응답했으면 충족하고 남아 있으면 충족하지 않는다|필수가 아닌 설문의 응답 여부는 무관하다|SurveyServiceTest.IsRequiredAllSubmitted.응답하지_않은_필수_설문이_없으면_충족한다;SurveyMapperTest.existsRequiredUnsubmitted는_응답하지_않은_필수_설문이_남아_있으면_true이다
+필수 설문에 모두 응답했으면 충족하고 남아 있으면 충족하지 않는다|필수가 아닌 설문의 응답 여부는 무관하다|SurveyCheckerTest.IsRequiredAllSubmitted.응답하지_않은_필수_설문이_없으면_충족한다;SurveyMapperTest.existsRequiredUnsubmitted는_응답하지_않은_필수_설문이_남아_있으면_true이다
 다른 수강 건의 응답과 다른 차수의 설문은 세지 않는다|같은 차수의 다른 수강생의 응답|SurveyMapperTest.existsRequiredUnsubmitted는_다른_수강_건의_응답과_다른_차수의_설문을_구분한다
 >대안|필수 설문이 없는 차수는 조건을 충족한다
 필수 설문이 0개이면 충족한다||SurveyMapperTest.existsRequiredUnsubmitted는_필수_설문이_없는_차수이면_false이다
-=시스템 처리가 아니면 오류를 반환한다
->예외|사용자는 수료 조건을 물을 수 없다
-설문의 모든 권한이 있어도 오류를 반환한다(403)||SurveyServiceTest.IsRequiredAllSubmitted.사용자는_설문의_모든_권한이_있어도_403이다
+=올바르지 않은 입력에는 오류를 반환한다
 >예외|수강 건 ID가 누락된 경우 오류를 반환한다
-다른 모듈이 null을 넘기면 오류를 반환한다(400)||SurveyServiceTest.IsRequiredAllSubmitted.수강_건_ID가_null이면_입력_오류를_반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||SurveyCheckerTest.IsRequiredAllSubmitted.수강_건_ID가_null이면_입력_오류를_반환한다
 #UC-L15 설문 응답 제출|POST /surveys/{surveyId}/survey-responses|설문/SurveyResponseService
 =설문에 응답한다
 >정상|모든 문항에 답하면 응답이 저장된다

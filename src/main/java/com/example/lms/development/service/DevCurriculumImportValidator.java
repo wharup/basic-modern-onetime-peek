@@ -10,12 +10,12 @@ import org.springframework.stereotype.Component;
 
 import com.example.lms.common.error.ApiException.FieldViolation;
 import com.example.lms.common.error.CommonErrorCode;
+import com.example.lms.common.validation.ConstraintViolationUtil;
 import com.example.lms.course.common.QuestionValidator;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.development.service.dto.DevExamQuestionCreateRequest;
 import com.example.lms.development.service.dto.DevLessonCreateRequest;
 
-import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 
@@ -91,19 +91,13 @@ public class DevCurriculumImportValidator {
         return new FieldViolation(column, row.get(column), CommonErrorCode.COMMON_TYPE_MISMATCH, Map.of());
     }
 
+    /** 등록 요청의 검증 애너테이션으로 검사한다. 사유 코드는 API 요청의 검증과 같다({@link ConstraintViolationUtil}). */
     private void checkConstraints(Map<String, FieldViolation> violations, Object request) {
         validator.validate(request).stream()
-                .map(DevCurriculumImportValidator::toFieldViolation)
+                .map(v -> ConstraintViolationUtil.toFieldViolation(v.getPropertyPath().toString(),
+                        v.getInvalidValue(), v))
                 .sorted(Comparator.comparing(FieldViolation::field).thenComparing(v -> v.reason().name()))
                 .forEach(violation -> add(violations, violation));
-    }
-
-    /** 사유 코드는 API 요청의 검증과 같이 제약의 이름에서 정한다(@NotBlank는 COMMON_NOT_BLANK). */
-    private static FieldViolation toFieldViolation(ConstraintViolation<?> violation) {
-        String constraint = violation.getConstraintDescriptor().getAnnotation().annotationType().getSimpleName();
-        String code = "COMMON_" + constraint.replaceAll("(?<=[a-z])(?=[A-Z])", "_").toUpperCase();
-        return new FieldViolation(violation.getPropertyPath().toString(), violation.getInvalidValue(),
-                CommonErrorCode.valueOf(code), violation.getConstraintDescriptor().getAttributes());
     }
 
     /** 이미 위반이 있는 열이면 추가하지 않는다. 선택지 하나의 위반({@code choices[n]})은 choices 열의 위반이다. */

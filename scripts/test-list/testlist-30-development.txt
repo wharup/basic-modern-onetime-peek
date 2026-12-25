@@ -16,6 +16,7 @@
 선택한 상태 가운데 하나인 프로젝트가 조회된다|상태를 하나나 여러 개 선택한다|CourseDevProjectServiceTest.Search.상태와_검색어로_조회한다;CourseDevProjectMapperTest.selectList는_선택한_상태_가운데_하나인_프로젝트를_조회한다;CourseDevProjectE2ETest.프로젝트를_생성하고_설계하여_검수를_거쳐_과정으로_등록한다
 >대안|검색어로 프로젝트를 조회한다
 프로젝트명, 과정명, 과정 코드 가운데 하나에 검색어가 들어 있는 프로젝트가 조회된다|앞뒤 공백과 대소문자는 무시한다. 공백뿐이면 검색 조건을 적용하지 않는다|CourseDevProjectServiceTest.Search.상태와_검색어로_조회한다;CourseDevProjectMapperTest.selectList는_앞뒤_공백과_대소문자를_무시하고_프로젝트명과_과정명과_과정_코드의_일부로_찾는다;CourseDevProjectE2ETest.프로젝트를_생성하고_설계하여_검수를_거쳐_과정으로_등록한다
+검색어의 %와 _는 그 문자가 들어 있는 프로젝트만 조회된다|임의의 문자열이나 문자와 일치하는 기호로 해석하지 않는다|CourseDevProjectMapperTest.selectList는_검색어의_퍼센트와_밑줄을_그_문자로_찾는다
 >대안|본인이 담당하는 프로젝트만 조회한다
 본인이 과정 개발자이거나 검수자인 프로젝트가 조회된다|조회할 수 있는 범위 안에서 조회한다|CourseDevProjectServiceTest.Search.본인이_담당하는_프로젝트만_선택하여_조회한다;CourseDevProjectMapperTest.selectList의_assigneeId는_그_사용자가_과정_개발자이거나_검수자인_프로젝트를_조회한다;CourseDevProjectE2ETest.프로젝트를_생성하고_설계하여_검수를_거쳐_과정으로_등록한다
 >대안|여러 조건으로 프로젝트를 조회한다
@@ -209,6 +210,8 @@ null을 지정하면 그 담당자를 비운다||CourseDevProjectServiceTest.Ass
 =등록할 수 없는 요청에는 오류를 반환한다
 >예외|승인되지 않은 프로젝트는 과정으로 등록할 수 없다
 승인된 프로젝트가 아니면 오류를 반환한다(400)|과정을 등록하지 않는다|CourseDevProjectServiceTest.PublishCourse.승인되지_않은_프로젝트는_과정으로_등록할_수_없다
+>예외|기본 최소 진도율이 0~100을 벗어나면 등록할 수 없다
+기본 최소 진도율이 0~100을 벗어나면 오류를 반환한다(400)|-1, 101. 과정을 등록하지 않는다|CourseDevProjectServiceTest.PublishCourse.기본_최소_진도율이_0에서_100을_벗어나면_등록할_수_없다
 >예외|없거나 담당하지 않는 프로젝트는 찾을 수 없다
 없는 프로젝트와 담당하지 않는 프로젝트는 찾을 수 없다(404)|두 경우의 응답이 동일하다|CourseDevProjectServiceTest.PublishCourse.없거나_담당하지_않는_프로젝트는_404이다
 >예외|과정 등록 권한이 없으면 오류를 반환한다

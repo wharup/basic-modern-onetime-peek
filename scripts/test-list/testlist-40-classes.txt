@@ -15,6 +15,7 @@
 =검색하여 조회한다
 >대안|과정명으로 차수를 검색한다
 과정명에 검색어가 들어 있는 차수만 조회된다|앞뒤 공백과 대소문자는 무시한다. 공백뿐이면 적용하지 않는다|ClassServiceTest.Search.과정명과_상태와_과정과_신청_가능_여부로_조회한다;ClassMapperTest.selectList는_앞뒤_공백과_대소문자를_무시하고_과정명의_일부로_찾는다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
+검색어의 %와 _는 그 문자가 들어 있는 차수만 조회된다|임의의 문자열이나 문자와 일치하는 기호로 해석하지 않는다|ClassMapperTest.selectList는_검색어의_퍼센트와_밑줄을_그_문자로_찾는다
 >대안|특정 상태의 차수만 조회한다
 선택한 상태의 차수만 조회된다||ClassServiceTest.Search.과정명과_상태와_과정과_신청_가능_여부로_조회한다;ClassMapperTest.selectList는_상태와_과정이_모두_일치하는_차수만_조회한다
 >대안|특정 과정의 차수만 조회한다
@@ -54,7 +55,7 @@
 없는 차수는 찾을 수 없다(404)|찾으려던 차수 ID를 응답에 포함한다|ClassServiceTest.Get.담당하지_않는_준비_상태의_차수는_없는_차수와_같은_404이다;ClassMapperTest.selectById는_없는_ID면_null이다
 담당하지 않는 준비 상태의 차수는 찾을 수 없다(404)|학습자, 다른 차수의 운영자|ClassServiceTest.Get.담당하지_않는_준비_상태의_차수는_없는_차수와_같은_404이다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
 >예외|차수 ID가 null이면 오류를 반환한다
-차수 ID가 null이면 오류를 반환한다(400)|다른 모듈이 Service를 직접 호출한 경우이다. 상세, 수정, 모집 시작, 마감, 담당자 지정|ClassServiceTest.차수나_사용자의_ID가_null이면_입력_오류를_반환한다
+차수 ID가 null이면 오류를 반환한다(400)|다른 모듈이 Service를 직접 호출한 경우이다. 상세, 수정, 모집 시작, 마감, 담당자 지정|ClassServiceTest.차수_ID가_null이면_입력_오류를_반환한다
 >예외|조회 권한이 없으면 오류를 반환한다
 조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(class:read)을 응답에 포함한다|ClassServiceTest.Get.조회_권한이_없으면_403이다
 #UC-E01 차수 개설|POST /classes|차수와 수강/ClassService
@@ -173,7 +174,7 @@
 준비 상태, 모집 중, 마감된 차수에 지정된다||ClassServiceTest.Assign.어느_상태의_차수에도_지정한다
 =입력이 올바르지 않으면 오류를 반환한다
 >예외|그 자리의 역할을 가진 활성 사용자가 아니면 지정할 수 없다
-역할이 없거나 비활성인 사용자가 하나라도 있으면 오류를 반환한다(400)|역할과 활성 상태의 판단은 사용자 모듈이 한다|ClassServiceTest.Assign.그_자리의_역할을_가진_활성_사용자가_아니면_지정할_수_없다;UserServiceTest.IsAssignable.묻는_사용자의_권한과_관계없이_그_역할을_가진_활성_사용자인지_반환한다
+역할이 없거나 비활성인 사용자가 하나라도 있으면 오류를 반환한다(400)|역할과 활성 상태의 판단은 사용자 모듈이 한다|ClassServiceTest.Assign.그_자리의_역할을_가진_활성_사용자가_아니면_지정할_수_없다;UserCheckerTest.IsAssignable.그_역할을_가진_활성_사용자인지_반환한다
 >예외|같은 목록에 같은 사용자가 중복되면 오류를 반환한다
 운영자나 강사의 목록에 같은 사용자가 중복되면 오류를 반환한다(400)||ClassServiceTest.Assign.같은_목록에_같은_사용자가_중복되면_지정할_수_없다
 >예외|운영자나 강사의 목록이 누락된 경우 오류를 반환한다
@@ -201,18 +202,16 @@
 지원하지 않는 형식이거나 검색어가 50자를 초과하면 오류를 반환한다(400)|xlsx, 51자|ClassServiceTest.Export.지원하지_않는_형식이거나_검색어가_50자를_초과하면_오류를_반환한다
 >예외|추출 권한이 없으면 오류를 반환한다
 추출 권한이 없으면 오류를 반환한다(403)|필요한 권한(class:export)을 응답에 포함한다|ClassServiceTest.Export.추출_권한이_없으면_403이다
-#(유스케이스 없음) 담당자 판단|다른 모듈이 호출(API 없음)|차수와 수강/ClassService
+#(유스케이스 없음) 담당자 판단|다른 모듈이 호출(API 없음)|차수와 수강/ClassChecker
 =차수의 담당자인지 판단한다
 >정상|지정된 자리로 판단한다
-운영자로 지정된 차수이면 운영자, 강사로 지정된 차수이면 강사이다||ClassServiceTest.Staff.담당자인지는_그_사용자가_지정된_자리만으로_판단한다;ClassMapperTest.담당자인지는_차수와_사용자와_자리가_모두_맞아야_한다
-어느 자리든 지정되어 있으면 담당자이다||ClassServiceTest.Staff.담당자인지는_그_사용자가_지정된_자리만으로_판단한다
+운영자로 지정된 차수이면 운영자, 강사로 지정된 차수이면 강사이다|현재 사용자 없이 호출해도 판단한다|ClassCheckerTest.Staff.담당자인지는_그_사용자가_지정된_자리만으로_판단한다;ClassMapperTest.담당자인지는_차수와_사용자와_자리가_모두_맞아야_한다
+어느 자리든 지정되어 있으면 담당자이다||ClassCheckerTest.Staff.담당자인지는_그_사용자가_지정된_자리만으로_판단한다
 >대안|지정되지 않은 자리이면 거짓이다
-다른 자리로만 지정되었거나 지정되지 않았거나 없는 차수이면 거짓이다|현재 사용자의 역할과 상관없이 받은 사용자로만 판단한다|ClassServiceTest.Staff.담당자인지는_그_사용자가_지정된_자리만으로_판단한다;ClassMapperTest.담당자인지는_차수와_사용자와_자리가_모두_맞아야_한다
+다른 자리로만 지정되었거나 지정되지 않았거나 없는 차수이면 거짓이다|받은 사용자로만 판단한다|ClassCheckerTest.Staff.담당자인지는_그_사용자가_지정된_자리만으로_판단한다;ClassMapperTest.담당자인지는_차수와_사용자와_자리가_모두_맞아야_한다
 =판단할 수 없으면 오류를 반환한다
 >예외|차수 ID나 사용자 ID가 null이면 오류를 반환한다
-차수 ID나 사용자 ID가 null이면 오류를 반환한다(400)||ClassServiceTest.차수나_사용자의_ID가_null이면_입력_오류를_반환한다
->예외|조회 권한이 없으면 오류를 반환한다
-조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(class:read)을 응답에 포함한다|ClassServiceTest.Staff.조회_권한이_없으면_403이다
+차수 ID나 사용자 ID가 null이면 오류를 반환한다(400)||ClassCheckerTest.차수나_사용자의_ID가_null이면_입력_오류를_반환한다
 #UC-E06 차수 상세 조회|GET /classes/{classId}/lessons|차수와 수강/LessonService
 =차수의 차시를 조회한다
 >정상|차시가 정렬 순서대로 조회된다
@@ -348,6 +347,7 @@ csv가 아니거나 행 수가 상한을 초과하면 오류를 반환한다(400
 선택한 상태 가운데 하나인 수강 건이 조회된다|여러 상태를 함께 선택할 수 있다|EnrollmentServiceTest.Search.상태를_여러_개_선택하고_과정명으로_검색한다;EnrollmentMapperTest.selectList는_선택한_상태_가운데_하나인_수강_건만_조회한다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
 >대안|과정명으로 수강 건을 검색한다
 과정명에 검색어가 들어 있는 수강 건만 조회된다|앞뒤 공백과 대소문자는 무시한다|EnrollmentServiceTest.Search.상태를_여러_개_선택하고_과정명으로_검색한다;EnrollmentMapperTest.selectList는_앞뒤_공백과_대소문자를_무시하고_과정명으로_찾는다
+검색어의 %와 _는 그 문자가 들어 있는 수강 건만 조회된다|임의의 문자열이나 문자와 일치하는 기호로 해석하지 않는다|EnrollmentMapperTest.selectList는_과정명_검색어의_퍼센트와_밑줄을_그_문자로_찾는다
 =정렬과 페이지를 선택하여 조회한다
 >대안|선택한 정렬과 페이지로 조회한다
 선택한 순서대로 조회된다|신청 일시, 승인 일시, 학습 종료일. 선택하지 않으면 신청 일시의 최신순이다|EnrollmentServiceTest.Search.상태를_여러_개_선택하고_과정명으로_검색한다;EnrollmentServiceTest.Search.관리자도_자기_수강_건만_조회한다;EnrollmentMapperTest.모든_정렬_값을_XML에서_처리한다
@@ -393,6 +393,7 @@ csv가 아니거나 행 수가 상한을 초과하면 오류를 반환한다(400
 >대안|상태와 이름이나 이메일로 조회한다
 선택한 상태 가운데 하나인 수강 건이 조회된다||EnrollmentServiceTest.SearchByClass.상태와_이름이나_이메일과_수료_여부로_조회한다;EnrollmentMapperTest.selectList는_선택한_상태_가운데_하나인_수강_건만_조회한다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
 이름이나 이메일에 검색어가 들어 있는 수강 건만 조회된다|앞뒤 공백과 대소문자는 무시한다|EnrollmentServiceTest.SearchByClass.상태와_이름이나_이메일과_수료_여부로_조회한다;EnrollmentMapperTest.selectList는_앞뒤_공백과_대소문자를_무시하고_이름이나_이메일로_찾는다
+검색어의 %와 _는 그 문자가 들어 있는 수강 건만 조회된다|임의의 문자열이나 문자와 일치하는 기호로 해석하지 않는다|EnrollmentMapperTest.selectList는_신청자_검색어의_퍼센트와_밑줄을_그_문자로_찾는다
 >대안|선택한 정렬과 페이지로 조회한다
 선택한 순서대로 조회된다|신청 일시, 대기 순번, 이름, 진도율|EnrollmentServiceTest.SearchByClass.상태와_이름이나_이메일과_수료_여부로_조회한다;EnrollmentMapperTest.모든_정렬_값을_XML에서_처리한다;EnrollmentE2ETest.신청하고_승인받고_취소되면_대기자가_차례로_승급한다
 선택한 페이지의 수강 건만 조회된다||EnrollmentServiceTest.SearchByClass.상태와_이름이나_이메일과_수료_여부로_조회한다;EnrollmentMapperTest.페이지로_나눠_조회하고_건수는_전체를_센다
@@ -489,23 +490,23 @@ csv가 아니거나 행 수가 상한을 초과하면 오류를 반환한다(400
 지원하지 않는 형식이거나 검색어가 50자를 초과하면 오류를 반환한다(400)|xlsx, 51자|EnrollmentServiceTest.ExportByClass.지원하지_않는_형식이거나_검색어가_50자를_초과하면_오류를_반환한다
 >예외|추출 권한이 없으면 오류를 반환한다
 추출 권한이 없으면 오류를 반환한다(403)|필요한 권한(enrollment:export)을 응답에 포함한다|EnrollmentServiceTest.ExportByClass.추출_권한이_없으면_403이다
-#(유스케이스 없음) 수강 판단|다른 모듈이 호출(API 없음)|차수와 수강/EnrollmentService
+#(유스케이스 없음) 수강 판단|다른 모듈이 호출(API 없음)|차수와 수강/EnrollmentChecker
 =수강 건을 판단한다
 >정상|그 차수를 수강 중인지 판단한다
-그 사용자의 수강 중인 건이 그 차수에 있으면 참이다||EnrollmentServiceTest.Judgment.수강_중인지는_그_차수에_수강_중인_건이_있는지로_판단한다;EnrollmentMapperTest.existsByStatuses는_차수와_사용자와_상태가_모두_맞아야_참이다
+그 사용자의 수강 중인 건이 그 차수에 있으면 참이다|현재 사용자 없이 호출해도 판단한다|EnrollmentCheckerTest.Judgment.수강_중인지는_그_차수에_수강_중인_건이_있는지로_판단한다;EnrollmentMapperTest.existsByStatuses는_차수와_사용자와_상태가_모두_맞아야_참이다
 >정상|수강 중인 자기 수강 건인지 판단한다
-사용자, 차수, 수강 중인 상태가 모두 맞아야 참이다|없는 수강 건은 거짓이다|EnrollmentServiceTest.Judgment.자기_수강_건인지는_사용자와_차수와_수강_중인_상태가_모두_맞아야_한다
+사용자, 차수, 수강 중인 상태가 모두 맞아야 참이다|없는 수강 건은 거짓이다|EnrollmentCheckerTest.Judgment.자기_수강_건인지는_사용자와_차수와_수강_중인_상태가_모두_맞아야_한다
 >정상|수강 건의 본인인지 판단한다
-수강 상태와 상관없이 그 사용자의 수강 건이면 참이다|없는 수강 건은 거짓이다|EnrollmentServiceTest.Judgment.수강_건의_본인인지는_상태와_상관없이_판단한다
->대안|수강 권한이 없는 사용자의 요청에서도 판단한다
-권한이 없는 사용자의 요청에서도 오류 없이 판단한다||EnrollmentServiceTest.Judgment.수강_권한이_없는_사용자의_요청에서도_판단한다
+수강 상태와 상관없이 그 사용자의 수강 건이면 참이다|없는 수강 건은 거짓이다|EnrollmentCheckerTest.Judgment.수강_건의_본인인지는_상태와_상관없이_판단한다
 >예외|ID가 null이면 오류를 반환한다
-차수, 수강 건, 사용자의 ID가 null이면 오류를 반환한다(400)||EnrollmentServiceTest.ID가_null이면_입력_오류를_반환한다
-#UC-M13 수료 판정|시스템 처리(API 없음)|차수와 수강/EnrollmentService
-=진도 조건을 확인하고 수료로 변경한다
+차수, 수강 건, 사용자의 ID가 null이면 오류를 반환한다(400)||EnrollmentCheckerTest.ID가_null이면_입력_오류를_반환한다
+#UC-M13 수료 판정|다른 모듈이 호출(API 없음)|차수와 수강/EnrollmentChecker
+=수료 조건 가운데 진도를 확인한다
 >정상|진도율이 최소 진도율 이상이면 진도 조건을 충족한다
-진도율이 차수의 최소 진도율과 같거나 크면 충족한다|79.99%는 충족하지 않고 80%는 충족한다. 과제, 시험, 설문의 조건과 전체 판정은 completion 모듈이 확인한다|EnrollmentServiceTest.SystemProcess.진도율이_수료_최소_진도율_이상이면_진도를_충족한다
-수강 중이 아니거나 없는 수강 건은 충족하지 않는다||EnrollmentServiceTest.SystemProcess.수강_중이_아니거나_없는_수강_건은_진도를_충족하지_않는다
+진도율이 차수의 최소 진도율과 같거나 크면 충족한다|79.99%는 충족하지 않고 80%는 충족한다. 과제, 시험, 설문의 조건과 전체 판정은 completion 모듈이 확인한다|EnrollmentCheckerTest.IsProgressSatisfied.진도율이_수료_최소_진도율_이상이면_진도를_충족한다
+수강 중이 아니거나 없는 수강 건은 충족하지 않는다||EnrollmentCheckerTest.IsProgressSatisfied.수강_중이_아니거나_없는_수강_건은_진도를_충족하지_않는다
+#UC-M13 수료 판정|시스템 처리(API 없음)|차수와 수강/EnrollmentService
+=수강 중인 건을 수료로 변경한다
 >정상|수강 중인 건을 수료로 변경한다
 수료 상태가 되고 수료 여부와 수료 일시가 남는다|점유 인원은 변경되지 않는다|EnrollmentServiceTest.SystemProcess.수강_중인_건을_수료로_변경하고_수료_일시를_남긴다;EnrollmentMapperTest.update는_상태와_그에_딸린_값을_변경하고_신청자와_차수와_진도율은_변경하지_않는다
 >대안|수강 중이 아닌 수강 건은 변경하지 않는다

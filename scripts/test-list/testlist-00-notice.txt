@@ -20,6 +20,7 @@
 >대안|제목으로 공지를 검색한다
 제목에 검색어가 들어 있는 공지만 조회된다|앞뒤 공백과 대소문자는 무시한다. 일치하는 공지가 없으면 빈 목록이 조회된다|PublishedNoticeE2ETest.게시된_공지를_목록과_상세에서_보고_읽음_처리한다;PublishedNoticeServiceTest.Search.제목으로_공지를_검색한다;PublishedNoticeMapperTest.selectList는_앞뒤_공백과_대소문자를_무시하고_제목의_일부로_찾는다
 검색어가 공백뿐이면 검색 조건을 적용하지 않는다||PublishedNoticeMapperTest.selectList는_빈_검색어를_적용하지_않는다
+검색어의 %와 _는 그 문자가 들어 있는 공지만 조회된다|임의의 문자열이나 문자와 일치하는 기호로 해석하지 않는다|PublishedNoticeMapperTest.selectList는_검색어의_퍼센트와_밑줄을_그_문자로_찾는다
 =정렬과 페이지를 선택하여 조회한다
 >대안|선택한 정렬로 조회한다
 선택한 순서대로 조회된다|상단 고정 먼저, 최신순, 오래된순|PublishedNoticeServiceTest.Search.선택한_정렬로_조회한다;PublishedNoticeMapperTest.selectList는_정렬_값대로_조회한다;PublishedNoticeMapperTest.selectList는_모든_정렬_값을_XML에서_처리한다
@@ -82,6 +83,7 @@
 선택한 유형의 공지만 조회된다||NoticeServiceTest.Search.차수와_유형과_제목으로_조회한다;NoticeMapperTest.selectList는_유형이_같은_공지만_조회한다
 제목에 검색어가 들어 있는 공지만 조회된다|앞뒤 공백과 대소문자는 무시한다. 일치하는 공지가 없으면 빈 목록이 조회된다|NoticeServiceTest.Search.차수와_유형과_제목으로_조회한다;NoticeMapperTest.selectList는_앞뒤_공백과_대소문자를_무시하고_제목의_일부로_찾는다
 검색어가 공백뿐이면 검색 조건을 적용하지 않는다||NoticeMapperTest.selectList는_빈_검색어를_적용하지_않는다
+검색어의 %와 _는 그 문자가 들어 있는 공지만 조회된다|임의의 문자열이나 문자와 일치하는 기호로 해석하지 않는다|NoticeMapperTest.selectList는_검색어의_퍼센트와_밑줄을_그_문자로_찾는다
 >대안|게시 시작일의 기간으로 공지를 조회한다
 게시 시작일이 선택한 기간에 포함되는 공지만 조회된다|시작일과 종료일은 당일을 포함한다. 한쪽만 선택해도 된다|NoticeServiceTest.Search.요청에_시간대가_없으면_서버의_기본_시간대의_하루이다;NoticeMapperTest.selectList는_게시_시작이_기간의_시작부터_끝_직전까지인_공지만_조회한다
 >대안|날짜는 요청의 시간대 기준으로 변환한다
@@ -252,6 +254,9 @@
 =잘못된 요청에는 오류를 반환한다
 >예외|ID나 본문의 형식이 올바르지 않으면 오류를 반환한다
 ID, 숫자, 본문의 형식이 올바르지 않으면 오류를 반환하고(400) 오류가 난 위치를 응답에 포함한다|UUID가 아닌 ID, 숫자 파라미터에 입력한 문자, JSON 형식이 아닌 본문|NoticeErrorResponseTest.Controller에서_발생한_형식_오류도_값과_사유_코드를_응답에_포함한다
+>예외|없는 경로나 허용하지 않는 HTTP 메서드에는 오류를 반환한다
+없는 경로는 찾을 수 없다(404)||ValidationErrorResponseTest.없는_경로이면_404를_반환한다
+그 경로가 허용하지 않는 HTTP 메서드이면 오류를 반환한다(405)|조회와 생성만 있는 경로에 DELETE. 허용하는 메서드를 Allow 헤더에, 요청한 메서드를 응답에 포함한다|ValidationErrorResponseTest.허용하지_않는_HTTP_메서드이면_405를_반환한다
 >예외|오류를 같은 형식으로, 요청의 언어로 반환한다
 오류 메시지를 요청한 언어로 반환한다|한국어, 영어. 언어가 누락되었거나 지원하지 않는 언어인 경우 한국어이다|NoticeErrorResponseTest.메시지는_요청의_언어를_따르고_기본은_한국어이다;NoticeErrorResponseTest.서비스의_검증_실패는_필드와_값과_사유_코드를_응답에_포함한다
 오류의 원인을 알 수 있는 추가 정보를 응답에 포함한다|현재 상태, 필요한 권한, 찾지 못한 대상의 ID|NoticeErrorResponseTest.추가_정보는_details에_포함되고_메시지에도_반영된다
