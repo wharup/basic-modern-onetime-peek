@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.lms.survey.repository.SurveyResponseMapper">
+
+    <insert id="insert">
+        INSERT INTO SURVEY_RESPONSE (
+            ID,
+            SURVEY_ID,
+            ENROLLMENT_ID,
+            SUBMITTED_AT
+        )
+        VALUES (
+            #{id},
+            #{surveyId},
+            #{enrollmentId},
+            #{submittedAt}
+        )
+        ON CONFLICT DO NOTHING
+    </insert>
+
+    <insert id="insertAnswer">
+        INSERT INTO SURVEY_ANSWER (
+            ID,
+            RESPONSE_ID,
+            QUESTION_ID,
+            RATING_VALUE,
+            TEXT_VALUE
+        )
+        VALUES (
+            #{id},
+            #{responseId},
+            #{questionId},
+            #{ratingValue},
+            #{textValue}
+        )
+    </insert>
+
+    <select id="existsBySurveyId" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SURVEY_RESPONSE WHERE SURVEY_ID = #{surveyId})
+    </select>
+
+    <select id="existsBySurveyIdAndEnrollmentId" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SURVEY_RESPONSE WHERE SURVEY_ID = #{surveyId} AND ENROLLMENT_ID = #{enrollmentId})
+    </select>
+
+    <select id="selectCountBySurveyId" resultType="long">
+        SELECT COUNT(*) FROM SURVEY_RESPONSE WHERE SURVEY_ID = #{surveyId}
+    </select>
+
+    <!-- 응답 집계. 응답자를 알 수 있는 값(응답 ID, 수강 건 ID, 제출 일시)은 조회하지 않는다. -->
+    <select id="selectAnswerCounts" resultType="com.example.lms.survey.repository.dto.SurveyAnswerCountEntity">
+        SELECT A.QUESTION_ID,
+               A.RATING_VALUE,
+               A.TEXT_VALUE,
+               COUNT(*) AS ANSWER_COUNT
+        FROM SURVEY_ANSWER A
+        JOIN SURVEY_QUESTION Q ON Q.ID = A.QUESTION_ID
+        WHERE Q.SURVEY_ID = #{surveyId} AND Q.TYPE IN ('RATING', 'CHOICE')
+        GROUP BY A.QUESTION_ID, A.RATING_VALUE, A.TEXT_VALUE
+    </select>
+
+    <!-- 답변의 ID는 UUIDv7이므로 ID의 순서가 제출한 순서이다. 제출한 순서는 문항마다 limit건을 정할 때만 쓰고 결과의 순서로는 쓰지 않는다. -->
+    <select id="selectTextAnswers" resultType="com.example.lms.survey.repository.dto.SurveyTextAnswerEntity">
+        SELECT T.QUESTION_ID,
+               T.TEXT_VALUE
+        FROM (
+            SELECT A.QUESTION_ID,
+                   A.TEXT_VALUE,
+                   ROW_NUMBER() OVER (PARTITION BY A.QUESTION_ID ORDER BY A.ID) AS ROW_NO
+            FROM SURVEY_ANSWER A
+            JOIN SURVEY_QUESTION Q ON Q.ID = A.QUESTION_ID
+            WHERE Q.SURVEY_ID = #{surveyId} AND Q.TYPE = 'TEXT'
+        ) T
+        WHERE T.ROW_NO &lt;= #{limit}
+        ORDER BY T.QUESTION_ID, T.TEXT_VALUE
+    </select>
+
+</mapper>
