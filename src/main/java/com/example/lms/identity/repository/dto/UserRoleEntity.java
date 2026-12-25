@@ -22,4 +22,10 @@ public class UserRoleEntity {
 
     /** 부여자(사용자 생성 시 자동 부여한 기본 `LEARNER`는 `NULL`) */
     private UUID grantedBy;
+
+    /** 역할 코드. 테이블의 컬럼이 아니며 조회할 때 ROLE을 조인해 읽는다 */
+    private String roleCode;
+
+    /** 역할 이름. 테이블의 컬럼이 아니며 조회할 때 ROLE을 조인해 읽는다 */
+    private String roleName;
 }

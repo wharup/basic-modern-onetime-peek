@@ -1,11 +1,5 @@
 package com.example.lms.security;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
 import java.util.UUID;
 
 import org.springframework.security.authentication.AbstractAuthenticationToken;
@@ -13,15 +7,20 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
+import com.example.lms.identity.service.AuthService;
 
-/** 토큰의 사용자 ID로 사용자, 역할, 권한을 DB에서 읽어 인증 객체를 생성한다. */
+import lombok.RequiredArgsConstructor;
+
+/** 토큰의 사용자 ID로 사용자, 역할, 권한을 DB에서 읽어 인증 객체를 생성한다. 조회는 사용자 모듈의 {@link AuthService}가 한다. */
 @Component
+@RequiredArgsConstructor
 public class AuthContextLoader {
 
+    private final AuthService authService;
+
     public CurrentUser load(UUID userId) {
-        CurrentUser user = UserContextUtil.loadCurrentUser(userId);
+        CurrentUser user = authService.loadCurrentUser(userId);
         if (user == null) {
             throw new InvalidBearerTokenException("사용할 수 없는 계정입니다.");
         }

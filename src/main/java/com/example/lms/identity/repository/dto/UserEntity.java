@@ -32,4 +32,10 @@ public class UserEntity {
 
     /** 수정 일시 */
     private Instant updatedAt = Instant.now();
+
+    // 상태를 묻는 메서드이다.
+
+    public boolean isActive() {
+        return getStatus() == UserStatus.ACTIVE;
+    }
 }

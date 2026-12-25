@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.lms.identity.repository.RoleMapper">
+
+    <insert id="insert">
+        INSERT INTO ROLE (
+            ID,
+            CODE,
+            NAME,
+            DESCRIPTION,
+            SYSTEM,
+            CREATED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{code},
+            #{name},
+            #{description},
+            #{system},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <!-- 이름과 설명을 변경한다. 코드(CODE)와 시스템 역할 여부(SYSTEM)는 생성한 뒤 변경되지 않으므로 저장하지 않는다. -->
+    <update id="update">
+        UPDATE ROLE SET
+            NAME = #{name},
+            DESCRIPTION = #{description},
+            UPDATED_AT = #{updatedAt}
+        WHERE ID = #{id}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM ROLE WHERE ID = #{id}
+    </delete>
+
+    <!-- 단건과 목록이 함께 쓰는 컬럼. 사용자 수와 권한 수를 함께 읽는다. -->
+    <sql id="select">
+        SELECT R.ID,
+               R.CODE,
+               R.NAME,
+               R.DESCRIPTION,
+               R.SYSTEM,
+               R.CREATED_AT,
+               R.UPDATED_AT,
+               (SELECT COUNT(*) FROM USER_ROLE UR WHERE UR.ROLE_ID = R.ID) AS USER_COUNT,
+               (SELECT COUNT(*) FROM ROLE_PERMISSION RP WHERE RP.ROLE_ID = R.ID) AS PERMISSION_COUNT
+        FROM ROLE R
+    </sql>
+
+    <select id="selectById" resultType="com.example.lms.identity.repository.dto.RoleEntity">
+        <include refid="select"/>
+        WHERE R.ID = #{id}
+    </select>
+
+    <select id="selectByCode" resultType="com.example.lms.identity.repository.dto.RoleEntity">
+        <include refid="select"/>
+        WHERE R.CODE = #{code}
+    </select>
+
+    <!-- 목록과 건수가 함께 쓰는 검색 조건. 검색어의 앞뒤 공백을 제거하고 대소문자를 구분하지 않고 찾는다. -->
+    <sql id="searchWhere">
+        <where>
+            <if test="keyword != null and !keyword.isBlank()">
+                <bind name="keywordPattern" value="'%' + keyword.trim().toLowerCase() + '%'"/>
+                AND (LOWER(R.NAME) LIKE #{keywordPattern} OR LOWER(R.CODE) LIKE #{keywordPattern})
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectList" resultType="com.example.lms.identity.repository.dto.RoleEntity">
+        <include refid="select"/>
+        <include refid="searchWhere"/>
+        ORDER BY
+        <choose>
+            <when test="page.sort.name() == 'CREATED_AT_DESC'">R.CREATED_AT DESC</when>
+            <when test="page.sort.name() == 'CREATED_AT_ASC'">R.CREATED_AT ASC</when>
+            <when test="page.sort.name() == 'NAME_ASC'">R.NAME ASC</when>
+            <when test="page.sort.name() == 'NAME_DESC'">R.NAME DESC</when>
+        </choose>
+        , R.ID DESC
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="selectCount" resultType="long">
+        SELECT COUNT(*)
+        FROM ROLE R
+        <include refid="searchWhere"/>
+    </select>
+
+    <select id="selectCountByIds" resultType="long">
+        SELECT COUNT(*)
+        FROM ROLE
+        WHERE ID IN
+        <foreach collection="ids" item="id" open="(" separator=", " close=")">#{id}</foreach>
+    </select>
+
+    <!-- 권한 -->
+
+    <insert id="insertPermission">
+        INSERT INTO PERMISSION (
+            ID,
+            RESOURCE,
+            ACTION,
+            DESCRIPTION
+        )
+        VALUES (
+            #{id},
+            #{resource},
+            #{action},
+            #{description}
+        )
+    </insert>
+
+    <select id="selectPermissionList" resultType="com.example.lms.identity.repository.dto.PermissionEntity">
+        SELECT ID,
+               RESOURCE,
+               ACTION,
+               DESCRIPTION
+        FROM PERMISSION
+        ORDER BY RESOURCE, ACTION
+    </select>
+
+    <select id="selectPermissionsByRoleId" resultType="com.example.lms.identity.repository.dto.PermissionEntity">
+        SELECT P.ID,
+               P.RESOURCE,
+               P.ACTION,
+               P.DESCRIPTION
+        FROM ROLE_PERMISSION RP
+        JOIN PERMISSION P ON P.ID = RP.PERMISSION_ID
+        WHERE RP.ROLE_ID = #{roleId}
+        ORDER BY P.RESOURCE, P.ACTION
+    </select>
+
+    <!-- 역할 권한 -->
+
+    <insert id="insertRolePermission">
+        INSERT INTO ROLE_PERMISSION (
+            ROLE_ID,
+            PERMISSION_ID,
+            CREATED_AT
+        )
+        VALUES (
+            #{roleId},
+            #{permissionId},
+            #{createdAt}
+        )
+    </insert>
+
+    <delete id="deleteRolePermission">
+        DELETE FROM ROLE_PERMISSION WHERE ROLE_ID = #{roleId} AND PERMISSION_ID = #{permissionId}
+    </delete>
+
+    <delete id="deleteRolePermissionsByRoleId">
+        DELETE FROM ROLE_PERMISSION WHERE ROLE_ID = #{roleId}
+    </delete>
+
+</mapper>
