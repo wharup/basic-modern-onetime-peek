@@ -17,6 +17,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.example.lms.common.paging.PageQuery;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.notice.repository.dto.NoticeEntity;
 import com.example.lms.notice.repository.dto.NoticeHistoryAction;
 import com.example.lms.notice.repository.dto.NoticeHistoryEntity;
@@ -388,6 +389,7 @@ class NoticeMapperTest {
 
         //2. 모든 필드를 채운 이력 저장
         NoticeHistoryEntity history = new NoticeHistoryEntity();
+        history.setId(UuidV7.next());
         history.setNoticeId(UUID.randomUUID());
         history.setEditorId(editorId);
         history.setAction(NoticeHistoryAction.UPDATE);
@@ -451,6 +453,7 @@ class NoticeMapperTest {
     /** 이력은 변경자를 조인해 읽으므로 변경자도 함께 저장한다. */
     private void insertHistory(UUID noticeId, Instant createdAt) {
         NoticeHistoryEntity history = new NoticeHistoryEntity();
+        history.setId(UuidV7.next());
         history.setNoticeId(noticeId);
         history.setEditorId(insertUser("변경자"));
         history.setAction(NoticeHistoryAction.PUBLISH);
@@ -461,6 +464,7 @@ class NoticeMapperTest {
     /** 모든 필드를 기본값과 다르게 채운 공지. 저장하지는 않는다. */
     private static NoticeEntity fullNotice() {
         NoticeEntity notice = new NoticeEntity();
+        notice.setId(UuidV7.next());
         notice.setAuthorId(UUID.randomUUID());
         notice.setClassId(UUID.randomUUID());
         notice.setTitle("모든 필드");
@@ -479,9 +483,12 @@ class NoticeMapperTest {
     /** 작성 중인 전체 공지에서 필요한 값만 변경하여 저장한다. */
     private NoticeEntity insert(String title, Consumer<NoticeEntity> values) {
         NoticeEntity notice = new NoticeEntity();
+        notice.setId(UuidV7.next());
         notice.setAuthorId(currentUserId);
         notice.setTitle(title);
         notice.setContent("본문");
+        notice.setType(NoticeType.GENERAL);
+        notice.setStatus(NoticeStatus.DRAFT);
         notice.setStartAt(BASE);
         notice.setCreatedAt(BASE);
         notice.setUpdatedAt(BASE);

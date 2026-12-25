@@ -15,6 +15,7 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.survey.repository.dto.SurveyAnswerCountEntity;
 import com.example.lms.survey.repository.dto.SurveyAnswerEntity;
@@ -55,11 +56,13 @@ class SurveyResponseMapperTest {
     void insert와_insertAnswer는_모든_필드를_저장한다() {
         //1. 모든 필드를 채운 응답과 답변 저장
         SurveyResponseEntity response = new SurveyResponseEntity();
+        response.setId(UuidV7.next());
         response.setSurveyId(surveyId);
         response.setEnrollmentId(UUID.randomUUID());
         response.setSubmittedAt(BASE);
         assertThat(surveyResponseMapper.insert(response)).isEqualTo(1);
         SurveyAnswerEntity answer = new SurveyAnswerEntity();
+        answer.setId(UuidV7.next());
         answer.setResponseId(response.getId());
         answer.setQuestionId(UUID.randomUUID());
         answer.setRatingValue(4);
@@ -92,8 +95,10 @@ class SurveyResponseMapperTest {
         UUID enrollmentId = UUID.randomUUID();
         insertResponse(surveyId, enrollmentId);
         SurveyResponseEntity again = new SurveyResponseEntity();
+        again.setId(UuidV7.next());
         again.setSurveyId(surveyId);
         again.setEnrollmentId(enrollmentId);
+        again.setSubmittedAt(BASE);
         assertThat(surveyResponseMapper.insert(again)).isZero();
 
         //2. 먼저 저장한 응답만 있는지 확인
@@ -203,18 +208,22 @@ class SurveyResponseMapperTest {
 
     private UUID insertQuestion(UUID ownerId, SurveyQuestionType type, int sortOrder) {
         SurveyQuestionEntity question = new SurveyQuestionEntity();
+        question.setId(UuidV7.next());
         question.setSurveyId(ownerId);
         question.setType(type);
         question.setQuestion("문항");
         question.setSortOrder(sortOrder);
+        question.setCreatedAt(BASE);
         surveyMapper.insertQuestion(question);
         return question.getId();
     }
 
     private UUID insertResponse(UUID respondedSurveyId, UUID enrollmentId) {
         SurveyResponseEntity response = new SurveyResponseEntity();
+        response.setId(UuidV7.next());
         response.setSurveyId(respondedSurveyId);
         response.setEnrollmentId(enrollmentId);
+        response.setSubmittedAt(BASE);
         surveyResponseMapper.insert(response);
         return response.getId();
     }

@@ -75,13 +75,14 @@ public class PublishedNoticeService {
     public void markRead(@NotNull UUID noticeId) {
         //1. 조회 및 접근 제어
         UUID currentUserId = UserContextUtil.getCurrentUserId();
-        if (mapper.selectVisible(noticeId, currentUserId, Instant.now()) == null) {
+        Instant now = Instant.now();
+        if (mapper.selectVisible(noticeId, currentUserId, now) == null) {
             //공지가 없거나 사용자가 조회불가능한 경우 예외 발생
             throw NoticeExceptions.notFound(noticeId);
         }
 
         //2. 읽음 기록
-        mapper.insertRead(UuidV7.next(), noticeId, currentUserId);
+        mapper.insertRead(UuidV7.next(), noticeId, currentUserId, now);
     }
 
     // ---------- 내부 ----------

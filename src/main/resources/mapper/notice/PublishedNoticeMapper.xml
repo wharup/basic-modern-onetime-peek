@@ -19,8 +19,8 @@
     <sql id="publishedFilter">
         <if test="classId != null">AND N.CLASS_ID = #{classId}</if>
         <if test="keyword != null and !keyword.isBlank()">
-            <bind name="keywordPattern" value="'%' + keyword.trim().toLowerCase() + '%'"/>
-            AND LOWER(N.TITLE) LIKE #{keywordPattern}
+            <bind name="keywordPattern" value="@com.example.lms.common.util.LikeUtil@contains(keyword)"/>
+            AND LOWER(N.TITLE) LIKE #{keywordPattern} ESCAPE '\'
         </if>
     </sql>
 
@@ -86,7 +86,7 @@
             #{id},
             #{noticeId},
             #{userId},
-            CURRENT_TIMESTAMP
+            #{readAt}
         )
         ON CONFLICT DO NOTHING
     </insert>

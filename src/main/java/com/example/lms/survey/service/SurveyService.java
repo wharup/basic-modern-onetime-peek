@@ -19,6 +19,7 @@ import com.example.lms.classes.service.ClassService;
 import com.example.lms.classes.service.dto.ClassResponse;
 import com.example.lms.common.error.ApiException.FieldViolation;
 import com.example.lms.common.util.JsonUtil;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.common.web.RequestContextUtil;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.course.service.CourseService;
@@ -120,12 +121,16 @@ public class SurveyService {
     }
 
     private SurveyEntity insert(UUID classId, SurveyCreateRequest request) {
+        Instant now = Instant.now();
         SurveyEntity survey = new SurveyEntity();
+        survey.setId(UuidV7.next());
         survey.setClassId(classId);
         survey.setTitle(request.getTitle().trim());
         survey.setRequired(request.isRequired());
         survey.setOpenAt(request.getOpenAt());
         survey.setCloseAt(request.getCloseAt());
+        survey.setCreatedAt(now);
+        survey.setUpdatedAt(now);
         surveyMapper.insert(survey);
         return survey;
     }
@@ -248,12 +253,16 @@ public class SurveyService {
 
     private SurveyEntity insertCopy(ClassResponse courseClass, CourseSurveyResponse source) {
         ZoneId timeZone = RequestContextUtil.getTimeZone();
+        Instant now = Instant.now();
         SurveyEntity survey = new SurveyEntity();
+        survey.setId(UuidV7.next());
         survey.setClassId(courseClass.getId());
         survey.setTitle(source.getTitle());
         survey.setRequired(source.isRequired());
         survey.setOpenAt(courseClass.getStartDate().atStartOfDay(timeZone).toInstant());
         survey.setCloseAt(courseClass.getEndDate().atTime(CLOSE_TIME).atZone(timeZone).toInstant());
+        survey.setCreatedAt(now);
+        survey.setUpdatedAt(now);
         surveyMapper.insert(survey);
         return survey;
     }
@@ -283,11 +292,13 @@ public class SurveyService {
     private void insertQuestion(UUID surveyId, SurveyQuestionType type, String text, List<String> choices,
             int sortOrder) {
         SurveyQuestionEntity question = new SurveyQuestionEntity();
+        question.setId(UuidV7.next());
         question.setSurveyId(surveyId);
         question.setType(type);
         question.setQuestion(text);
         question.setChoicesJson(type == SurveyQuestionType.CHOICE ? JsonUtil.toJson(choices) : null);
         question.setSortOrder(sortOrder);
+        question.setCreatedAt(Instant.now());
         surveyMapper.insertQuestion(question);
     }
 

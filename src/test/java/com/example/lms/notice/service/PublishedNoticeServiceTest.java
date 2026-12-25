@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.notNull;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -312,13 +313,16 @@ class PublishedNoticeServiceTest {
         void 공지를_읽으면_현재_사용자의_읽음_기록을_남긴다() {
             //1. 읽지 않은 공지 준비
             UUID noticeId = visibleNotice().getId();
-            when(publishedNoticeMapper.insertRead(any(), eq(noticeId), eq(CURRENT_USER_ID))).thenReturn(1);
+            when(publishedNoticeMapper.insertRead(any(), eq(noticeId), eq(CURRENT_USER_ID), any())).thenReturn(1);
 
             //2. 읽음 처리
+            Instant before = Instant.now();
             publishedNoticeService.markRead(noticeId);
 
-            //3. 현재 사용자의 읽음으로 저장했는지 확인
-            verify(publishedNoticeMapper).insertRead(any(), eq(noticeId), eq(CURRENT_USER_ID));
+            //3. 현재 사용자가 지금 읽은 것으로 저장했는지 확인
+            ArgumentCaptor<Instant> readAt = ArgumentCaptor.forClass(Instant.class);
+            verify(publishedNoticeMapper).insertRead(notNull(), eq(noticeId), eq(CURRENT_USER_ID), readAt.capture());
+            assertThat(readAt.getValue()).isBetween(before, Instant.now());
         }
 
         @Test
@@ -326,7 +330,7 @@ class PublishedNoticeServiceTest {
             //1. 이미 읽은 공지 준비
             UUID noticeId = visibleNotice().getId();
             // 이미 읽음 기록이 있으면 한 행도 넣지 않는다
-            when(publishedNoticeMapper.insertRead(any(), eq(noticeId), eq(CURRENT_USER_ID))).thenReturn(0);
+            when(publishedNoticeMapper.insertRead(any(), eq(noticeId), eq(CURRENT_USER_ID), any())).thenReturn(0);
 
             //2. 다시 읽음 처리해도 예외가 나지 않는지 확인
             assertThatCode(() -> publishedNoticeService.markRead(noticeId)).doesNotThrowAnyException();
@@ -341,7 +345,7 @@ class PublishedNoticeServiceTest {
             assertNotFound(() -> publishedNoticeService.markRead(noticeId), noticeId);
 
             //3. 읽음을 남기지 않았는지 확인
-            verify(publishedNoticeMapper, never()).insertRead(any(), any(), any());
+            verify(publishedNoticeMapper, never()).insertRead(any(), any(), any(), any());
         }
 
         @Test

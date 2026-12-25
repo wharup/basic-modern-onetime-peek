@@ -157,12 +157,15 @@ class SurveyResponseServiceTest {
 
             //2. 수강 건의 응답으로 저장했는지 확인
             SurveyResponseEntity surveyResponse = insertedResponse();
+            assertThat(surveyResponse.getId()).isNotNull();
             assertThat(surveyResponse.getSurveyId()).isEqualTo(survey.getId());
             assertThat(surveyResponse.getEnrollmentId()).isEqualTo(enrollmentId);
             assertThat(surveyResponse.getSubmittedAt()).isBetween(before, Instant.now());
 
             //3. 문항마다 답변을 저장했는지 확인
-            assertThat(insertedAnswers(3))
+            List<SurveyAnswerEntity> answers = insertedAnswers(3);
+            assertThat(answers).extracting(SurveyAnswerEntity::getId).doesNotContainNull().doesNotHaveDuplicates();
+            assertThat(answers)
                     .extracting(SurveyAnswerEntity::getResponseId, SurveyAnswerEntity::getQuestionId,
                             SurveyAnswerEntity::getRatingValue, SurveyAnswerEntity::getTextValue)
                     .containsExactly(tuple(surveyResponse.getId(), rating.getId(), 5, null),
@@ -773,6 +776,7 @@ class SurveyResponseServiceTest {
     /** 매퍼가 반환할 설문. 지금이 응답 기간이고 필수가 아니다. */
     private SurveyEntity survey(UUID classId) {
         SurveyEntity survey = new SurveyEntity();
+        survey.setId(UUID.randomUUID());
         survey.setClassId(classId);
         survey.setTitle("만족도 조사");
         survey.setOpenAt(Instant.now().minusSeconds(3600));
@@ -784,6 +788,7 @@ class SurveyResponseServiceTest {
     private static SurveyQuestionEntity question(SurveyEntity survey, SurveyQuestionType type, String text,
             String choicesJson, int sortOrder) {
         SurveyQuestionEntity question = new SurveyQuestionEntity();
+        question.setId(UUID.randomUUID());
         question.setSurveyId(survey.getId());
         question.setType(type);
         question.setQuestion(text);

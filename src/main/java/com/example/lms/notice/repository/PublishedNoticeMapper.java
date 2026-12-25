@@ -37,9 +37,10 @@ public interface PublishedNoticeMapper {
             @Param("now") Instant now);
 
     /**
-     * 읽음 기록을 남긴다. 읽은 일시는 지금이다. 이미 읽은 공지면 넣지 않는다.
+     * 읽음 기록을 남긴다. 이미 읽은 공지면 넣지 않는다.
      *
      * @return 넣은 행의 수. 이미 읽은 공지면 0이다
      */
-    int insertRead(@Param("id") UUID id, @Param("noticeId") UUID noticeId, @Param("userId") UUID userId);
+    int insertRead(@Param("id") UUID id, @Param("noticeId") UUID noticeId, @Param("userId") UUID userId,
+            @Param("readAt") Instant readAt);
 }
