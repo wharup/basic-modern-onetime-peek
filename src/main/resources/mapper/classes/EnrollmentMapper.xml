@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.lms.classes.repository.EnrollmentMapper">
+
+    <insert id="insert">
+        INSERT INTO ENROLLMENT (
+            ID,
+            USER_ID,
+            CLASS_ID,
+            STATUS,
+            WAITING_NO,
+            CANCELED_BY,
+            REJECT_REASON,
+            CANCEL_REASON,
+            PROGRESS_RATE,
+            COMPLETED,
+            APPLIED_AT,
+            APPROVED_AT,
+            APPROVED_BY,
+            CANCELED_AT,
+            COMPLETED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{userId},
+            #{classId},
+            #{status},
+            #{waitingNo},
+            #{canceledBy},
+            #{rejectReason},
+            #{cancelReason},
+            #{progressRate},
+            #{completed},
+            #{appliedAt},
+            #{approvedAt},
+            #{approvedBy},
+            #{canceledAt},
+            #{completedAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <!-- 상태와 그에 딸린 값을 변경한다. 수강생과 차수, 신청 일시는 변경되지 않으므로 저장하지 않는다. 진도율은 updateProgressRate가 따로
+         변경한다. 수강 건을 조회한 뒤 상태가 변경되었으면(expectedStatus와 다르면) 한 행도 변경하지 않는다. -->
+    <update id="update">
+        UPDATE ENROLLMENT SET
+            STATUS = #{enrollment.status},
+            WAITING_NO = #{enrollment.waitingNo},
+            CANCELED_BY = #{enrollment.canceledBy},
+            REJECT_REASON = #{enrollment.rejectReason},
+            CANCEL_REASON = #{enrollment.cancelReason},
+            COMPLETED = #{enrollment.completed},
+            APPROVED_AT = #{enrollment.approvedAt},
+            APPROVED_BY = #{enrollment.approvedBy},
+            CANCELED_AT = #{enrollment.canceledAt},
+            COMPLETED_AT = #{enrollment.completedAt},
+            UPDATED_AT = #{enrollment.updatedAt}
+        WHERE ID = #{enrollment.id} AND STATUS = #{expectedStatus}
+    </update>
+
+    <update id="updateProgressRate">
+        UPDATE ENROLLMENT SET
+            PROGRESS_RATE = #{progressRate},
+            UPDATED_AT = #{updatedAt}
+        WHERE ID = #{id}
+    </update>
+
+    <update id="updateWaitingNos">
+        UPDATE ENROLLMENT SET
+            WAITING_NO = WAITING_NO - 1,
+            UPDATED_AT = #{updatedAt}
+        WHERE CLASS_ID = #{classId} AND STATUS = 'WAITING' AND WAITING_NO > #{waitingNo}
+    </update>
+
+    <update id="updateExpired">
+        UPDATE ENROLLMENT SET
+            STATUS = 'EXPIRED',
+            UPDATED_AT = #{updatedAt}
+        WHERE STATUS = 'ENROLLED' AND CLASS_ID IN (SELECT C.ID FROM CLASS C WHERE C.END_DATE &lt; #{today})
+    </update>
+
+    <!-- ENROLLMENT 테이블의 모든 컬럼. EnrollmentEntity로 읽는 조회가 함께 쓴다. -->
+    <sql id="select">
+        SELECT ID,
+               USER_ID,
+               CLASS_ID,
+               STATUS,
+               WAITING_NO,
+               CANCELED_BY,
+               REJECT_REASON,
+               CANCEL_REASON,
+               PROGRESS_RATE,
+               COMPLETED,
+               APPLIED_AT,
+               APPROVED_AT,
+               APPROVED_BY,
+               CANCELED_AT,
+               COMPLETED_AT,
+               UPDATED_AT
+        FROM ENROLLMENT
+    </sql>
+
+    <select id="selectById" resultType="com.example.lms.classes.repository.dto.EnrollmentEntity">
+        <include refid="select"/>
+        WHERE ID = #{id}
+    </select>
+
+    <select id="selectFirstWaiting" resultType="com.example.lms.classes.repository.dto.EnrollmentEntity">
+        <include refid="select"/>
+        WHERE CLASS_ID = #{classId} AND STATUS = 'WAITING'
+        ORDER BY WAITING_NO, APPLIED_AT, ID
+        LIMIT 1
+    </select>
+
+    <select id="selectMaxWaitingNo" resultType="int">
+        SELECT COALESCE(MAX(WAITING_NO), 0) FROM ENROLLMENT WHERE CLASS_ID = #{classId} AND STATUS = 'WAITING'
+    </select>
+
+    <!-- 학습 현황은 필수(REQUIRED) 과제, 시험, 설문만 센다. -->
+    <sql id="selectOverview">
+        SELECT E.ID,
+               E.USER_ID,
+               U.NAME AS USER_NAME,
+               U.EMAIL,
+               E.CLASS_ID,
+               C.TITLE AS CLASS_TITLE,
+               E.STATUS,
+               E.WAITING_NO,
+               E.APPLIED_AT,
+               E.APPROVED_AT,
+               C.START_DATE,
+               C.END_DATE,
+               E.PROGRESS_RATE,
+               (SELECT COUNT(*) FROM LESSON_PROGRESS P WHERE P.ENROLLMENT_ID = E.ID AND P.COMPLETED) AS COMPLETED_LESSONS,
+               (SELECT COUNT(*) FROM LESSON L WHERE L.CLASS_ID = E.CLASS_ID) AS TOTAL_LESSONS,
+               (SELECT COUNT(*) FROM SUBMISSION S JOIN ASSIGNMENT A ON A.ID = S.ASSIGNMENT_ID WHERE S.ENROLLMENT_ID = E.ID AND S.STATUS IN ('SUBMITTED', 'GRADED') AND A.REQUIRED) AS ASSIGNMENT_DONE,
+               (SELECT COUNT(*) FROM ASSIGNMENT A WHERE A.CLASS_ID = E.CLASS_ID AND A.REQUIRED) AS ASSIGNMENT_TOTAL,
+               (SELECT COUNT(DISTINCT T.EXAM_ID) FROM EXAM_ATTEMPT T JOIN EXAM X ON X.ID = T.EXAM_ID WHERE T.ENROLLMENT_ID = E.ID AND T.PASSED AND X.REQUIRED) AS EXAM_PASSED,
+               (SELECT COUNT(*) FROM EXAM X WHERE X.CLASS_ID = E.CLASS_ID AND X.REQUIRED) AS EXAM_TOTAL,
+               (SELECT COUNT(DISTINCT R.SURVEY_ID) FROM SURVEY_RESPONSE R JOIN SURVEY S ON S.ID = R.SURVEY_ID WHERE R.ENROLLMENT_ID = E.ID AND S.REQUIRED) AS SURVEY_DONE,
+               (SELECT COUNT(*) FROM SURVEY S WHERE S.CLASS_ID = E.CLASS_ID AND S.REQUIRED) AS SURVEY_TOTAL,
+               E.COMPLETED
+        FROM ENROLLMENT E
+        JOIN USERS U ON U.ID = E.USER_ID
+        JOIN CLASS C ON C.ID = E.CLASS_ID
+    </sql>
+
+    <select id="selectOverviewById" resultType="com.example.lms.classes.repository.dto.EnrollmentOverviewEntity">
+        <include refid="selectOverview"/>
+        WHERE E.ID = #{id}
+    </select>
+
+    <!-- 목록과 건수가 함께 쓰는 검색 조건. 검색어는 앞뒤 공백을 제거하고 대소문자를 구분하지 않는다. -->
+    <sql id="searchWhere">
+        <where>
+            <if test="userId != null">AND E.USER_ID = #{userId}</if>
+            <if test="classId != null">AND E.CLASS_ID = #{classId}</if>
+            <if test="statuses != null and !statuses.isEmpty()">
+                AND E.STATUS IN
+                <foreach collection="statuses" item="status" open="(" separator=", " close=")">#{status}</foreach>
+            </if>
+            <if test="titleKeyword != null and !titleKeyword.isBlank()">
+                <bind name="titlePattern" value="'%' + titleKeyword.trim().toLowerCase() + '%'"/>
+                AND LOWER(C.TITLE) LIKE #{titlePattern}
+            </if>
+            <if test="userKeyword != null and !userKeyword.isBlank()">
+                <bind name="userPattern" value="'%' + userKeyword.trim().toLowerCase() + '%'"/>
+                AND (LOWER(U.NAME) LIKE #{userPattern} OR LOWER(U.EMAIL) LIKE #{userPattern})
+            </if>
+            <if test="completed != null">AND E.COMPLETED = #{completed}</if>
+        </where>
+    </sql>
+
+    <!-- 정렬은 내 수강 목록(EnrollmentSort)과 차수의 수강 목록(ClassEnrollmentSort)의 값을 모두 처리한다. -->
+    <select id="selectList" resultType="com.example.lms.classes.repository.dto.EnrollmentOverviewEntity">
+        <include refid="selectOverview"/>
+        <include refid="searchWhere"/>
+        ORDER BY
+        <choose>
+            <when test="page.sort.name() == 'APPLIED_AT_DESC'">E.APPLIED_AT DESC</when>
+            <when test="page.sort.name() == 'APPLIED_AT_ASC'">E.APPLIED_AT ASC</when>
+            <when test="page.sort.name() == 'APPROVED_AT_DESC'">E.APPROVED_AT DESC</when>
+            <when test="page.sort.name() == 'APPROVED_AT_ASC'">E.APPROVED_AT ASC</when>
+            <when test="page.sort.name() == 'END_DATE_DESC'">C.END_DATE DESC</when>
+            <when test="page.sort.name() == 'END_DATE_ASC'">C.END_DATE ASC</when>
+            <when test="page.sort.name() == 'WAITING_NO_DESC'">E.WAITING_NO DESC</when>
+            <when test="page.sort.name() == 'WAITING_NO_ASC'">E.WAITING_NO ASC</when>
+            <when test="page.sort.name() == 'NAME_DESC'">U.NAME DESC</when>
+            <when test="page.sort.name() == 'NAME_ASC'">U.NAME ASC</when>
+            <when test="page.sort.name() == 'PROGRESS_RATE_DESC'">E.PROGRESS_RATE DESC</when>
+            <when test="page.sort.name() == 'PROGRESS_RATE_ASC'">E.PROGRESS_RATE ASC</when>
+        </choose>
+        , E.ID DESC
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="selectCount" resultType="long">
+        SELECT COUNT(*)
+        FROM ENROLLMENT E
+        JOIN USERS U ON U.ID = E.USER_ID
+        JOIN CLASS C ON C.ID = E.CLASS_ID
+        <include refid="searchWhere"/>
+    </select>
+
+    <select id="existsByStatuses" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM ENROLLMENT
+            WHERE CLASS_ID = #{classId} AND USER_ID = #{userId} AND STATUS IN
+            <foreach collection="statuses" item="status" open="(" separator=", " close=")">#{status}</foreach>
+        )
+    </select>
+
+    <select id="existsPending" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM ENROLLMENT WHERE CLASS_ID = #{classId} AND STATUS IN ('APPLIED', 'WAITING'))
+    </select>
+
+</mapper>
