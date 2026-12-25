@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.lms.learning.repository.ExamMapper">
+
+    <insert id="insert">
+        INSERT INTO EXAM (
+            ID,
+            CLASS_ID,
+            TITLE,
+            TIME_LIMIT_MIN,
+            PASS_SCORE,
+            MAX_ATTEMPTS,
+            REQUIRED,
+            OPEN_AT,
+            CLOSE_AT,
+            CREATED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{classId},
+            #{title},
+            #{timeLimitMin},
+            #{passScore},
+            #{maxAttempts},
+            #{required},
+            #{openAt},
+            #{closeAt},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <!-- 소속 차수(CLASS_ID)는 등록한 뒤 변경되지 않으므로 저장하지 않는다. -->
+    <update id="update">
+        UPDATE EXAM SET
+            TITLE = #{title},
+            TIME_LIMIT_MIN = #{timeLimitMin},
+            PASS_SCORE = #{passScore},
+            MAX_ATTEMPTS = #{maxAttempts},
+            REQUIRED = #{required},
+            OPEN_AT = #{openAt},
+            CLOSE_AT = #{closeAt},
+            UPDATED_AT = #{updatedAt}
+        WHERE ID = #{id}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM EXAM WHERE ID = #{id}
+    </delete>
+
+    <!-- EXAM 테이블의 모든 컬럼. ExamEntity로 읽는 조회가 함께 쓴다. -->
+    <sql id="select">
+        SELECT X.ID,
+               X.CLASS_ID,
+               X.TITLE,
+               X.TIME_LIMIT_MIN,
+               X.PASS_SCORE,
+               X.MAX_ATTEMPTS,
+               X.REQUIRED,
+               X.OPEN_AT,
+               X.CLOSE_AT,
+               X.CREATED_AT,
+               X.UPDATED_AT
+        FROM EXAM X
+    </sql>
+
+    <select id="selectById" resultType="com.example.lms.learning.repository.dto.ExamEntity">
+        <include refid="select"/>
+        WHERE X.ID = #{id}
+    </select>
+
+    <select id="selectByIdAndEnrollmentId" resultType="com.example.lms.learning.repository.dto.ExamEntity">
+        <include refid="select"/>
+        JOIN ENROLLMENT E ON E.CLASS_ID = X.CLASS_ID
+        WHERE X.ID = #{id} AND E.ID = #{enrollmentId}
+    </select>
+
+    <!-- 미채점 답안은 제출된 응시의 서술형 답안만 센다. -->
+    <sql id="selectOverview">
+        SELECT X.ID,
+               X.CLASS_ID,
+               X.TITLE,
+               X.TIME_LIMIT_MIN,
+               X.PASS_SCORE,
+               X.MAX_ATTEMPTS,
+               X.REQUIRED,
+               X.OPEN_AT,
+               X.CLOSE_AT,
+               (SELECT COUNT(*) FROM EXAM_ANSWER A JOIN EXAM_ATTEMPT T ON T.ID = A.ATTEMPT_ID JOIN EXAM_QUESTION Q ON Q.ID = A.QUESTION_ID WHERE T.EXAM_ID = X.ID AND T.STATUS = 'SUBMITTED' AND Q.TYPE = 'ESSAY' AND A.SCORE IS NULL) AS UNGRADED_ANSWER_COUNT
+        FROM EXAM X
+    </sql>
+
+    <select id="selectOverviewById" resultType="com.example.lms.learning.repository.dto.ExamOverviewEntity">
+        <include refid="selectOverview"/>
+        WHERE X.ID = #{id}
+    </select>
+
+    <select id="selectListByClassId" resultType="com.example.lms.learning.repository.dto.ExamOverviewEntity">
+        <include refid="selectOverview"/>
+        WHERE X.CLASS_ID = #{classId}
+        ORDER BY X.OPEN_AT, X.ID
+    </select>
+
+    <select id="selectLearningEnrollmentId" resultType="java.util.UUID">
+        SELECT ID
+        FROM ENROLLMENT
+        WHERE CLASS_ID = #{classId} AND USER_ID = #{userId} AND STATUS IN ('ENROLLED', 'COMPLETED')
+        ORDER BY APPLIED_AT DESC, ID DESC
+        LIMIT 1
+    </select>
+
+    <select id="existsRequiredNotPassed" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM EXAM X
+            JOIN ENROLLMENT E ON E.CLASS_ID = X.CLASS_ID
+            WHERE E.ID = #{enrollmentId} AND X.REQUIRED
+              AND NOT EXISTS (SELECT 1 FROM EXAM_ATTEMPT T WHERE T.EXAM_ID = X.ID AND T.ENROLLMENT_ID = E.ID AND T.PASSED)
+        )
+    </select>
+
+</mapper>
