@@ -31,6 +31,7 @@ import com.example.lms.course.repository.dto.CourseStatus;
 import com.example.lms.course.repository.dto.CourseSurveyEntity;
 import com.example.lms.course.repository.dto.CourseSurveyQuestionEntity;
 import com.example.lms.course.service.dto.CourseAssignmentResponse;
+import com.example.lms.course.service.dto.CourseContent;
 import com.example.lms.course.service.dto.CourseCountsResponse;
 import com.example.lms.course.service.dto.CourseExamQuestionResponse;
 import com.example.lms.course.service.dto.CourseExamResponse;
@@ -41,7 +42,6 @@ import com.example.lms.course.service.dto.CoursePublishResponse;
 import com.example.lms.course.service.dto.CourseResponse;
 import com.example.lms.course.service.dto.CourseSearchRequest;
 import com.example.lms.course.service.dto.CourseSort;
-import com.example.lms.course.service.dto.CourseSourceRequest;
 import com.example.lms.course.service.dto.CourseSurveyQuestionResponse;
 import com.example.lms.course.service.dto.CourseSurveyResponse;
 import com.example.lms.course.service.dto.CourseUpdateRequest;
@@ -205,28 +205,28 @@ public class CourseService {
      * 다음 번호이다. 프로젝트가 승인되었는지는 부르는 쪽(development)이 확인한다.
      */
     @RequirePermission(CoursePermissions.PUBLISH)
-    public CoursePublishResponse publish(@Valid CourseSourceRequest source, @Valid CoursePublishRequest request) {
+    public CoursePublishResponse publish(@Valid CoursePublishRequest request) {
         //1. 요청 검증
         //1.1 이미 등록한 프로젝트인지 확인
-        if (mapper.existsBySourceProjectId(source.getCourseDevProjectId())) {
-            throw CourseExceptions.alreadyPublished(source.getCourseDevProjectId());
+        if (mapper.existsBySourceProjectId(request.getCourseDevProjectId())) {
+            throw CourseExceptions.alreadyPublished(request.getCourseDevProjectId());
         }
         //1.2 개정 대상 과정의 상태 확인
-        UUID targetCourseId = source.getTargetCourseId();
+        UUID targetCourseId = request.getTargetCourseId();
         if (targetCourseId != null && findCourseOrThrow(targetCourseId).isDeprecated()) {
             throw CourseExceptions.invalidState(targetCourseId);
         }
 
         //2. 이전 버전 사용 중단. 새 버전이 포함되지 않도록 생성하기 전에 한다
         if (request.isDeprecatePrevious()) {
-            deprecateActiveVersions(source.getCode());
+            deprecateActiveVersions(request.getContent().getCode());
         }
 
         //3. 생성
         //3.1 과정 생성
-        CourseEntity course = insert(source, request);
+        CourseEntity course = insert(request);
         //3.2 표준 구성 생성
-        CourseCountsResponse counts = insertStandardItems(course.getId(), source);
+        CourseCountsResponse counts = insertStandardItems(course.getId(), request.getContent());
 
         //4. 응답 생성 및 반환
         return toPublishResponse(course, counts);
@@ -239,17 +239,18 @@ public class CourseService {
         }
     }
 
-    private CourseEntity insert(CourseSourceRequest source, CoursePublishRequest request) {
+    private CourseEntity insert(CoursePublishRequest request) {
+        CourseContent content = request.getContent();
         Instant now = Instant.now();
         CourseEntity course = new CourseEntity();
         course.setId(UuidV7.next());
-        course.setSourceProjectId(source.getCourseDevProjectId());
-        course.setCode(source.getCode());
-        course.setVersionNo(source.getTargetCourseId() == null ? 1
-                : mapper.selectMaxVersionNoByCode(source.getCode()) + 1);
-        course.setTitle(source.getTitle());
-        course.setObjective(source.getObjective());
-        course.setDescription(source.getDescription());
+        course.setSourceProjectId(request.getCourseDevProjectId());
+        course.setCode(content.getCode());
+        course.setVersionNo(request.getTargetCourseId() == null ? 1
+                : mapper.selectMaxVersionNoByCode(content.getCode()) + 1);
+        course.setTitle(content.getTitle());
+        course.setObjective(content.getObjective());
+        course.setDescription(content.getDescription());
         course.setDefaultMinProgressRate(request.getDefaultMinProgressRate() == null ? DEFAULT_MIN_PROGRESS_RATE
                 : request.getDefaultMinProgressRate());
         course.setStatus(CourseStatus.ACTIVE);
@@ -262,23 +263,23 @@ public class CourseService {
     }
 
     /** 차시, 과제, 시험, 설문을 저장하고 종류별 건수를 반환한다. */
-    private CourseCountsResponse insertStandardItems(UUID courseId, CourseSourceRequest source) {
-        source.getLessons().forEach(lesson -> insertLesson(courseId, lesson));
-        source.getAssignments().forEach(assignment -> insertAssignment(courseId, assignment));
-        source.getExams().forEach(exam -> insertExam(courseId, exam));
-        source.getSurveys().forEach(survey -> insertSurvey(courseId, survey));
+    private CourseCountsResponse insertStandardItems(UUID courseId, CourseContent content) {
+        content.getLessons().forEach(lesson -> insertLesson(courseId, lesson));
+        content.getAssignments().forEach(assignment -> insertAssignment(courseId, assignment));
+        content.getExams().forEach(exam -> insertExam(courseId, exam));
+        content.getSurveys().forEach(survey -> insertSurvey(courseId, survey));
 
         CourseCountsResponse counts = new CourseCountsResponse();
-        counts.setLessons(source.getLessons().size());
-        counts.setAssignments(source.getAssignments().size());
-        counts.setExams(source.getExams().size());
-        counts.setExamQuestions(source.getExams().stream().mapToInt(exam -> exam.getQuestions().size()).sum());
-        counts.setSurveys(source.getSurveys().size());
-        counts.setSurveyQuestions(source.getSurveys().stream().mapToInt(survey -> survey.getQuestions().size()).sum());
+        counts.setLessons(content.getLessons().size());
+        counts.setAssignments(content.getAssignments().size());
+        counts.setExams(content.getExams().size());
+        counts.setExamQuestions(content.getExams().stream().mapToInt(exam -> exam.getQuestions().size()).sum());
+        counts.setSurveys(content.getSurveys().size());
+        counts.setSurveyQuestions(content.getSurveys().stream().mapToInt(survey -> survey.getQuestions().size()).sum());
         return counts;
     }
 
-    private void insertLesson(UUID courseId, CourseSourceRequest.Lesson source) {
+    private void insertLesson(UUID courseId, CourseContent.Lesson source) {
         CourseLessonEntity lesson = new CourseLessonEntity();
         lesson.setId(UuidV7.next());
         lesson.setCourseId(courseId);
@@ -289,7 +290,7 @@ public class CourseService {
         mapper.insertLesson(lesson);
     }
 
-    private void insertAssignment(UUID courseId, CourseSourceRequest.Assignment source) {
+    private void insertAssignment(UUID courseId, CourseContent.Assignment source) {
         CourseAssignmentEntity assignment = new CourseAssignmentEntity();
         assignment.setId(UuidV7.next());
         assignment.setCourseId(courseId);
@@ -301,7 +302,7 @@ public class CourseService {
         mapper.insertAssignment(assignment);
     }
 
-    private void insertExam(UUID courseId, CourseSourceRequest.Exam source) {
+    private void insertExam(UUID courseId, CourseContent.Exam source) {
         CourseExamEntity exam = new CourseExamEntity();
         exam.setId(UuidV7.next());
         exam.setCourseId(courseId);
@@ -315,7 +316,7 @@ public class CourseService {
         source.getQuestions().forEach(question -> insertExamQuestion(exam.getId(), question));
     }
 
-    private void insertExamQuestion(UUID courseExamId, CourseSourceRequest.ExamQuestion source) {
+    private void insertExamQuestion(UUID courseExamId, CourseContent.ExamQuestion source) {
         CourseExamQuestionEntity question = new CourseExamQuestionEntity();
         question.setId(UuidV7.next());
         question.setCourseExamId(courseExamId);
@@ -328,7 +329,7 @@ public class CourseService {
         mapper.insertExamQuestion(question);
     }
 
-    private void insertSurvey(UUID courseId, CourseSourceRequest.Survey source) {
+    private void insertSurvey(UUID courseId, CourseContent.Survey source) {
         CourseSurveyEntity survey = new CourseSurveyEntity();
         survey.setId(UuidV7.next());
         survey.setCourseId(courseId);
@@ -339,7 +340,7 @@ public class CourseService {
         source.getQuestions().forEach(question -> insertSurveyQuestion(survey.getId(), question));
     }
 
-    private void insertSurveyQuestion(UUID courseSurveyId, CourseSourceRequest.SurveyQuestion source) {
+    private void insertSurveyQuestion(UUID courseSurveyId, CourseContent.SurveyQuestion source) {
         CourseSurveyQuestionEntity question = new CourseSurveyQuestionEntity();
         question.setId(UuidV7.next());
         question.setCourseSurveyId(courseSurveyId);

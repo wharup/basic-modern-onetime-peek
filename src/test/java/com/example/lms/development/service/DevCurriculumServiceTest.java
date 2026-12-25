@@ -99,8 +99,8 @@ import jakarta.validation.ConstraintViolationException;
  * 정렬하는지는 {@code DevCurriculumMapperTest}가, 문항의 유형별 규칙의 세부는 {@code QuestionValidatorTest}가 확인한다. 권한
  * 확인과 검증도 실제로 동작한다({@link ServiceTestConfig}).
  */
-@SpringJUnitConfig({ServiceTestConfig.class, DevCurriculumService.class, CourseDevProjectAccessChecker.class,
-        ErrorMessages.class, DevCurriculumServiceTest.Config.class})
+@SpringJUnitConfig({ServiceTestConfig.class, DevCurriculumService.class, DevCurriculumImportValidator.class,
+        CourseDevProjectAccessChecker.class, ErrorMessages.class, DevCurriculumServiceTest.Config.class})
 class DevCurriculumServiceTest {
 
     /** 가져오기의 행별 오류의 문장은 실제 메시지 파일에서 읽는다. */

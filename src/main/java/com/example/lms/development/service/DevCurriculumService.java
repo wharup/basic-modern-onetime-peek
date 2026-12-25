@@ -95,6 +95,7 @@ public class DevCurriculumService {
     private final DevCurriculumMapper curriculumMapper;
     private final CourseDevProjectMapper projectMapper;
     private final CourseDevProjectAccessChecker accessChecker;
+    private final DevCurriculumImportValidator importValidator;
     private final ErrorMessages errorMessages;
 
     /** 정답을 포함한 전체를 정렬 순서대로 조회한다. */
@@ -107,23 +108,18 @@ public class DevCurriculumService {
             throw CourseDevProjectExceptions.notFound(courseDevProjectId);
         }
 
-        //2. 응답 생성 및 반환
-        return createResponse(project.getDevCourseId());
-    }
+        //2. 개발 커리큘럼 조회
+        UUID devCourseId = project.getDevCourseId();
+        List<DevLessonEntity> lessons = curriculumMapper.selectLessonsByDevCourseId(devCourseId);
+        List<DevAssignmentEntity> assignments = curriculumMapper.selectAssignmentsByDevCourseId(devCourseId);
+        List<DevExamEntity> exams = curriculumMapper.selectExamsByDevCourseId(devCourseId);
+        List<DevExamQuestionEntity> examQuestions = curriculumMapper.selectExamQuestionsByDevCourseId(devCourseId);
+        List<DevSurveyEntity> surveys = curriculumMapper.selectSurveysByDevCourseId(devCourseId);
+        List<DevSurveyQuestionEntity> surveyQuestions = curriculumMapper
+                .selectSurveyQuestionsByDevCourseId(devCourseId);
 
-    private DevCurriculumResponse createResponse(UUID devCourseId) {
-        DevCurriculumResponse response = new DevCurriculumResponse();
-        response.setLessons(curriculumMapper.selectLessonsByDevCourseId(devCourseId).stream()
-                .map(DevCurriculumService::toLessonResponse)
-                .toList());
-        response.setAssignments(curriculumMapper.selectAssignmentsByDevCourseId(devCourseId).stream()
-                .map(DevCurriculumService::toAssignmentResponse)
-                .toList());
-        response.setExams(toExamResponses(curriculumMapper.selectExamsByDevCourseId(devCourseId),
-                curriculumMapper.selectExamQuestionsByDevCourseId(devCourseId)));
-        response.setSurveys(toSurveyResponses(curriculumMapper.selectSurveysByDevCourseId(devCourseId),
-                curriculumMapper.selectSurveyQuestionsByDevCourseId(devCourseId)));
-        return response;
+        //3. 응답 생성 및 반환
+        return toResponse(lessons, assignments, exams, examQuestions, surveys, surveyQuestions);
     }
 
     // ---------- 차시 ----------
@@ -312,7 +308,7 @@ public class DevCurriculumService {
         for (int i = 0; i < rows.size(); i++) {
             Integer sortOrder = lessons.get(i).getSortOrder();
             List<FieldViolation> violations = new ArrayList<>(
-                    DevCurriculumImportValidator.validateLesson(rows.get(i), lessons.get(i)));
+                    importValidator.validateLesson(rows.get(i), lessons.get(i)));
             if (!hasSortOrderViolation(violations) && (!sortOrders.add(sortOrder)
                     || curriculumMapper.existsLessonBySortOrder(devCourseId, sortOrder, null))) {
                 violations.add(DevCurriculumImportValidator.duplicateSortOrder(sortOrder));
@@ -781,7 +777,7 @@ public class DevCurriculumService {
         for (int i = 0; i < rows.size(); i++) {
             Integer sortOrder = questions.get(i).getSortOrder();
             List<FieldViolation> violations = new ArrayList<>(
-                    DevCurriculumImportValidator.validateExamQuestion(rows.get(i), questions.get(i)));
+                    importValidator.validateExamQuestion(rows.get(i), questions.get(i)));
             if (!hasSortOrderViolation(violations) && (!sortOrders.add(sortOrder)
                     || curriculumMapper.existsExamQuestionBySortOrder(devExamId, sortOrder, null))) {
                 violations.add(DevCurriculumImportValidator.duplicateSortOrder(sortOrder));
@@ -979,9 +975,20 @@ public class DevCurriculumService {
         if (!accessChecker.canRead(project)) {
             throw CourseDevProjectExceptions.notFound(courseDevProjectId);
         }
-        DevCurriculumResponse curriculum = createResponse(project.getDevCourseId());
 
-        //2. 파일 생성 및 반환
+        //2. 개발 커리큘럼 조회
+        UUID devCourseId = project.getDevCourseId();
+        List<DevLessonEntity> lessons = curriculumMapper.selectLessonsByDevCourseId(devCourseId);
+        List<DevAssignmentEntity> assignments = curriculumMapper.selectAssignmentsByDevCourseId(devCourseId);
+        List<DevExamEntity> exams = curriculumMapper.selectExamsByDevCourseId(devCourseId);
+        List<DevExamQuestionEntity> examQuestions = curriculumMapper.selectExamQuestionsByDevCourseId(devCourseId);
+        List<DevSurveyEntity> surveys = curriculumMapper.selectSurveysByDevCourseId(devCourseId);
+        List<DevSurveyQuestionEntity> surveyQuestions = curriculumMapper
+                .selectSurveyQuestionsByDevCourseId(devCourseId);
+
+        //3. 파일 생성 및 반환
+        DevCurriculumResponse curriculum = toResponse(lessons, assignments, exams, examQuestions, surveys,
+                surveyQuestions);
         return CsvUtil.toExportFile(request.getFormat(), "dev-curriculum-" + project.getCourseCode(), EXPORT_HEADER,
                 toExportRows(curriculum));
     }
@@ -1082,6 +1089,18 @@ public class DevCurriculumService {
         error.setReason(errorMessages.fieldError(violation.field(), violation.value(), violation.reason(),
                 violation.params()).getReason());
         return error;
+    }
+
+    private static DevCurriculumResponse toResponse(List<DevLessonEntity> lessons,
+            List<DevAssignmentEntity> assignments, List<DevExamEntity> exams,
+            List<DevExamQuestionEntity> examQuestions, List<DevSurveyEntity> surveys,
+            List<DevSurveyQuestionEntity> surveyQuestions) {
+        DevCurriculumResponse response = new DevCurriculumResponse();
+        response.setLessons(lessons.stream().map(DevCurriculumService::toLessonResponse).toList());
+        response.setAssignments(assignments.stream().map(DevCurriculumService::toAssignmentResponse).toList());
+        response.setExams(toExamResponses(exams, examQuestions));
+        response.setSurveys(toSurveyResponses(surveys, surveyQuestions));
+        return response;
     }
 
     private static DevLessonResponse toLessonResponse(DevLessonEntity lesson) {

@@ -23,13 +23,13 @@ import com.example.lms.course.repository.dto.CourseStatus;
 import com.example.lms.course.service.CourseChecker;
 import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseAssignmentResponse;
+import com.example.lms.course.service.dto.CourseContent;
 import com.example.lms.course.service.dto.CourseExamQuestionResponse;
 import com.example.lms.course.service.dto.CourseExamResponse;
 import com.example.lms.course.service.dto.CourseLessonResponse;
 import com.example.lms.course.service.dto.CoursePublishRequest;
 import com.example.lms.course.service.dto.CoursePublishResponse;
 import com.example.lms.course.service.dto.CourseResponse;
-import com.example.lms.course.service.dto.CourseSourceRequest;
 import com.example.lms.course.service.dto.CourseSurveyQuestionResponse;
 import com.example.lms.course.service.dto.CourseSurveyResponse;
 import com.example.lms.development.common.CourseDevProjectExceptions;
@@ -51,6 +51,7 @@ import com.example.lms.development.service.dto.CourseDevProjectApproveRequest;
 import com.example.lms.development.service.dto.CourseDevProjectAssignRequest;
 import com.example.lms.development.service.dto.CourseDevProjectAssigneeResponse;
 import com.example.lms.development.service.dto.CourseDevProjectCreateRequest;
+import com.example.lms.development.service.dto.CourseDevProjectPublishRequest;
 import com.example.lms.development.service.dto.CourseDevProjectRejectRequest;
 import com.example.lms.development.service.dto.CourseDevProjectResponse;
 import com.example.lms.development.service.dto.CourseDevProjectReviewResponse;
@@ -591,7 +592,7 @@ public class CourseDevProjectService {
      */
     @RequirePermission(CoursePermissions.PUBLISH)
     public CoursePublishResponse publishCourse(@NotNull UUID courseDevProjectId,
-            @Valid CoursePublishRequest request) {
+            @Valid CourseDevProjectPublishRequest request) {
         //1. 조회 및 접근 제어
         CourseDevProjectEntity project = findProjectOrThrow(courseDevProjectId);
         if (!accessChecker.canWrite(project)) {
@@ -604,95 +605,105 @@ public class CourseDevProjectService {
         }
 
         //3. 과정 등록
-        return courseService.publish(createCourseSource(project), request);
+        return courseService.publish(createPublishRequest(project, request));
     }
 
-    private CourseSourceRequest createCourseSource(CourseDevProjectEntity project) {
+    private CoursePublishRequest createPublishRequest(CourseDevProjectEntity project,
+            CourseDevProjectPublishRequest request) {
+        CoursePublishRequest publishRequest = new CoursePublishRequest();
+        publishRequest.setCourseDevProjectId(project.getId());
+        publishRequest.setTargetCourseId(project.getTargetCourseId());
+        publishRequest.setDefaultMinProgressRate(request.getDefaultMinProgressRate());
+        publishRequest.setDeprecatePrevious(request.isDeprecatePrevious());
+        publishRequest.setContent(createContent(project));
+        return publishRequest;
+    }
+
+    /** 개발과정과 개발 커리큘럼의 모든 항목을 조회해 담는다. */
+    private CourseContent createContent(CourseDevProjectEntity project) {
         UUID devCourseId = project.getDevCourseId();
         Map<UUID, List<DevExamQuestionEntity>> questionsByExamId = findExamQuestions(devCourseId);
         Map<UUID, List<DevSurveyQuestionEntity>> questionsBySurveyId = findSurveyQuestions(devCourseId);
 
-        CourseSourceRequest source = new CourseSourceRequest();
-        source.setCourseDevProjectId(project.getId());
-        source.setTargetCourseId(project.getTargetCourseId());
-        source.setCode(project.getCourseCode());
-        source.setTitle(project.getCourseTitle());
-        source.setObjective(project.getCourseObjective());
-        source.setDescription(project.getCourseDescription());
-        source.setLessons(curriculumMapper.selectLessonsByDevCourseId(devCourseId).stream()
-                .map(CourseDevProjectService::toLessonSource)
+        CourseContent content = new CourseContent();
+        content.setCode(project.getCourseCode());
+        content.setTitle(project.getCourseTitle());
+        content.setObjective(project.getCourseObjective());
+        content.setDescription(project.getCourseDescription());
+        content.setLessons(curriculumMapper.selectLessonsByDevCourseId(devCourseId).stream()
+                .map(CourseDevProjectService::toLessonContent)
                 .toList());
-        source.setAssignments(curriculumMapper.selectAssignmentsByDevCourseId(devCourseId).stream()
-                .map(CourseDevProjectService::toAssignmentSource)
+        content.setAssignments(curriculumMapper.selectAssignmentsByDevCourseId(devCourseId).stream()
+                .map(CourseDevProjectService::toAssignmentContent)
                 .toList());
-        source.setExams(curriculumMapper.selectExamsByDevCourseId(devCourseId).stream()
-                .map(exam -> toExamSource(exam, questionsByExamId.getOrDefault(exam.getId(), List.of())))
+        content.setExams(curriculumMapper.selectExamsByDevCourseId(devCourseId).stream()
+                .map(exam -> toExamContent(exam, questionsByExamId.getOrDefault(exam.getId(), List.of())))
                 .toList());
-        source.setSurveys(curriculumMapper.selectSurveysByDevCourseId(devCourseId).stream()
-                .map(survey -> toSurveySource(survey, questionsBySurveyId.getOrDefault(survey.getId(), List.of())))
+        content.setSurveys(curriculumMapper.selectSurveysByDevCourseId(devCourseId).stream()
+                .map(survey -> toSurveyContent(survey, questionsBySurveyId.getOrDefault(survey.getId(), List.of())))
                 .toList());
-        return source;
+        return content;
     }
 
-    private static CourseSourceRequest.Lesson toLessonSource(DevLessonEntity lesson) {
-        CourseSourceRequest.Lesson source = new CourseSourceRequest.Lesson();
-        source.setTitle(lesson.getTitle());
-        source.setSortOrder(lesson.getSortOrder());
-        source.setDurationSec(lesson.getDurationSec());
-        source.setContentUrl(lesson.getContentUrl());
-        return source;
+    private static CourseContent.Lesson toLessonContent(DevLessonEntity lesson) {
+        CourseContent.Lesson content = new CourseContent.Lesson();
+        content.setTitle(lesson.getTitle());
+        content.setSortOrder(lesson.getSortOrder());
+        content.setDurationSec(lesson.getDurationSec());
+        content.setContentUrl(lesson.getContentUrl());
+        return content;
     }
 
-    private static CourseSourceRequest.Assignment toAssignmentSource(DevAssignmentEntity assignment) {
-        CourseSourceRequest.Assignment source = new CourseSourceRequest.Assignment();
-        source.setTitle(assignment.getTitle());
-        source.setDescription(assignment.getDescription());
-        source.setMaxScore(assignment.getMaxScore());
-        source.setRequired(assignment.isRequired());
-        source.setSortOrder(assignment.getSortOrder());
-        return source;
+    private static CourseContent.Assignment toAssignmentContent(DevAssignmentEntity assignment) {
+        CourseContent.Assignment content = new CourseContent.Assignment();
+        content.setTitle(assignment.getTitle());
+        content.setDescription(assignment.getDescription());
+        content.setMaxScore(assignment.getMaxScore());
+        content.setRequired(assignment.isRequired());
+        content.setSortOrder(assignment.getSortOrder());
+        return content;
     }
 
-    private static CourseSourceRequest.Exam toExamSource(DevExamEntity exam, List<DevExamQuestionEntity> questions) {
-        CourseSourceRequest.Exam source = new CourseSourceRequest.Exam();
-        source.setTitle(exam.getTitle());
-        source.setTimeLimitMin(exam.getTimeLimitMin());
-        source.setPassScore(exam.getPassScore());
-        source.setMaxAttempts(exam.getMaxAttempts());
-        source.setRequired(exam.isRequired());
-        source.setSortOrder(exam.getSortOrder());
-        source.setQuestions(questions.stream().map(CourseDevProjectService::toExamQuestionSource).toList());
-        return source;
+    private static CourseContent.Exam toExamContent(DevExamEntity exam, List<DevExamQuestionEntity> questions) {
+        CourseContent.Exam content = new CourseContent.Exam();
+        content.setTitle(exam.getTitle());
+        content.setTimeLimitMin(exam.getTimeLimitMin());
+        content.setPassScore(exam.getPassScore());
+        content.setMaxAttempts(exam.getMaxAttempts());
+        content.setRequired(exam.isRequired());
+        content.setSortOrder(exam.getSortOrder());
+        content.setQuestions(questions.stream().map(CourseDevProjectService::toExamQuestionContent).toList());
+        return content;
     }
 
-    private static CourseSourceRequest.ExamQuestion toExamQuestionSource(DevExamQuestionEntity question) {
-        CourseSourceRequest.ExamQuestion source = new CourseSourceRequest.ExamQuestion();
-        source.setType(question.getType());
-        source.setQuestion(question.getQuestion());
-        source.setChoices(toChoices(question.getChoicesJson()));
-        source.setAnswer(question.getAnswer());
-        source.setPoints(question.getPoints());
-        source.setSortOrder(question.getSortOrder());
-        return source;
+    private static CourseContent.ExamQuestion toExamQuestionContent(DevExamQuestionEntity question) {
+        CourseContent.ExamQuestion content = new CourseContent.ExamQuestion();
+        content.setType(question.getType());
+        content.setQuestion(question.getQuestion());
+        content.setChoices(toChoices(question.getChoicesJson()));
+        content.setAnswer(question.getAnswer());
+        content.setPoints(question.getPoints());
+        content.setSortOrder(question.getSortOrder());
+        return content;
     }
 
-    private static CourseSourceRequest.Survey toSurveySource(DevSurveyEntity survey,
+    private static CourseContent.Survey toSurveyContent(DevSurveyEntity survey,
             List<DevSurveyQuestionEntity> questions) {
-        CourseSourceRequest.Survey source = new CourseSourceRequest.Survey();
-        source.setTitle(survey.getTitle());
-        source.setRequired(survey.isRequired());
-        source.setSortOrder(survey.getSortOrder());
-        source.setQuestions(questions.stream().map(CourseDevProjectService::toSurveyQuestionSource).toList());
-        return source;
+        CourseContent.Survey content = new CourseContent.Survey();
+        content.setTitle(survey.getTitle());
+        content.setRequired(survey.isRequired());
+        content.setSortOrder(survey.getSortOrder());
+        content.setQuestions(questions.stream().map(CourseDevProjectService::toSurveyQuestionContent).toList());
+        return content;
     }
 
-    private static CourseSourceRequest.SurveyQuestion toSurveyQuestionSource(DevSurveyQuestionEntity question) {
-        CourseSourceRequest.SurveyQuestion source = new CourseSourceRequest.SurveyQuestion();
-        source.setType(question.getType());
-        source.setQuestion(question.getQuestion());
-        source.setChoices(toChoices(question.getChoicesJson()));
-        source.setSortOrder(question.getSortOrder());
-        return source;
+    private static CourseContent.SurveyQuestion toSurveyQuestionContent(DevSurveyQuestionEntity question) {
+        CourseContent.SurveyQuestion content = new CourseContent.SurveyQuestion();
+        content.setType(question.getType());
+        content.setQuestion(question.getQuestion());
+        content.setChoices(toChoices(question.getChoicesJson()));
+        content.setSortOrder(question.getSortOrder());
+        return content;
     }
 
     private CourseDevProjectEntity findProjectOrThrow(UUID courseDevProjectId) {

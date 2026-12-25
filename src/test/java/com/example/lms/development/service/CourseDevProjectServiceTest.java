@@ -52,13 +52,13 @@ import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.course.service.CourseChecker;
 import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseAssignmentResponse;
+import com.example.lms.course.service.dto.CourseContent;
 import com.example.lms.course.service.dto.CourseExamQuestionResponse;
 import com.example.lms.course.service.dto.CourseExamResponse;
 import com.example.lms.course.service.dto.CourseLessonResponse;
 import com.example.lms.course.service.dto.CoursePublishRequest;
 import com.example.lms.course.service.dto.CoursePublishResponse;
 import com.example.lms.course.service.dto.CourseResponse;
-import com.example.lms.course.service.dto.CourseSourceRequest;
 import com.example.lms.course.service.dto.CourseSurveyQuestionResponse;
 import com.example.lms.course.service.dto.CourseSurveyResponse;
 import com.example.lms.development.common.DevProjectPermissions;
@@ -78,6 +78,7 @@ import com.example.lms.development.repository.dto.DevSurveyQuestionEntity;
 import com.example.lms.development.service.dto.CourseDevProjectApproveRequest;
 import com.example.lms.development.service.dto.CourseDevProjectAssignRequest;
 import com.example.lms.development.service.dto.CourseDevProjectCreateRequest;
+import com.example.lms.development.service.dto.CourseDevProjectPublishRequest;
 import com.example.lms.development.service.dto.CourseDevProjectRejectRequest;
 import com.example.lms.development.service.dto.CourseDevProjectResponse;
 import com.example.lms.development.service.dto.CourseDevProjectReviewResponse;
@@ -154,7 +155,7 @@ class CourseDevProjectServiceTest {
         assertInvalid(() -> courseDevProjectService.approve(null, new CourseDevProjectApproveRequest()),
                 "approve.courseDevProjectId");
         assertInvalid(() -> courseDevProjectService.reject(null, rejectRequest("사유")), "reject.courseDevProjectId");
-        assertInvalid(() -> courseDevProjectService.publishCourse(null, new CoursePublishRequest()),
+        assertInvalid(() -> courseDevProjectService.publishCourse(null, new CourseDevProjectPublishRequest()),
                 "publishCourse.courseDevProjectId");
     }
 
@@ -1480,23 +1481,26 @@ class CourseDevProjectServiceTest {
             //1. 개정 프로젝트와 등록 옵션, 과정의 Service가 반환할 응답 준비
             CourseDevProjectEntity project = project(DevProjectStatus.APPROVED);
             project.setTargetCourseId(UUID.randomUUID());
-            CoursePublishRequest request = new CoursePublishRequest();
+            CourseDevProjectPublishRequest request = new CourseDevProjectPublishRequest();
             request.setDefaultMinProgressRate(new BigDecimal("70"));
             request.setDeprecatePrevious(true);
             CoursePublishResponse published = new CoursePublishResponse();
-            when(courseService.publish(any(), any())).thenReturn(published);
+            when(courseService.publish(any())).thenReturn(published);
 
             //2. 과정의 Service가 반환한 응답을 그대로 반환하는지 확인
             assertThat(courseDevProjectService.publishCourse(project.getId(), request)).isSameAs(published);
 
             //3. 프로젝트의 ID, 개정 대상, 개발과정의 값과 등록 옵션을 넘겼는지 확인
-            CourseSourceRequest source = publishedSource(request);
-            assertThat(source.getCourseDevProjectId()).isEqualTo(project.getId());
-            assertThat(source.getTargetCourseId()).isEqualTo(project.getTargetCourseId());
-            assertThat(source.getCode()).isEqualTo("SPRING_BASIC");
-            assertThat(source.getTitle()).isEqualTo("스프링 기초");
-            assertThat(source.getObjective()).isEqualTo("교육 목표");
-            assertThat(source.getDescription()).isEqualTo("설명");
+            CoursePublishRequest passed = passedRequest();
+            assertThat(passed.getCourseDevProjectId()).isEqualTo(project.getId());
+            assertThat(passed.getTargetCourseId()).isEqualTo(project.getTargetCourseId());
+            assertThat(passed.getDefaultMinProgressRate()).isEqualTo(new BigDecimal("70"));
+            assertThat(passed.isDeprecatePrevious()).isTrue();
+            CourseContent content = passed.getContent();
+            assertThat(content.getCode()).isEqualTo("SPRING_BASIC");
+            assertThat(content.getTitle()).isEqualTo("스프링 기초");
+            assertThat(content.getObjective()).isEqualTo("교육 목표");
+            assertThat(content.getDescription()).isEqualTo("설명");
 
             //4. 프로젝트는 변경하지 않았는지 확인
             verify(projectMapper, never()).update(any(), any());
@@ -1543,52 +1547,66 @@ class CourseDevProjectServiceTest {
                     .thenReturn(List.of(choice, question(survey, SurveyQuestionType.TEXT, null)));
 
             //2. 과정 등록
-            CoursePublishRequest request = new CoursePublishRequest();
-            courseDevProjectService.publishCourse(project.getId(), request);
-            CourseSourceRequest source = publishedSource(request);
+            courseDevProjectService.publishCourse(project.getId(), new CourseDevProjectPublishRequest());
+            CourseContent content = passedRequest().getContent();
 
             //3. 차시와 과제의 값을 넘겼는지 확인
-            assertThat(source.getLessons())
-                    .extracting(CourseSourceRequest.Lesson::getTitle, CourseSourceRequest.Lesson::getSortOrder,
-                            CourseSourceRequest.Lesson::getDurationSec, CourseSourceRequest.Lesson::getContentUrl)
+            assertThat(content.getLessons())
+                    .extracting(CourseContent.Lesson::getTitle, CourseContent.Lesson::getSortOrder,
+                            CourseContent.Lesson::getDurationSec, CourseContent.Lesson::getContentUrl)
                     .containsExactly(tuple("1강", 3, 600, "https://cdn.example.com/1.mp4"));
-            assertThat(source.getAssignments())
-                    .extracting(CourseSourceRequest.Assignment::getTitle,
-                            CourseSourceRequest.Assignment::getDescription,
-                            CourseSourceRequest.Assignment::getMaxScore, CourseSourceRequest.Assignment::isRequired,
-                            CourseSourceRequest.Assignment::getSortOrder)
+            assertThat(content.getAssignments())
+                    .extracting(CourseContent.Assignment::getTitle,
+                            CourseContent.Assignment::getDescription,
+                            CourseContent.Assignment::getMaxScore, CourseContent.Assignment::isRequired,
+                            CourseContent.Assignment::getSortOrder)
                     .containsExactly(tuple("과제", "과제 설명", 50, false, 4));
 
             //4. 시험마다 자기 문항을 넘겼는지 확인
-            assertThat(source.getExams())
-                    .extracting(CourseSourceRequest.Exam::getTitle, CourseSourceRequest.Exam::getTimeLimitMin,
-                            CourseSourceRequest.Exam::getPassScore, CourseSourceRequest.Exam::getMaxAttempts,
-                            CourseSourceRequest.Exam::isRequired, CourseSourceRequest.Exam::getSortOrder)
+            assertThat(content.getExams())
+                    .extracting(CourseContent.Exam::getTitle, CourseContent.Exam::getTimeLimitMin,
+                            CourseContent.Exam::getPassScore, CourseContent.Exam::getMaxAttempts,
+                            CourseContent.Exam::isRequired, CourseContent.Exam::getSortOrder)
                     .contains(tuple("시험", 30, 60, 3, false, 5));
-            assertThat(source.getExams().get(0).getQuestions())
-                    .extracting(CourseSourceRequest.ExamQuestion::getType,
-                            CourseSourceRequest.ExamQuestion::getQuestion,
-                            CourseSourceRequest.ExamQuestion::getChoices, CourseSourceRequest.ExamQuestion::getAnswer,
-                            CourseSourceRequest.ExamQuestion::getPoints,
-                            CourseSourceRequest.ExamQuestion::getSortOrder)
+            assertThat(content.getExams().get(0).getQuestions())
+                    .extracting(CourseContent.ExamQuestion::getType,
+                            CourseContent.ExamQuestion::getQuestion,
+                            CourseContent.ExamQuestion::getChoices, CourseContent.ExamQuestion::getAnswer,
+                            CourseContent.ExamQuestion::getPoints,
+                            CourseContent.ExamQuestion::getSortOrder)
                     .containsExactly(tuple(QuestionType.MULTIPLE, "문항", List.of("가", "나"), "2", 10, 6));
-            assertThat(source.getExams().get(1).getQuestions())
-                    .extracting(CourseSourceRequest.ExamQuestion::getType,
-                            CourseSourceRequest.ExamQuestion::getChoices, CourseSourceRequest.ExamQuestion::getAnswer)
+            assertThat(content.getExams().get(1).getQuestions())
+                    .extracting(CourseContent.ExamQuestion::getType,
+                            CourseContent.ExamQuestion::getChoices, CourseContent.ExamQuestion::getAnswer)
                     .containsExactly(tuple(QuestionType.ESSAY, null, null));
 
             //5. 설문과 문항의 값을 넘겼는지 확인
-            assertThat(source.getSurveys())
-                    .extracting(CourseSourceRequest.Survey::getTitle, CourseSourceRequest.Survey::isRequired,
-                            CourseSourceRequest.Survey::getSortOrder)
+            assertThat(content.getSurveys())
+                    .extracting(CourseContent.Survey::getTitle, CourseContent.Survey::isRequired,
+                            CourseContent.Survey::getSortOrder)
                     .containsExactly(tuple("설문", true, 7));
-            assertThat(source.getSurveys().get(0).getQuestions())
-                    .extracting(CourseSourceRequest.SurveyQuestion::getType,
-                            CourseSourceRequest.SurveyQuestion::getQuestion,
-                            CourseSourceRequest.SurveyQuestion::getChoices,
-                            CourseSourceRequest.SurveyQuestion::getSortOrder)
+            assertThat(content.getSurveys().get(0).getQuestions())
+                    .extracting(CourseContent.SurveyQuestion::getType,
+                            CourseContent.SurveyQuestion::getQuestion,
+                            CourseContent.SurveyQuestion::getChoices,
+                            CourseContent.SurveyQuestion::getSortOrder)
                     .containsExactly(tuple(SurveyQuestionType.CHOICE, "문항", List.of("예", "아니오"), 8),
                             tuple(SurveyQuestionType.TEXT, "문항", null, 0));
+        }
+
+        @Test
+        void 기본_최소_진도율이_0에서_100을_벗어나면_등록할_수_없다() {
+            //1. -1과 101이면 입력 오류를 반환하는지 확인
+            UUID projectId = project(DevProjectStatus.APPROVED).getId();
+            for (String rate : List.of("-1", "101")) {
+                CourseDevProjectPublishRequest request = new CourseDevProjectPublishRequest();
+                request.setDefaultMinProgressRate(new BigDecimal(rate));
+                assertInvalid(() -> courseDevProjectService.publishCourse(projectId, request),
+                        "publishCourse.request.defaultMinProgressRate");
+            }
+
+            //2. 과정을 등록하지 않았는지 확인
+            verifyNoInteractions(courseService);
         }
 
         @Test
@@ -1598,7 +1616,7 @@ class CourseDevProjectServiceTest {
                     DevProjectStatus.REVIEWING, DevProjectStatus.REJECTED)) {
                 UUID projectId = project(status).getId();
                 assertInvalidState(
-                        () -> courseDevProjectService.publishCourse(projectId, new CoursePublishRequest()), projectId);
+                        () -> courseDevProjectService.publishCourse(projectId, new CourseDevProjectPublishRequest()), projectId);
             }
 
             //2. 과정을 등록하지 않았는지 확인
@@ -1609,7 +1627,7 @@ class CourseDevProjectServiceTest {
         void 없거나_담당하지_않는_프로젝트는_404이다() {
             //1. 없는 프로젝트와 접근 범위 밖의 프로젝트가 동일한 404인지 확인
             assertOutOfScope(
-                    projectId -> courseDevProjectService.publishCourse(projectId, new CoursePublishRequest()));
+                    projectId -> courseDevProjectService.publishCourse(projectId, new CourseDevProjectPublishRequest()));
             verifyNoInteractions(courseService);
         }
 
@@ -1620,17 +1638,15 @@ class CourseDevProjectServiceTest {
             loginWithout(CoursePermissions.PUBLISH);
 
             //2. 등록하면 403인지 확인
-            assertForbidden(() -> courseDevProjectService.publishCourse(projectId, new CoursePublishRequest()),
+            assertForbidden(() -> courseDevProjectService.publishCourse(projectId, new CourseDevProjectPublishRequest()),
                     CoursePermissions.PUBLISH);
         }
 
-        /** 과정의 Service에 등록 옵션과 함께 넘긴 등록 내용 */
-        private CourseSourceRequest publishedSource(CoursePublishRequest request) {
-            ArgumentCaptor<CourseSourceRequest> source = ArgumentCaptor.forClass(CourseSourceRequest.class);
-            ArgumentCaptor<CoursePublishRequest> options = ArgumentCaptor.forClass(CoursePublishRequest.class);
-            verify(courseService).publish(source.capture(), options.capture());
-            assertThat(options.getValue()).isSameAs(request);
-            return source.getValue();
+        /** 과정의 Service에 넘긴 과정 등록 요청 */
+        private CoursePublishRequest passedRequest() {
+            ArgumentCaptor<CoursePublishRequest> captor = ArgumentCaptor.forClass(CoursePublishRequest.class);
+            verify(courseService).publish(captor.capture());
+            return captor.getValue();
         }
     }
 

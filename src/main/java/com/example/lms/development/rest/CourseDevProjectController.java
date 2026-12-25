@@ -16,12 +16,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.example.lms.common.error.ErrorResponse;
 import com.example.lms.common.paging.PageResponse;
-import com.example.lms.course.service.dto.CoursePublishRequest;
 import com.example.lms.course.service.dto.CoursePublishResponse;
 import com.example.lms.development.service.CourseDevProjectService;
 import com.example.lms.development.service.dto.CourseDevProjectApproveRequest;
 import com.example.lms.development.service.dto.CourseDevProjectAssignRequest;
 import com.example.lms.development.service.dto.CourseDevProjectCreateRequest;
+import com.example.lms.development.service.dto.CourseDevProjectPublishRequest;
 import com.example.lms.development.service.dto.CourseDevProjectRejectRequest;
 import com.example.lms.development.service.dto.CourseDevProjectResponse;
 import com.example.lms.development.service.dto.CourseDevProjectReviewResponse;
@@ -162,7 +162,7 @@ public class CourseDevProjectController {
     @ResponseStatus(HttpStatus.CREATED)
     public CoursePublishResponse publishCourse(
             @Parameter(description = "프로젝트 ID") @PathVariable UUID courseDevProjectId,
-            @RequestBody CoursePublishRequest request) {
+            @RequestBody CourseDevProjectPublishRequest request) {
         return courseDevProjectService.publishCourse(courseDevProjectId, request);
     }
 }

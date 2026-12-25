@@ -55,6 +55,7 @@ import com.example.lms.course.repository.dto.CourseSurveyQuestionEntity;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.course.service.dto.CourseAssignmentResponse;
+import com.example.lms.course.service.dto.CourseContent;
 import com.example.lms.course.service.dto.CourseCountsResponse;
 import com.example.lms.course.service.dto.CourseExamQuestionResponse;
 import com.example.lms.course.service.dto.CourseExamResponse;
@@ -65,7 +66,6 @@ import com.example.lms.course.service.dto.CoursePublishResponse;
 import com.example.lms.course.service.dto.CourseResponse;
 import com.example.lms.course.service.dto.CourseSearchRequest;
 import com.example.lms.course.service.dto.CourseSort;
-import com.example.lms.course.service.dto.CourseSourceRequest;
 import com.example.lms.course.service.dto.CourseSurveyQuestionResponse;
 import com.example.lms.course.service.dto.CourseSurveyResponse;
 import com.example.lms.course.service.dto.CourseUpdateRequest;
@@ -450,12 +450,12 @@ class CourseServiceTest {
 
         @Test
         void 신규_프로젝트를_등록하면_버전_1의_사용_중인_과정이_생성된다() {
-            //1. 신규 프로젝트의 등록 내용 준비
-            CourseSourceRequest source = source();
+            //1. 신규 프로젝트의 등록 요청 준비
+            CoursePublishRequest request = publishRequest();
 
             //2. 등록
             Instant before = Instant.now();
-            CoursePublishResponse response = courseService.publish(source, new CoursePublishRequest());
+            CoursePublishResponse response = courseService.publish(request);
 
             //3. 새 ID를 가진 버전 1의 ACTIVE 과정으로 저장했는지 확인
             CourseEntity saved = savedCourse();
@@ -464,7 +464,7 @@ class CourseServiceTest {
             assertThat(saved.getStatus()).isEqualTo(CourseStatus.ACTIVE);
 
             //4. 프로젝트의 내용과 등록자, 서로 같은 등록 일시, 생성 일시, 수정 일시를 저장했는지 확인
-            assertThat(saved.getSourceProjectId()).isEqualTo(source.getCourseDevProjectId());
+            assertThat(saved.getSourceProjectId()).isEqualTo(request.getCourseDevProjectId());
             assertThat(saved.getCode()).isEqualTo("SPRING_BASIC");
             assertThat(saved.getTitle()).isEqualTo("스프링 기초");
             assertThat(saved.getObjective()).isEqualTo("교육 목표");
@@ -486,23 +486,23 @@ class CourseServiceTest {
         @Test
         void 차시와_과제를_복제한다() {
             //1. 차시와 과제가 있는 등록 내용 준비
-            CourseSourceRequest source = source();
-            CourseSourceRequest.Lesson lesson = new CourseSourceRequest.Lesson();
+            CoursePublishRequest request = publishRequest();
+            CourseContent.Lesson lesson = new CourseContent.Lesson();
             lesson.setTitle("1강");
             lesson.setSortOrder(3);
             lesson.setDurationSec(600);
             lesson.setContentUrl("https://cdn.example.com/1.mp4");
-            source.setLessons(List.of(lesson));
-            CourseSourceRequest.Assignment assignment = new CourseSourceRequest.Assignment();
+            request.getContent().setLessons(List.of(lesson));
+            CourseContent.Assignment assignment = new CourseContent.Assignment();
             assignment.setTitle("과제 1");
             assignment.setDescription("과제 설명");
             assignment.setMaxScore(50);
             assignment.setRequired(true);
             assignment.setSortOrder(2);
-            source.setAssignments(List.of(assignment));
+            request.getContent().setAssignments(List.of(assignment));
 
             //2. 등록
-            UUID courseId = courseService.publish(source, new CoursePublishRequest()).getId();
+            UUID courseId = courseService.publish(request).getId();
 
             //3. 차시의 모든 값을 새 과정의 차시로 저장했는지 확인
             ArgumentCaptor<CourseLessonEntity> savedLesson = ArgumentCaptor.forClass(CourseLessonEntity.class);
@@ -524,14 +524,14 @@ class CourseServiceTest {
         @Test
         void 시험과_문항을_복제한다() {
             //1. 문항이 하나씩 있는 시험 두 개 준비
-            CourseSourceRequest source = source();
-            CourseSourceRequest.Exam midterm = sourceExam(sourceQuestion(QuestionType.MULTIPLE, List.of("가", "나"), "2"));
-            CourseSourceRequest.Exam finalExam = sourceExam(sourceQuestion(QuestionType.SHORT, null, "자바"));
+            CoursePublishRequest request = publishRequest();
+            CourseContent.Exam midterm = contentExam(contentQuestion(QuestionType.MULTIPLE, List.of("가", "나"), "2"));
+            CourseContent.Exam finalExam = contentExam(contentQuestion(QuestionType.SHORT, null, "자바"));
             finalExam.setTitle("기말 시험");
-            source.setExams(List.of(midterm, finalExam));
+            request.getContent().setExams(List.of(midterm, finalExam));
 
             //2. 등록
-            UUID courseId = courseService.publish(source, new CoursePublishRequest()).getId();
+            UUID courseId = courseService.publish(request).getId();
 
             //3. 시험의 모든 값을 새 과정의 시험으로 저장했는지 확인
             ArgumentCaptor<CourseExamEntity> exams = ArgumentCaptor.forClass(CourseExamEntity.class);
@@ -563,14 +563,14 @@ class CourseServiceTest {
         @Test
         void 설문과_문항을_복제한다() {
             //1. 선택형과 평점 문항이 있는 설문 준비
-            CourseSourceRequest source = source();
-            CourseSourceRequest.Survey survey = sourceSurvey(
-                    sourceQuestion(SurveyQuestionType.CHOICE, List.of("예", "아니오")),
-                    sourceQuestion(SurveyQuestionType.RATING, null));
-            source.setSurveys(List.of(survey));
+            CoursePublishRequest request = publishRequest();
+            CourseContent.Survey survey = contentSurvey(
+                    contentQuestion(SurveyQuestionType.CHOICE, List.of("예", "아니오")),
+                    contentQuestion(SurveyQuestionType.RATING, null));
+            request.getContent().setSurveys(List.of(survey));
 
             //2. 등록
-            UUID courseId = courseService.publish(source, new CoursePublishRequest()).getId();
+            UUID courseId = courseService.publish(request).getId();
 
             //3. 설문의 모든 값을 새 과정의 설문으로 저장했는지 확인
             ArgumentCaptor<CourseSurveyEntity> savedSurvey = ArgumentCaptor.forClass(CourseSurveyEntity.class);
@@ -599,16 +599,16 @@ class CourseServiceTest {
         void 종류별_복제_건수를_반환한다() {
             //1. 종류마다 건수가 다른 등록 내용 준비
             // 차시 3, 과제 1, 시험 2, 시험 문항 3, 설문 1, 설문 문항 2
-            CourseSourceRequest source = source();
-            source.setLessons(Collections.nCopies(3, new CourseSourceRequest.Lesson()));
-            source.setAssignments(List.of(new CourseSourceRequest.Assignment()));
-            CourseSourceRequest.ExamQuestion question = sourceQuestion(QuestionType.ESSAY, null, null);
-            source.setExams(List.of(sourceExam(question, question), sourceExam(question)));
-            CourseSourceRequest.SurveyQuestion surveyQuestion = sourceQuestion(SurveyQuestionType.TEXT, null);
-            source.setSurveys(List.of(sourceSurvey(surveyQuestion, surveyQuestion)));
+            CoursePublishRequest request = publishRequest();
+            request.getContent().setLessons(Collections.nCopies(3, new CourseContent.Lesson()));
+            request.getContent().setAssignments(List.of(new CourseContent.Assignment()));
+            CourseContent.ExamQuestion question = contentQuestion(QuestionType.ESSAY, null, null);
+            request.getContent().setExams(List.of(contentExam(question, question), contentExam(question)));
+            CourseContent.SurveyQuestion surveyQuestion = contentQuestion(SurveyQuestionType.TEXT, null);
+            request.getContent().setSurveys(List.of(contentSurvey(surveyQuestion, surveyQuestion)));
 
             //2. 등록
-            CourseCountsResponse counts = courseService.publish(source, new CoursePublishRequest()).getCounts();
+            CourseCountsResponse counts = courseService.publish(request).getCounts();
 
             //3. 종류별 건수가 담겼는지 확인
             assertThat(counts.getLessons()).isEqualTo(3);
@@ -622,7 +622,7 @@ class CourseServiceTest {
         @Test
         void 항목이_없는_종류는_0건으로_등록한다() {
             //1. 표준 구성이 없는 내용으로 등록
-            CourseCountsResponse counts = courseService.publish(source(), new CoursePublishRequest()).getCounts();
+            CourseCountsResponse counts = courseService.publish(publishRequest()).getCounts();
 
             //2. 모두 0건인지 확인
             assertThat(counts).isEqualTo(new CourseCountsResponse());
@@ -631,7 +631,7 @@ class CourseServiceTest {
         @Test
         void 기본_최소_진도율이_누락된_경우_80으로_저장한다() {
             //1. 기본 최소 진도율 없이 등록
-            courseService.publish(source(), new CoursePublishRequest());
+            courseService.publish(publishRequest());
 
             //2. 80으로 저장했는지 확인
             assertThat(savedCourse().getDefaultMinProgressRate()).isEqualByComparingTo("80");
@@ -641,7 +641,7 @@ class CourseServiceTest {
         void 지정한_기본_최소_진도율로_저장한다() {
             //1. 0과 100을 지정하여 등록
             for (String rate : List.of("0", "100")) {
-                courseService.publish(source(), publishRequest(rate));
+                courseService.publish(publishRequest(rate));
             }
 
             //2. 지정한 값으로 저장했는지 확인
@@ -656,11 +656,11 @@ class CourseServiceTest {
         @Test
         void 개정_프로젝트를_등록하면_가장_큰_버전의_다음_버전으로_생성된다() {
             //1. 같은 코드의 가장 큰 버전이 2인 개정 대상 과정 준비
-            CourseSourceRequest source = revisionSource(course(CourseStatus.ACTIVE));
+            CoursePublishRequest request = revisionRequest(course(CourseStatus.ACTIVE));
             when(courseMapper.selectMaxVersionNoByCode("SPRING_BASIC")).thenReturn(2);
 
             //2. 등록
-            CoursePublishResponse response = courseService.publish(source, new CoursePublishRequest());
+            CoursePublishResponse response = courseService.publish(request);
 
             //3. 버전 3으로 저장했는지 확인
             assertThat(savedCourse().getVersionNo()).isEqualTo(3);
@@ -677,7 +677,7 @@ class CourseServiceTest {
                     .thenReturn(List.of(version1, version2));
 
             //2. 이전 버전의 사용 중단을 요청하며 등록
-            CoursePublishResponse response = courseService.publish(revisionSource(version2), deprecatePreviousRequest());
+            CoursePublishResponse response = courseService.publish(deprecatePrevious(revisionRequest(version2)));
 
             //3. 이전 버전을 모두 사용 중단한 뒤 새 과정을 저장했는지 확인
             // 순서가 뒤바뀌면 새 과정도 사용 중단된다
@@ -700,7 +700,7 @@ class CourseServiceTest {
                     .thenReturn(List.of(previous));
 
             //2. 이전 버전의 사용 중단을 요청하지 않고 등록
-            courseService.publish(revisionSource(previous), new CoursePublishRequest());
+            courseService.publish(revisionRequest(previous));
 
             //3. 이전 버전을 변경하지 않았는지 확인
             assertThat(previous.getStatus()).isEqualTo(CourseStatus.ACTIVE);
@@ -716,7 +716,7 @@ class CourseServiceTest {
             when(courseMapper.update(any(), any())).thenReturn(0);
 
             //2. 오류 없이 등록되는지 확인
-            courseService.publish(revisionSource(previous), deprecatePreviousRequest());
+            courseService.publish(deprecatePrevious(revisionRequest(previous)));
             verify(courseMapper).insert(any());
         }
 
@@ -725,12 +725,12 @@ class CourseServiceTest {
         @Test
         void 이미_과정을_등록한_프로젝트는_다시_등록할_수_없다() {
             //1. 이미 과정을 등록한 프로젝트 준비
-            CourseSourceRequest source = source();
-            when(courseMapper.existsBySourceProjectId(source.getCourseDevProjectId())).thenReturn(true);
+            CoursePublishRequest request = publishRequest();
+            when(courseMapper.existsBySourceProjectId(request.getCourseDevProjectId())).thenReturn(true);
 
             //2. 다시 등록하면 400이고 프로젝트 ID가 details에 있는지 확인
-            assertInvalidState(() -> courseService.publish(source, deprecatePreviousRequest()), "courseDevProjectId",
-                    source.getCourseDevProjectId());
+            assertInvalidState(() -> courseService.publish(deprecatePrevious(request)), "courseDevProjectId",
+                    request.getCourseDevProjectId());
 
             //3. 아무것도 저장하지 않았는지 확인
             verify(courseMapper, never()).insert(any());
@@ -743,7 +743,7 @@ class CourseServiceTest {
             CourseEntity target = course(CourseStatus.DEPRECATED);
 
             //2. 등록하면 400인지 확인
-            assertInvalidState(() -> courseService.publish(revisionSource(target), deprecatePreviousRequest()), "courseId",
+            assertInvalidState(() -> courseService.publish(deprecatePrevious(revisionRequest(target))), "courseId",
                     target.getId());
 
             //3. 새 과정도 이전 버전도 저장하지 않았는지 확인
@@ -754,18 +754,18 @@ class CourseServiceTest {
         @Test
         void 개정_대상_과정이_없으면_404이다() {
             //1. 없는 과정을 개정 대상으로 지정
-            CourseSourceRequest source = source();
-            source.setTargetCourseId(UUID.randomUUID());
+            CoursePublishRequest request = publishRequest();
+            request.setTargetCourseId(UUID.randomUUID());
 
             //2. 등록하면 404인지 확인
-            assertNotFound(() -> courseService.publish(source, new CoursePublishRequest()), source.getTargetCourseId());
+            assertNotFound(() -> courseService.publish(request), request.getTargetCourseId());
         }
 
         @Test
         void 기본_최소_진도율이_0에서_100을_벗어나면_등록할_수_없다() {
             //1. -1과 101이면 입력 오류를 반환하는지 확인
             for (String rate : List.of("-1", "101")) {
-                assertInvalid(() -> courseService.publish(source(), publishRequest(rate)),
+                assertInvalid(() -> courseService.publish(publishRequest(rate)),
                         "publish.request.defaultMinProgressRate");
             }
 
@@ -775,11 +775,17 @@ class CourseServiceTest {
 
         @Test
         void 등록할_내용에_필수_항목이_누락된_경우_등록할_수_없다() {
-            //1. 프로젝트, 과정 코드, 과정명이 없으면 입력 오류를 반환하는지 확인
-            assertInvalid(() -> courseService.publish(new CourseSourceRequest(), new CoursePublishRequest()),
-                    "publish.source.courseDevProjectId", "publish.source.code", "publish.source.title");
+            //1. 프로젝트와 등록할 내용이 없으면 입력 오류를 반환하는지 확인
+            assertInvalid(() -> courseService.publish(new CoursePublishRequest()),
+                    "publish.request.courseDevProjectId", "publish.request.content");
 
-            //2. 저장하지 않았는지 확인
+            //2. 등록할 내용에 과정 코드와 과정명이 없으면 입력 오류를 반환하는지 확인
+            CoursePublishRequest request = publishRequest();
+            request.setContent(new CourseContent());
+            assertInvalid(() -> courseService.publish(request), "publish.request.content.code",
+                    "publish.request.content.title");
+
+            //3. 저장하지 않았는지 확인
             verify(courseMapper, never()).insert(any());
         }
 
@@ -789,28 +795,43 @@ class CourseServiceTest {
             loginWithout(CoursePermissions.PUBLISH);
 
             //2. 등록하면 403인지 확인
-            assertForbidden(() -> courseService.publish(source(), new CoursePublishRequest()), CoursePermissions.PUBLISH);
+            assertForbidden(() -> courseService.publish(publishRequest()), CoursePermissions.PUBLISH);
         }
 
-        private CourseSourceRequest source() {
-            CourseSourceRequest source = new CourseSourceRequest();
-            source.setCourseDevProjectId(UUID.randomUUID());
-            source.setCode("SPRING_BASIC");
-            source.setTitle("스프링 기초");
-            source.setObjective("교육 목표");
-            source.setDescription("설명");
-            return source;
+        /** 신규 과정의 등록 요청. 표준 구성은 없다. */
+        private CoursePublishRequest publishRequest() {
+            CourseContent content = new CourseContent();
+            content.setCode("SPRING_BASIC");
+            content.setTitle("스프링 기초");
+            content.setObjective("교육 목표");
+            content.setDescription("설명");
+            CoursePublishRequest request = new CoursePublishRequest();
+            request.setCourseDevProjectId(UUID.randomUUID());
+            request.setContent(content);
+            return request;
         }
 
-        /** 그 과정을 개정하는 등록 내용 */
-        private CourseSourceRequest revisionSource(CourseEntity target) {
-            CourseSourceRequest source = source();
-            source.setTargetCourseId(target.getId());
-            return source;
+        private CoursePublishRequest publishRequest(String defaultMinProgressRate) {
+            CoursePublishRequest request = publishRequest();
+            request.setDefaultMinProgressRate(new BigDecimal(defaultMinProgressRate));
+            return request;
         }
 
-        private CourseSourceRequest.Exam sourceExam(CourseSourceRequest.ExamQuestion... questions) {
-            CourseSourceRequest.Exam exam = new CourseSourceRequest.Exam();
+        /** 그 과정을 개정하는 등록 요청 */
+        private CoursePublishRequest revisionRequest(CourseEntity target) {
+            CoursePublishRequest request = publishRequest();
+            request.setTargetCourseId(target.getId());
+            return request;
+        }
+
+        /** 이전 버전의 사용 중단을 함께 요청한다. */
+        private CoursePublishRequest deprecatePrevious(CoursePublishRequest request) {
+            request.setDeprecatePrevious(true);
+            return request;
+        }
+
+        private CourseContent.Exam contentExam(CourseContent.ExamQuestion... questions) {
+            CourseContent.Exam exam = new CourseContent.Exam();
             exam.setTitle("시험");
             exam.setTimeLimitMin(30);
             exam.setPassScore(60);
@@ -821,8 +842,8 @@ class CourseServiceTest {
             return exam;
         }
 
-        private CourseSourceRequest.ExamQuestion sourceQuestion(QuestionType type, List<String> choices, String answer) {
-            CourseSourceRequest.ExamQuestion question = new CourseSourceRequest.ExamQuestion();
+        private CourseContent.ExamQuestion contentQuestion(QuestionType type, List<String> choices, String answer) {
+            CourseContent.ExamQuestion question = new CourseContent.ExamQuestion();
             question.setType(type);
             question.setQuestion("문항");
             question.setChoices(choices);
@@ -832,8 +853,8 @@ class CourseServiceTest {
             return question;
         }
 
-        private CourseSourceRequest.Survey sourceSurvey(CourseSourceRequest.SurveyQuestion... questions) {
-            CourseSourceRequest.Survey survey = new CourseSourceRequest.Survey();
+        private CourseContent.Survey contentSurvey(CourseContent.SurveyQuestion... questions) {
+            CourseContent.Survey survey = new CourseContent.Survey();
             survey.setTitle("설문");
             survey.setRequired(true);
             survey.setSortOrder(3);
@@ -841,25 +862,13 @@ class CourseServiceTest {
             return survey;
         }
 
-        private CourseSourceRequest.SurveyQuestion sourceQuestion(SurveyQuestionType type, List<String> choices) {
-            CourseSourceRequest.SurveyQuestion question = new CourseSourceRequest.SurveyQuestion();
+        private CourseContent.SurveyQuestion contentQuestion(SurveyQuestionType type, List<String> choices) {
+            CourseContent.SurveyQuestion question = new CourseContent.SurveyQuestion();
             question.setType(type);
             question.setQuestion("문항");
             question.setChoices(choices);
             question.setSortOrder(7);
             return question;
-        }
-
-        private CoursePublishRequest publishRequest(String defaultMinProgressRate) {
-            CoursePublishRequest request = new CoursePublishRequest();
-            request.setDefaultMinProgressRate(new BigDecimal(defaultMinProgressRate));
-            return request;
-        }
-
-        private CoursePublishRequest deprecatePreviousRequest() {
-            CoursePublishRequest request = new CoursePublishRequest();
-            request.setDeprecatePrevious(true);
-            return request;
         }
 
         /** 매퍼에 저장한 과정 */

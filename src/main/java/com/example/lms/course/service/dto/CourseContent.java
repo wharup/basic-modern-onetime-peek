@@ -2,7 +2,6 @@ package com.example.lms.course.service.dto;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
@@ -14,19 +13,12 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * 과정으로 등록할 내용. API의 요청이 아니라 development 모듈이 승인된 프로젝트의 개발과정과 개발 커리큘럼을 담아
- * {@code CourseService.publish}에 넘긴다. 항목의 값은 개발 커리큘럼에 등록할 때 검증되었으므로 다시 검증하지 않는다.
+ * 과정으로 등록할 내용. 과정의 기본 정보와 표준 구성(차시, 과제, 시험, 설문)이며 {@link CoursePublishRequest}에 담는다. 항목의
+ * 값은 개발 커리큘럼에 등록할 때 검증되었으므로 다시 검증하지 않는다.
  */
 @Data
 @NoArgsConstructor
-public class CourseSourceRequest {
-
-    /** 등록하는 개발 프로젝트 */
-    @NotNull
-    private UUID courseDevProjectId;
-
-    /** 개정 대상 과정. null이면 신규 과정이다 */
-    private UUID targetCourseId;
+public class CourseContent {
 
     @NotBlank
     @Size(max = 50)
