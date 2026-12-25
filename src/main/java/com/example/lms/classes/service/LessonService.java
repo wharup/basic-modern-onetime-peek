@@ -103,21 +103,6 @@ public class LessonService {
         return response;
     }
 
-    private LessonEntity insert(UUID classId, LessonCreateRequest request) {
-        Instant now = Instant.now();
-        LessonEntity lesson = new LessonEntity();
-        lesson.setId(UuidV7.next());
-        lesson.setClassId(classId);
-        lesson.setTitle(request.getTitle().trim());
-        lesson.setSortOrder(request.getSortOrder());
-        lesson.setDurationSec(request.getDurationSec());
-        lesson.setContentUrl(request.getContentUrl());
-        lesson.setCreatedAt(now);
-        lesson.setUpdatedAt(now);
-        lessonMapper.insert(lesson);
-        return lesson;
-    }
-
     /** 진도 기록이 있는 차시는 재생 시간을 변경할 수 없다. 이미 저장된 시청 시간과 완료 여부가 재생 시간을 기준으로 정해졌기 때문이다. */
     @RequirePermission(LessonPermissions.UPDATE)
     public LessonResponse update(@NotNull UUID classId, @NotNull UUID lessonId, @Valid LessonUpdateRequest request) {
@@ -259,6 +244,21 @@ public class LessonService {
         error.setReason(errorMessages.fieldError(violation.field(), violation.value(), violation.reason(),
                 violation.params()).getReason());
         return error;
+    }
+
+    private LessonEntity insert(UUID classId, LessonCreateRequest request) {
+        Instant now = Instant.now();
+        LessonEntity lesson = new LessonEntity();
+        lesson.setId(UuidV7.next());
+        lesson.setClassId(classId);
+        lesson.setTitle(request.getTitle().trim());
+        lesson.setSortOrder(request.getSortOrder());
+        lesson.setDurationSec(request.getDurationSec());
+        lesson.setContentUrl(request.getContentUrl());
+        lesson.setCreatedAt(now);
+        lesson.setUpdatedAt(now);
+        lessonMapper.insert(lesson);
+        return lesson;
     }
 
     private ClassEntity findClassOrThrow(UUID classId) {
