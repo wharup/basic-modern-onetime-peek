@@ -16,6 +16,7 @@ public enum CommonErrorCode implements ErrorCode {
     COMMON_UNAUTHENTICATED,
     COMMON_FORBIDDEN,
     COMMON_NOT_FOUND,
+    COMMON_METHOD_NOT_ALLOWED,
     COMMON_INTERNAL_ERROR,
 
     // 필드 검증 실패 사유(errors[].code). 애너테이션 검증은 제약 이름에서 코드를 정한다(@NotBlank는 COMMON_NOT_BLANK)

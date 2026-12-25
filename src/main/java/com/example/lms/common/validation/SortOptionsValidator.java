@@ -10,7 +10,7 @@ import jakarta.validation.ConstraintValidatorContext;
 
 /**
  * {@link SortOptions}의 검사. 허용하는 정렬인지만 답한다. 오류 응답에 넣을 사유(요청한 정렬과 허용하는 조합)는
- * {@link com.example.lms.common.web.GlobalExceptionHandler}가 같은 검사({@link SortValidator#check})로 다시 구한다.
+ * {@link ConstraintViolationUtil}이 같은 검사({@link SortValidator#check})로 다시 구한다.
  */
 public class SortOptionsValidator implements ConstraintValidator<SortOptions, List<String>> {
 

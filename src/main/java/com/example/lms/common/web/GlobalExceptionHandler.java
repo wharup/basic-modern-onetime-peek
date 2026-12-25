@@ -33,8 +33,7 @@ import com.example.lms.common.error.ErrorCode;
 import com.example.lms.common.error.ErrorMessages;
 import com.example.lms.common.error.ErrorResponse;
 import com.example.lms.common.error.ErrorResponse.FieldError;
-import com.example.lms.common.paging.SortValidator;
-import com.example.lms.common.validation.SortOptions;
+import com.example.lms.common.validation.ConstraintViolationUtil;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -122,26 +121,14 @@ public class GlobalExceptionHandler {
         }
     }
 
-    /**
-     * 애너테이션 검증 실패는 제약 이름에서 사유 코드를 정한다(@Max는 COMMON_MAX). 사유 문장의 {value}, {max} 같은 자리에는
-     * 애너테이션에 적은 값이 들어간다. {@link SortOptions}는 사유에 요청한 정렬과 허용하는 조합이 필요하므로 따로 구한다.
-     */
+    /** 제약에 해당하는 사유 코드가 enum에 없으면 제약의 이름으로 정한 코드와 검증기의 문장을 사용한다. */
     private FieldError constraintError(String field, Object value, ConstraintViolation<?> violation, String defaultMessage) {
-        if (violation.getConstraintDescriptor().getAnnotation() instanceof SortOptions sortOptions
-                && violation.getInvalidValue() instanceof List<?> sort) {
-            FieldViolation notAllowed = SortValidator.check(sortOptions.value(),
-                    sort.stream().map(String::valueOf).toList());
-            if (notAllowed != null) {
-                return messages.fieldError(field, notAllowed.value(), notAllowed.reason(), notAllowed.params());
-            }
-        }
-        String constraint = violation.getConstraintDescriptor().getAnnotation().annotationType().getSimpleName();
-        String code = "COMMON_" + constraint.replaceAll("(?<=[a-z])(?=[A-Z])", "_").toUpperCase();
         try {
-            return messages.fieldError(field, value, CommonErrorCode.valueOf(code),
-                    violation.getConstraintDescriptor().getAttributes());
+            FieldViolation v = ConstraintViolationUtil.toFieldViolation(field, value, violation);
+            return messages.fieldError(v.field(), v.value(), v.reason(), v.params());
         } catch (IllegalArgumentException notInEnum) {
-            return messages.fieldError(field, value, code, defaultMessage);
+            String constraint = ConstraintViolationUtil.constraintOf(violation);
+            return messages.fieldError(field, value, ConstraintViolationUtil.toReasonCode(constraint), defaultMessage);
         }
     }
 
@@ -152,8 +139,7 @@ public class GlobalExceptionHandler {
                     String[] codes = m.getCodes();
                     String constraint = codes == null || codes.length == 0 ? "INVALID" : codes[codes.length - 1];
                     return messages.fieldError(r.getMethodParameter().getParameterName(), r.getArgument(),
-                            "COMMON_" + constraint.replaceAll("(?<=[a-z])(?=[A-Z])", "_").toUpperCase(),
-                            m.getDefaultMessage());
+                            ConstraintViolationUtil.toReasonCode(constraint), m.getDefaultMessage());
                 }))
                 .toList();
         return validation(errors);
@@ -193,9 +179,18 @@ public class GlobalExceptionHandler {
         return validation("body", null, CommonErrorCode.COMMON_CONSTRAINT_VIOLATION);
     }
 
-    @ExceptionHandler({ NoResourceFoundException.class, HttpRequestMethodNotSupportedException.class })
-    ResponseEntity<ErrorResponse> handleNoResource(Exception e) {
+    @ExceptionHandler(NoResourceFoundException.class)
+    ResponseEntity<ErrorResponse> handle(NoResourceFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(messages.toResponse(CommonErrorCode.COMMON_NOT_FOUND));
+    }
+
+    /** 그 경로에 요청한 HTTP 메서드의 API가 없다. 허용하는 메서드는 Allow 헤더에 담는다. */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<ErrorResponse> handle(HttpRequestMethodNotSupportedException e) {
+        ApiException notAllowed = new ApiException(HttpStatus.METHOD_NOT_ALLOWED,
+                CommonErrorCode.COMMON_METHOD_NOT_ALLOWED).detail("method", e.getMethod());
+        return ResponseEntity.status(notAllowed.getStatus()).headers(e.getHeaders())
+                .body(messages.toResponse(notAllowed));
     }
 
     @ExceptionHandler(Exception.class)

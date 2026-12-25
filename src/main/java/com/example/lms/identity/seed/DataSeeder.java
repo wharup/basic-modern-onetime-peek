@@ -1,5 +1,6 @@
 package com.example.lms.identity.seed;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.identity.common.PermissionCatalog;
 import com.example.lms.identity.common.PermissionCatalog.RoleDefinition;
 import com.example.lms.identity.repository.RoleMapper;
@@ -25,6 +27,7 @@ import com.example.lms.identity.repository.dto.RolePermissionEntity;
 import com.example.lms.identity.repository.dto.RoleQueryCriteria;
 import com.example.lms.identity.repository.dto.UserEntity;
 import com.example.lms.identity.repository.dto.UserRoleEntity;
+import com.example.lms.identity.repository.dto.UserStatus;
 import com.example.lms.security.Roles;
 
 /**
@@ -86,6 +89,7 @@ public class DataSeeder implements ApplicationRunner {
         for (String code : PermissionCatalog.PERMISSIONS) {
             List<String> resourceAndAction = List.of(code.split(":"));
             PermissionEntity permission = new PermissionEntity();
+            permission.setId(UuidV7.next());
             permission.setResource(resourceAndAction.get(0));
             permission.setAction(resourceAndAction.get(1));
             roleMapper.insertPermission(permission);
@@ -96,18 +100,23 @@ public class DataSeeder implements ApplicationRunner {
 
     /** @return 역할 코드 → 역할 ID */
     private Map<String, UUID> insertRoles(Map<String, UUID> permissionIds) {
+        Instant now = Instant.now();
         Map<String, UUID> roleIds = new HashMap<>();
         for (RoleDefinition definition : PermissionCatalog.ROLES) {
             RoleEntity role = new RoleEntity();
+            role.setId(UuidV7.next());
             role.setCode(definition.getCode());
             role.setName(definition.getName());
             role.setDescription(definition.getDescription());
             role.setSystem(true);
+            role.setCreatedAt(now);
+            role.setUpdatedAt(now);
             roleMapper.insert(role);
             for (String permissionCode : definition.getPermissions()) {
                 RolePermissionEntity rolePermission = new RolePermissionEntity();
                 rolePermission.setRoleId(role.getId());
                 rolePermission.setPermissionId(permissionIds.get(permissionCode));
+                rolePermission.setCreatedAt(now);
                 roleMapper.insertRolePermission(rolePermission);
             }
             roleIds.put(definition.getCode(), role.getId());
@@ -116,15 +125,21 @@ public class DataSeeder implements ApplicationRunner {
     }
 
     private void insertUser(String email, String name, String passwordHash, UUID roleId) {
+        Instant now = Instant.now();
         UserEntity user = new UserEntity();
+        user.setId(UuidV7.next());
         user.setEmail(email);
         user.setPasswordHash(passwordHash);
         user.setName(name);
+        user.setStatus(UserStatus.ACTIVE);
+        user.setCreatedAt(now);
+        user.setUpdatedAt(now);
         userMapper.insert(user);
 
         UserRoleEntity userRole = new UserRoleEntity();
         userRole.setUserId(user.getId());
         userRole.setRoleId(roleId);
+        userRole.setGrantedAt(now);
         userMapper.insertRole(userRole);
     }
 }

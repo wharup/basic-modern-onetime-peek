@@ -18,7 +18,7 @@ public class UserRoleEntity {
     private UUID roleId;
 
     /** 부여 일시 */
-    private Instant grantedAt = Instant.now();
+    private Instant grantedAt;
 
     /** 부여자(사용자 생성 시 자동 부여한 기본 `LEARNER`는 `NULL`) */
     private UUID grantedBy;

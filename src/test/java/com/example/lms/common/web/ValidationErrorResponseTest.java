@@ -1,7 +1,11 @@
 package com.example.lms.common.web;
 
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -52,7 +56,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 
 /**
- * Service의 검증과 권한 확인에서 오류가 발생한 요청의 응답 형식을 확인한다. 모든 API에 공통이므로 특정 기능에 기대지 않고
+ * Service의 검증과 권한 확인에서 오류가 발생한 요청과 처리할 API가 없는 요청의 응답 형식을 확인한다. 모든 API에 공통이므로 특정 기능에 기대지 않고
  * 테스트용 API를 사용한다. 기능마다 어떤 경우에 오류를 반환하는지는 그 기능의 Service 테스트가 확인한다.
  */
 @SpringBootTest(properties = "spring.sql.init.mode=never")
@@ -233,6 +237,25 @@ class ValidationErrorResponseTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("COMMON_FORBIDDEN"))
                 .andExpect(jsonPath("$.details.permission").value(PERMISSION));
+    }
+
+    @Test
+    void 허용하지_않는_HTTP_메서드이면_405를_반환한다() throws Exception {
+        //1. 조회와 생성만 있는 경로에 DELETE로 요청해 405이고 요청한 메서드와 허용하는 메서드가 응답에 포함되는지 확인
+        mvc.perform(delete("/samples"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", allOf(containsString("GET"), containsString("POST"))))
+                .andExpect(jsonPath("$.code").value("COMMON_METHOD_NOT_ALLOWED"))
+                .andExpect(jsonPath("$.message").value("허용하지 않는 HTTP 메서드입니다."))
+                .andExpect(jsonPath("$.details.method").value("DELETE"));
+    }
+
+    @Test
+    void 없는_경로이면_404를_반환한다() throws Exception {
+        //1. 없는 경로로 요청하면 404인지 확인
+        mvc.perform(get("/none"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("COMMON_NOT_FOUND"));
     }
 
     private static void login(Set<String> permissions) {

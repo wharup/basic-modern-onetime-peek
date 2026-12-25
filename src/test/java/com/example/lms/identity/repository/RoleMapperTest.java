@@ -17,6 +17,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.example.lms.common.paging.PageQuery;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.identity.repository.dto.PermissionEntity;
 import com.example.lms.identity.repository.dto.RoleEntity;
 import com.example.lms.identity.repository.dto.RolePermissionEntity;
@@ -52,6 +53,7 @@ class RoleMapperTest {
     void 역할은_저장한_모든_필드를_사용자_수와_권한_수와_함께_읽는다() {
         //1. 모든 필드를 기본값과 다르게 채운 역할 저장
         RoleEntity role = new RoleEntity();
+        role.setId(UuidV7.next());
         role.setCode("NOTICE_MANAGER");
         role.setName("공지 관리자");
         role.setDescription("공지를 관리한다");
@@ -144,6 +146,17 @@ class RoleMapperTest {
     }
 
     @Test
+    void selectList는_검색어의_퍼센트와_밑줄을_그_문자로_찾는다() {
+        //1. 퍼센트나 밑줄이 있는 이름과 코드, 그 자리에 다른 문자가 있는 이름과 코드 저장
+        insert("CONTENT_VIEWER", r -> r.setName("할인 50% 담당"));
+        insert("CONTENTXVIEWER", r -> r.setName("할인 500 담당"));
+
+        //2. 퍼센트와 밑줄을 임의의 문자가 아니라 그 문자로 찾는지 확인
+        assertThat(codes(criteria -> criteria.setKeyword("50%"))).containsExactly("CONTENT_VIEWER");
+        assertThat(codes(criteria -> criteria.setKeyword("content_viewer"))).containsExactly("CONTENT_VIEWER");
+    }
+
+    @Test
     void selectList는_검색어가_없거나_비어_있으면_모든_역할을_조회한다() {
         //1. 역할 둘 저장
         insert("NOTICE_MANAGER", r -> r.setSystem(true));
@@ -220,6 +233,7 @@ class RoleMapperTest {
         PermissionEntity userRead = permission("user", "read");
         PermissionEntity noticeRead = permission("notice", "read");
         PermissionEntity noticeCreate = new PermissionEntity();
+        noticeCreate.setId(UuidV7.next());
         noticeCreate.setResource("notice");
         noticeCreate.setAction("create");
         noticeCreate.setDescription("공지를 작성한다");
@@ -285,6 +299,7 @@ class RoleMapperTest {
     /** 시스템 역할이 아닌 역할에서 필요한 값만 변경하여 저장한다. */
     private RoleEntity insert(String code, Consumer<RoleEntity> values) {
         RoleEntity role = new RoleEntity();
+        role.setId(UuidV7.next());
         role.setCode(code);
         role.setName(code + "의 이름");
         role.setCreatedAt(BASE);
@@ -297,6 +312,7 @@ class RoleMapperTest {
     /** 권한을 저장한다. */
     private PermissionEntity permission(String resource, String action) {
         PermissionEntity permission = new PermissionEntity();
+        permission.setId(UuidV7.next());
         permission.setResource(resource);
         permission.setAction(action);
         roleMapper.insertPermission(permission);
@@ -307,6 +323,7 @@ class RoleMapperTest {
         RolePermissionEntity rolePermission = new RolePermissionEntity();
         rolePermission.setRoleId(role.getId());
         rolePermission.setPermissionId(permission.getId());
+        rolePermission.setCreatedAt(BASE);
         roleMapper.insertRolePermission(rolePermission);
     }
 

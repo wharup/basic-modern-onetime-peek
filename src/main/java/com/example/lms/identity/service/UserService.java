@@ -26,7 +26,7 @@ import com.example.lms.common.file.ImportResult;
 import com.example.lms.common.file.ImportResult.RowError;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
-import com.example.lms.identity.common.RolePermissions;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.identity.common.UserExceptions;
 import com.example.lms.identity.common.UserPermissions;
 import com.example.lms.identity.common.UserRolePermissions;
@@ -38,6 +38,7 @@ import com.example.lms.identity.repository.dto.UserExportEntity;
 import com.example.lms.identity.repository.dto.UserQueryCriteria;
 import com.example.lms.identity.repository.dto.UserRoleEntity;
 import com.example.lms.identity.repository.dto.UserRoleExportEntity;
+import com.example.lms.identity.repository.dto.UserStatus;
 import com.example.lms.identity.service.dto.UserCreateRequest;
 import com.example.lms.identity.service.dto.UserExportRequest;
 import com.example.lms.identity.service.dto.UserImportRequest;
@@ -71,6 +72,8 @@ public class UserService {
     private final RoleMapper roleMapper;
     private final PasswordEncoder passwordEncoder;
     private final ErrorMessages errorMessages;
+    private final UserImportValidator userImportValidator;
+    private final PermissionManagerChecker permissionManagerChecker;
 
     @RequirePermission(UserPermissions.READ)
     @Transactional(readOnly = true)
@@ -80,8 +83,12 @@ public class UserService {
         List<UserEntity> users = userMapper.selectList(queryCriteria);
         long total = userMapper.selectCount(queryCriteria);
 
-        //2. 응답 생성 및 반환
-        List<UserResponse> responses = toResponses(users);
+        //2. 역할 조회. 사용자 수와 관계없이 한 번에 조회한다
+        List<UserRoleEntity> userRoles = users.isEmpty() ? List.of()
+                : userMapper.selectRolesByUserIds(users.stream().map(UserEntity::getId).toList());
+
+        //3. 응답 생성 및 반환
+        List<UserResponse> responses = toResponses(users, userRoles);
         return PageResponse.of(responses, queryCriteria.getPage(), total);
     }
 
@@ -105,36 +112,11 @@ public class UserService {
         //2. 생성
         UserEntity user = insert(request, findLearnerRoleOrThrow());
 
-        //3. 응답 생성 및 반환
-        return toResponse(user, userMapper.selectRolesByUserId(user.getId()));
-    }
+        //3. 역할 조회
+        List<UserRoleEntity> userRoles = userMapper.selectRolesByUserId(user.getId());
 
-    /** 계정을 저장하고 학습자 역할을 부여한다. 자동으로 부여한 역할이므로 부여자는 없다. */
-    private UserEntity insert(UserCreateRequest request, RoleEntity learnerRole) {
-        UserEntity user = new UserEntity();
-        user.setEmail(request.getEmail());
-        user.setPasswordHash(passwordEncoder.encode(request.getInitialPassword()));
-        user.setName(request.getName().trim());
-        userMapper.insert(user);
-        insertRole(user.getId(), learnerRole.getId(), null);
-        return user;
-    }
-
-    private void insertRole(UUID userId, UUID roleId, UUID grantedBy) {
-        UserRoleEntity userRole = new UserRoleEntity();
-        userRole.setUserId(userId);
-        userRole.setRoleId(roleId);
-        userRole.setGrantedBy(grantedBy);
-        userMapper.insertRole(userRole);
-    }
-
-    /** 학습자 역할은 삭제할 수 없는 기본 역할이다. 없으면 기본 데이터가 없는 DB이므로 서버 오류이다. */
-    private RoleEntity findLearnerRoleOrThrow() {
-        RoleEntity role = roleMapper.selectByCode(Roles.LEARNER);
-        if (role == null) {
-            throw new IllegalStateException("기본 역할이 없다: " + Roles.LEARNER);
-        }
-        return role;
+        //4. 응답 생성 및 반환
+        return toResponse(user, userRoles);
     }
 
     /** 이름과 상태만 수정한다. 이메일, 비밀번호, 역할은 변경하지 않는다. */
@@ -147,12 +129,15 @@ public class UserService {
         //2.1 사용자 수정
         update(request, user);
         //2.2 권한 관리자가 남는지 확인. 남지 않으면 예외로 수정을 되돌린다
-        if (!user.isActive() && !hasPermissionManager()) {
+        if (!user.isActive() && !permissionManagerChecker.exists()) {
             throw UserExceptions.lastAdminRequired();
         }
 
-        //3. 응답 생성 및 반환
-        return toResponse(user, userMapper.selectRolesByUserId(userId));
+        //3. 역할 조회
+        List<UserRoleEntity> userRoles = userMapper.selectRolesByUserId(userId);
+
+        //4. 응답 생성 및 반환
+        return toResponse(user, userRoles);
     }
 
     private void update(UserUpdateRequest request, UserEntity user) {
@@ -160,12 +145,6 @@ public class UserService {
         user.setStatus(request.getStatus());
         user.setUpdatedAt(Instant.now());
         userMapper.update(user);
-    }
-
-    /** 역할을 수정하는 권한과 사용자의 역할을 수정하는 권한을 가진 활성 사용자가 각각 한 명 이상 있는가. */
-    private boolean hasPermissionManager() {
-        return userMapper.existsActiveByPermission(RolePermissions.UPDATE)
-                && userMapper.existsActiveByPermission(UserRolePermissions.UPDATE);
     }
 
     /** 사용자 목록과 같은 조건으로 추출한다. 비밀번호 해시는 포함하지 않는다. */
@@ -181,13 +160,12 @@ public class UserService {
                 List.of("userId", "email", "name", "status", "roles", "createdAt"), rows);
     }
 
-    /** 상한을 넘는지 확인할 수 있게 상한보다 한 건 많게 조회한다. */
     private static UserQueryCriteria createQueryCriteria(UserExportRequest request) {
         UserQueryCriteria queryCriteria = new UserQueryCriteria();
         queryCriteria.setRoleId(request.getRoleId());
         queryCriteria.setStatus(request.getStatus());
         queryCriteria.setKeyword(request.getKeyword());
-        queryCriteria.setPage(PageQuery.of(0, ExportFile.MAX_ROWS + 1, UserSort.class, null));
+        queryCriteria.setPage(PageQuery.forExport(UserSort.class));
         return queryCriteria;
     }
 
@@ -241,10 +219,10 @@ public class UserService {
         Set<String> emails = new HashSet<>();
         for (int i = 0; i < users.size(); i++) {
             String email = users.get(i).getEmail();
-            List<FieldViolation> violations = new ArrayList<>(UserImportValidator.validate(users.get(i)));
+            List<FieldViolation> violations = new ArrayList<>(userImportValidator.validate(users.get(i)));
             if (email != null && (!emails.add(email.toLowerCase(Locale.ROOT))
                     || userMapper.selectByEmail(email) != null)) {
-                violations.add(UserImportValidator.duplicateEmail(email));
+                violations.add(userImportValidator.duplicateEmail(email));
             }
             if (!violations.isEmpty()) {
                 violationsByRow.put(i + 1, violations);
@@ -272,6 +250,31 @@ public class UserService {
         error.setReason(errorMessages.fieldError(violation.field(), violation.value(), violation.reason(),
                 violation.params()).getReason());
         return error;
+    }
+
+    /** 계정을 저장하고 학습자 역할을 부여한다. 자동으로 부여한 역할이므로 부여자는 없다. */
+    private UserEntity insert(UserCreateRequest request, RoleEntity learnerRole) {
+        Instant now = Instant.now();
+        UserEntity user = new UserEntity();
+        user.setId(UuidV7.next());
+        user.setEmail(request.getEmail());
+        user.setPasswordHash(passwordEncoder.encode(request.getInitialPassword()));
+        user.setName(request.getName().trim());
+        user.setStatus(UserStatus.ACTIVE);
+        user.setCreatedAt(now);
+        user.setUpdatedAt(now);
+        userMapper.insert(user);
+        insertRole(user.getId(), learnerRole.getId(), null);
+        return user;
+    }
+
+    /** 학습자 역할은 삭제할 수 없는 기본 역할이다. 없으면 기본 데이터가 없는 DB이므로 서버 오류이다. */
+    private RoleEntity findLearnerRoleOrThrow() {
+        RoleEntity role = roleMapper.selectByCode(Roles.LEARNER);
+        if (role == null) {
+            throw new IllegalStateException("기본 역할이 없다: " + Roles.LEARNER);
+        }
+        return role;
     }
 
     @RequirePermission(UserRolePermissions.READ)
@@ -304,7 +307,7 @@ public class UserService {
         //3.1 역할 교체
         replaceRoles(userId, roleIds);
         //3.2 권한 관리자가 남는지 확인. 남지 않으면 예외로 수정을 되돌린다
-        if (!hasPermissionManager()) {
+        if (!permissionManagerChecker.exists()) {
             throw UserExceptions.lastAdminRequired();
         }
 
@@ -329,6 +332,15 @@ public class UserService {
         roleIds.stream().filter(id -> !before.contains(id)).forEach(id -> insertRole(userId, id, currentUserId));
     }
 
+    private void insertRole(UUID userId, UUID roleId, UUID grantedBy) {
+        UserRoleEntity userRole = new UserRoleEntity();
+        userRole.setUserId(userId);
+        userRole.setRoleId(roleId);
+        userRole.setGrantedAt(Instant.now());
+        userRole.setGrantedBy(grantedBy);
+        userMapper.insertRole(userRole);
+    }
+
     @RequirePermission(UserRolePermissions.DELETE)
     public void revokeRole(@NotNull UUID userId, @NotNull UUID roleId) {
         //1. 조회
@@ -340,7 +352,7 @@ public class UserService {
             throw UserExceptions.roleNotGranted(roleId);
         }
         //2.2 권한 관리자가 남는지 확인. 남지 않으면 예외로 회수를 되돌린다
-        if (!hasPermissionManager()) {
+        if (!permissionManagerChecker.exists()) {
             throw UserExceptions.lastAdminRequired();
         }
     }
@@ -349,8 +361,8 @@ public class UserService {
     @RequirePermission(UserRolePermissions.EXPORT)
     @Transactional(readOnly = true)
     public ExportFile exportRoles(@Valid UserRoleExportRequest request) {
-        //1. 조회. 상한을 넘는지 확인할 수 있게 상한보다 한 건 많게 조회한다
-        List<UserRoleExportEntity> userRoles = userMapper.selectRoleExportList(ExportFile.MAX_ROWS + 1);
+        //1. 조회
+        List<UserRoleExportEntity> userRoles = userMapper.selectRoleExportList(PageQuery.forExport());
 
         //2. 파일 생성 및 반환
         List<List<Object>> rows = userRoles.stream().map(UserService::toRoleExportRow).toList();
@@ -372,13 +384,9 @@ public class UserService {
         return user;
     }
 
-    /** 사용자마다 가진 역할을 함께 담는다. 역할은 사용자 수와 관계없이 한 번에 조회한다. */
-    private List<UserResponse> toResponses(List<UserEntity> users) {
-        if (users.isEmpty()) {
-            return List.of();
-        }
-        List<UUID> userIds = users.stream().map(UserEntity::getId).toList();
-        Map<UUID, List<UserRoleEntity>> rolesByUserId = userMapper.selectRolesByUserIds(userIds).stream()
+    /** 사용자마다 자기 역할을 함께 담는다. */
+    private static List<UserResponse> toResponses(List<UserEntity> users, List<UserRoleEntity> userRoles) {
+        Map<UUID, List<UserRoleEntity>> rolesByUserId = userRoles.stream()
                 .collect(Collectors.groupingBy(UserRoleEntity::getUserId));
         return users.stream()
                 .map(user -> toResponse(user, rolesByUserId.getOrDefault(user.getId(), List.of())))
