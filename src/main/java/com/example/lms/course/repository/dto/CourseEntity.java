@@ -4,8 +4,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -15,7 +13,7 @@ import lombok.Setter;
 public class CourseEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 이 과정을 등록한 개발 프로젝트 */
     private UUID sourceProjectId;
@@ -24,7 +22,7 @@ public class CourseEntity {
     private String code;
 
     /** 버전 번호. 개정할 때마다 1씩 증가한다 */
-    private int versionNo = 1;
+    private int versionNo;
 
     /** 과정명 */
     private String title;
@@ -36,22 +34,22 @@ public class CourseEntity {
     private String description;
 
     /** 차수를 개설할 때 쓰는 기본 최소 진도율(0~100) */
-    private BigDecimal defaultMinProgressRate = new BigDecimal("80.00");
+    private BigDecimal defaultMinProgressRate;
 
     /** ACTIVE, DEPRECATED */
-    private CourseStatus status = CourseStatus.ACTIVE;
+    private CourseStatus status;
 
     /** 등록 일시 */
-    private Instant publishedAt = Instant.now();
+    private Instant publishedAt;
 
     /** 등록자 */
     private UUID createdBy;
 
     /** 생성 일시 */
-    private Instant createdAt = Instant.now();
+    private Instant createdAt;
 
     /** 수정 일시 */
-    private Instant updatedAt = Instant.now();
+    private Instant updatedAt;
 
     /** 이 과정으로 개설한 차수의 건수. 테이블의 컬럼이 아니며 조회할 때 차수(class)를 세어 채운다. 저장에는 쓰지 않는다 */
     private long classCount;

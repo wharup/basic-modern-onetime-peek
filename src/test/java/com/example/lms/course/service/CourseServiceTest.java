@@ -40,6 +40,7 @@ import com.example.lms.common.error.CommonErrorCode;
 import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.common.CoursePermissions;
 import com.example.lms.course.repository.CourseMapper;
 import com.example.lms.course.repository.dto.CourseAssignmentEntity;
@@ -279,12 +280,14 @@ class CourseServiceTest {
             //1. 차시와 과제가 있는 과정 준비
             UUID courseId = course(CourseStatus.ACTIVE).getId();
             CourseLessonEntity lesson = new CourseLessonEntity();
+            lesson.setId(UuidV7.next());
             lesson.setTitle("1강");
             lesson.setSortOrder(3);
             lesson.setDurationSec(600);
             lesson.setContentUrl("https://cdn.example.com/1.mp4");
             when(courseMapper.selectLessonsByCourseId(courseId)).thenReturn(List.of(lesson));
             CourseAssignmentEntity assignment = new CourseAssignmentEntity();
+            assignment.setId(UuidV7.next());
             assignment.setTitle("과제 1");
             assignment.setDescription("과제 설명");
             assignment.setMaxScore(50);
@@ -366,6 +369,7 @@ class CourseServiceTest {
             satisfaction.setRequired(true);
             satisfaction.setSortOrder(2);
             CourseSurveyEntity opinion = survey("의견");
+            opinion.setSortOrder(1);
             when(courseMapper.selectSurveysByCourseId(courseId)).thenReturn(List.of(satisfaction, opinion));
             CourseSurveyQuestionEntity choice = question(satisfaction, SurveyQuestionType.CHOICE, "[\"예\",\"아니오\"]");
             choice.setSortOrder(3);
@@ -493,7 +497,7 @@ class CourseServiceTest {
             assignment.setTitle("과제 1");
             assignment.setDescription("과제 설명");
             assignment.setMaxScore(50);
-            assignment.setRequired(false);
+            assignment.setRequired(true);
             assignment.setSortOrder(2);
             source.setAssignments(List.of(assignment));
 
@@ -811,7 +815,7 @@ class CourseServiceTest {
             exam.setTimeLimitMin(30);
             exam.setPassScore(60);
             exam.setMaxAttempts(2);
-            exam.setRequired(false);
+            exam.setRequired(true);
             exam.setSortOrder(4);
             exam.setQuestions(List.of(questions));
             return exam;
@@ -1246,12 +1250,14 @@ class CourseServiceTest {
     /** 매퍼가 반환할 과정 */
     private CourseEntity course(CourseStatus status) {
         CourseEntity course = new CourseEntity();
+        course.setId(UuidV7.next());
         course.setSourceProjectId(UUID.randomUUID());
         course.setCode("SPRING_BASIC");
         course.setVersionNo(2);
         course.setTitle("스프링 기초");
         course.setObjective("교육 목표");
         course.setDescription("설명");
+        course.setDefaultMinProgressRate(new BigDecimal("80.00"));
         course.setStatus(status);
         course.setPublishedAt(PUBLISHED_AT);
         course.setUpdatedAt(PUBLISHED_AT);
@@ -1261,6 +1267,7 @@ class CourseServiceTest {
 
     private static CourseExamEntity exam(String title) {
         CourseExamEntity exam = new CourseExamEntity();
+        exam.setId(UuidV7.next());
         exam.setTitle(title);
         return exam;
     }
@@ -1268,6 +1275,7 @@ class CourseServiceTest {
     private static CourseExamQuestionEntity question(CourseExamEntity exam, QuestionType type, String choicesJson,
             String answer) {
         CourseExamQuestionEntity question = new CourseExamQuestionEntity();
+        question.setId(UuidV7.next());
         question.setCourseExamId(exam.getId());
         question.setType(type);
         question.setQuestion("문항");
@@ -1278,6 +1286,7 @@ class CourseServiceTest {
 
     private static CourseSurveyEntity survey(String title) {
         CourseSurveyEntity survey = new CourseSurveyEntity();
+        survey.setId(UuidV7.next());
         survey.setTitle(title);
         return survey;
     }
@@ -1285,6 +1294,7 @@ class CourseServiceTest {
     private static CourseSurveyQuestionEntity question(CourseSurveyEntity survey, SurveyQuestionType type,
             String choicesJson) {
         CourseSurveyQuestionEntity question = new CourseSurveyQuestionEntity();
+        question.setId(UuidV7.next());
         question.setCourseSurveyId(survey.getId());
         question.setType(type);
         question.setQuestion("문항");

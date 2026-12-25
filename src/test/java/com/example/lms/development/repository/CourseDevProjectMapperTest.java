@@ -18,6 +18,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.example.lms.common.paging.PageQuery;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.development.repository.dto.CourseDevProjectEntity;
 import com.example.lms.development.repository.dto.CourseDevProjectQueryCriteria;
 import com.example.lms.development.repository.dto.DevCourseEntity;
@@ -383,9 +384,10 @@ class CourseDevProjectMapperTest {
         return BASE.plus(days, ChronoUnit.DAYS);
     }
 
-    /** 테이블의 모든 필드를 기본값과 다르게 채운 프로젝트. 담당자의 계정만 저장하고 프로젝트는 저장하지 않는다. */
+    /** 테이블의 모든 필드를 insert가 채우는 기본값과 다르게 채운 프로젝트. 담당자의 계정만 저장하고 프로젝트는 저장하지 않는다. */
     private CourseDevProjectEntity fullProject() {
         CourseDevProjectEntity project = new CourseDevProjectEntity();
+        project.setId(UuidV7.next());
         project.setTitle("모든 필드");
         project.setTargetCourseId(UUID.randomUUID());
         project.setCourseDeveloperId(insertUser("김개발"));
@@ -402,11 +404,14 @@ class CourseDevProjectMapperTest {
 
     private static DevCourseEntity devCourse(UUID projectId, String code, String title) {
         DevCourseEntity devCourse = new DevCourseEntity();
+        devCourse.setId(UuidV7.next());
         devCourse.setProjectId(projectId);
         devCourse.setCode(code);
         devCourse.setTitle(title);
         devCourse.setObjective("교육 목표");
         devCourse.setDescription("설명");
+        devCourse.setCreatedAt(BASE);
+        devCourse.setUpdatedAt(BASE);
         return devCourse;
     }
 
@@ -418,7 +423,9 @@ class CourseDevProjectMapperTest {
     private CourseDevProjectEntity insert(String title, String courseCode, String courseTitle,
             Consumer<CourseDevProjectEntity> values) {
         CourseDevProjectEntity project = new CourseDevProjectEntity();
+        project.setId(UuidV7.next());
         project.setTitle(title);
+        project.setStatus(DevProjectStatus.DRAFT);
         project.setCreatedAt(BASE);
         project.setUpdatedAt(BASE);
         values.accept(project);

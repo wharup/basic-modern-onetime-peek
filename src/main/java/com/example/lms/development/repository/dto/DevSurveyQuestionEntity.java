@@ -3,7 +3,6 @@ package com.example.lms.development.repository.dto;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 
 import lombok.Getter;
@@ -15,7 +14,7 @@ import lombok.Setter;
 public class DevSurveyQuestionEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 개발 설문 */
     private UUID devSurveyId;
@@ -33,5 +32,5 @@ public class DevSurveyQuestionEntity {
     private int sortOrder;
 
     /** 생성 일시 */
-    private Instant createdAt = Instant.now();
+    private Instant createdAt;
 }

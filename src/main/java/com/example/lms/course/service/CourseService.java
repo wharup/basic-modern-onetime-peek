@@ -1,5 +1,6 @@
 package com.example.lms.course.service;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -16,6 +17,7 @@ import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.JsonUtil;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.common.CourseExceptions;
 import com.example.lms.course.common.CoursePermissions;
 import com.example.lms.course.repository.CourseMapper;
@@ -65,6 +67,9 @@ public class CourseService {
 
     private static final List<String> EXPORT_HEADER = List.of("id", "code", "versionNo", "title", "status",
             "defaultMinProgressRate", "sourceProjectId", "publishedAt", "classCount");
+
+    /** 등록할 때 기본 최소 진도율을 지정하지 않으면 쓰는 값 */
+    private static final BigDecimal DEFAULT_MIN_PROGRESS_RATE = new BigDecimal("80.00");
 
     private final CourseMapper mapper;
 
@@ -235,19 +240,23 @@ public class CourseService {
     }
 
     private CourseEntity insert(CourseSourceRequest source, CoursePublishRequest request) {
+        Instant now = Instant.now();
         CourseEntity course = new CourseEntity();
+        course.setId(UuidV7.next());
         course.setSourceProjectId(source.getCourseDevProjectId());
         course.setCode(source.getCode());
-        if (source.getTargetCourseId() != null) {
-            course.setVersionNo(mapper.selectMaxVersionNoByCode(source.getCode()) + 1);
-        }
+        course.setVersionNo(source.getTargetCourseId() == null ? 1
+                : mapper.selectMaxVersionNoByCode(source.getCode()) + 1);
         course.setTitle(source.getTitle());
         course.setObjective(source.getObjective());
         course.setDescription(source.getDescription());
-        if (request.getDefaultMinProgressRate() != null) {
-            course.setDefaultMinProgressRate(request.getDefaultMinProgressRate());
-        }
+        course.setDefaultMinProgressRate(request.getDefaultMinProgressRate() == null ? DEFAULT_MIN_PROGRESS_RATE
+                : request.getDefaultMinProgressRate());
+        course.setStatus(CourseStatus.ACTIVE);
+        course.setPublishedAt(now);
         course.setCreatedBy(UserContextUtil.getCurrentUserId());
+        course.setCreatedAt(now);
+        course.setUpdatedAt(now);
         mapper.insert(course);
         return course;
     }
@@ -271,6 +280,7 @@ public class CourseService {
 
     private void insertLesson(UUID courseId, CourseSourceRequest.Lesson source) {
         CourseLessonEntity lesson = new CourseLessonEntity();
+        lesson.setId(UuidV7.next());
         lesson.setCourseId(courseId);
         lesson.setTitle(source.getTitle());
         lesson.setSortOrder(source.getSortOrder());
@@ -281,6 +291,7 @@ public class CourseService {
 
     private void insertAssignment(UUID courseId, CourseSourceRequest.Assignment source) {
         CourseAssignmentEntity assignment = new CourseAssignmentEntity();
+        assignment.setId(UuidV7.next());
         assignment.setCourseId(courseId);
         assignment.setTitle(source.getTitle());
         assignment.setDescription(source.getDescription());
@@ -292,6 +303,7 @@ public class CourseService {
 
     private void insertExam(UUID courseId, CourseSourceRequest.Exam source) {
         CourseExamEntity exam = new CourseExamEntity();
+        exam.setId(UuidV7.next());
         exam.setCourseId(courseId);
         exam.setTitle(source.getTitle());
         exam.setTimeLimitMin(source.getTimeLimitMin());
@@ -305,6 +317,7 @@ public class CourseService {
 
     private void insertExamQuestion(UUID courseExamId, CourseSourceRequest.ExamQuestion source) {
         CourseExamQuestionEntity question = new CourseExamQuestionEntity();
+        question.setId(UuidV7.next());
         question.setCourseExamId(courseExamId);
         question.setType(source.getType());
         question.setQuestion(source.getQuestion());
@@ -317,6 +330,7 @@ public class CourseService {
 
     private void insertSurvey(UUID courseId, CourseSourceRequest.Survey source) {
         CourseSurveyEntity survey = new CourseSurveyEntity();
+        survey.setId(UuidV7.next());
         survey.setCourseId(courseId);
         survey.setTitle(source.getTitle());
         survey.setRequired(source.isRequired());
@@ -327,6 +341,7 @@ public class CourseService {
 
     private void insertSurveyQuestion(UUID courseSurveyId, CourseSourceRequest.SurveyQuestion source) {
         CourseSurveyQuestionEntity question = new CourseSurveyQuestionEntity();
+        question.setId(UuidV7.next());
         question.setCourseSurveyId(courseSurveyId);
         question.setType(source.getType());
         question.setQuestion(source.getQuestion());

@@ -54,6 +54,7 @@ import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.file.ImportMode;
 import com.example.lms.common.file.ImportResult;
 import com.example.lms.common.file.ImportResult.RowError;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.development.common.DevCurriculumPermissions;
@@ -2100,11 +2101,13 @@ class DevCurriculumServiceTest {
         return request;
     }
 
-    // 매퍼가 반환할 프로젝트와 항목. 항목은 모든 값을 엔티티의 기본값과 다르게 채운다.
+    // 매퍼가 반환할 프로젝트와 항목. 항목은 모든 값을 채운다. 필수 여부는 요청의 기본값과 다르다.
 
     /** 과정 개발자가 현재 사용자가 아닌 프로젝트 */
     private CourseDevProjectEntity project(DevProjectStatus status) {
         CourseDevProjectEntity project = new CourseDevProjectEntity();
+        project.setId(UuidV7.next());
+        project.setCreatedAt(PAST);
         project.setTitle("스프링 개발");
         project.setStatus(status);
         project.setCourseDeveloperId(DEVELOPER_ID);
@@ -2117,6 +2120,8 @@ class DevCurriculumServiceTest {
 
     private DevLessonEntity lesson(CourseDevProjectEntity project) {
         DevLessonEntity lesson = new DevLessonEntity();
+        lesson.setId(UuidV7.next());
+        lesson.setCreatedAt(PAST);
         lesson.setDevCourseId(project.getDevCourseId());
         lesson.setTitle("1강");
         lesson.setSortOrder(3);
@@ -2129,6 +2134,8 @@ class DevCurriculumServiceTest {
 
     private DevAssignmentEntity assignment(CourseDevProjectEntity project) {
         DevAssignmentEntity assignment = new DevAssignmentEntity();
+        assignment.setId(UuidV7.next());
+        assignment.setCreatedAt(PAST);
         assignment.setDevCourseId(project.getDevCourseId());
         assignment.setTitle("과제");
         assignment.setDescription("과제 설명");
@@ -2142,6 +2149,8 @@ class DevCurriculumServiceTest {
 
     private DevExamEntity exam(CourseDevProjectEntity project) {
         DevExamEntity exam = new DevExamEntity();
+        exam.setId(UuidV7.next());
+        exam.setCreatedAt(PAST);
         exam.setDevCourseId(project.getDevCourseId());
         exam.setTitle("시험");
         exam.setTimeLimitMin(30);
@@ -2156,6 +2165,8 @@ class DevCurriculumServiceTest {
 
     private DevExamQuestionEntity question(DevExamEntity exam, QuestionType type, String choicesJson, String answer) {
         DevExamQuestionEntity question = new DevExamQuestionEntity();
+        question.setId(UuidV7.next());
+        question.setCreatedAt(PAST);
         question.setDevExamId(exam.getId());
         question.setType(type);
         question.setQuestion("문항");
@@ -2169,6 +2180,8 @@ class DevCurriculumServiceTest {
 
     private DevSurveyEntity survey(CourseDevProjectEntity project) {
         DevSurveyEntity survey = new DevSurveyEntity();
+        survey.setId(UuidV7.next());
+        survey.setCreatedAt(PAST);
         survey.setDevCourseId(project.getDevCourseId());
         survey.setTitle("설문");
         survey.setRequired(true);
@@ -2181,6 +2194,8 @@ class DevCurriculumServiceTest {
     private static DevSurveyQuestionEntity question(DevSurveyEntity survey, SurveyQuestionType type,
             String choicesJson) {
         DevSurveyQuestionEntity question = new DevSurveyQuestionEntity();
+        question.setId(UuidV7.next());
+        question.setCreatedAt(PAST);
         question.setDevSurveyId(survey.getId());
         question.setType(type);
         question.setQuestion("문항");

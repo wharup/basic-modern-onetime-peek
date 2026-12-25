@@ -3,8 +3,6 @@ package com.example.lms.development.repository.dto;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,7 +12,7 @@ import lombok.Setter;
 public class DevExamEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 개발과정 */
     private UUID devCourseId;
@@ -29,17 +27,17 @@ public class DevExamEntity {
     private int passScore;
 
     /** 최대 응시 횟수 */
-    private int maxAttempts = 1;
+    private int maxAttempts;
 
     /** 수료 조건 포함 여부 */
-    private boolean required = true;
+    private boolean required;
 
     /** 정렬 순서 */
-    private int sortOrder = 1;
+    private int sortOrder;
 
     /** 생성 일시 */
-    private Instant createdAt = Instant.now();
+    private Instant createdAt;
 
     /** 수정 일시 */
-    private Instant updatedAt = Instant.now();
+    private Instant updatedAt;
 }

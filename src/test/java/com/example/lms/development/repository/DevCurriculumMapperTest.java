@@ -14,6 +14,7 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.development.repository.dto.DevAssignmentEntity;
@@ -212,7 +213,7 @@ class DevCurriculumMapperTest {
         assignment.setTitle("바꾼 과제");
         assignment.setDescription("바꾼 설명");
         assignment.setMaxScore(30);
-        assignment.setRequired(true);
+        assignment.setRequired(false);
         assignment.setSortOrder(9);
         assignment.setUpdatedAt(changedAt);
         assertThat(curriculumMapper.updateAssignment(assignment)).isEqualTo(1);
@@ -228,7 +229,7 @@ class DevCurriculumMapperTest {
         exam.setTimeLimitMin(90);
         exam.setPassScore(80);
         exam.setMaxAttempts(5);
-        exam.setRequired(true);
+        exam.setRequired(false);
         exam.setSortOrder(9);
         exam.setUpdatedAt(changedAt);
         assertThat(curriculumMapper.updateExam(exam)).isEqualTo(1);
@@ -450,10 +451,11 @@ class DevCurriculumMapperTest {
                 .isEqualTo(items.survey());
     }
 
-    // 항목은 모든 필드를 엔티티의 기본값과 다르게 채운다.
+    // 항목은 모든 필드를 값이 없을 때(null, 0, false)와 다르게 채운다.
 
     private static DevLessonEntity lesson(UUID devCourseId, String title, int sortOrder) {
         DevLessonEntity lesson = new DevLessonEntity();
+        lesson.setId(UuidV7.next());
         lesson.setDevCourseId(devCourseId);
         lesson.setTitle(title);
         lesson.setSortOrder(sortOrder);
@@ -466,11 +468,12 @@ class DevCurriculumMapperTest {
 
     private static DevAssignmentEntity assignment(UUID devCourseId, String title, int sortOrder) {
         DevAssignmentEntity assignment = new DevAssignmentEntity();
+        assignment.setId(UuidV7.next());
         assignment.setDevCourseId(devCourseId);
         assignment.setTitle(title);
         assignment.setDescription("과제 설명");
         assignment.setMaxScore(50);
-        assignment.setRequired(false);
+        assignment.setRequired(true);
         assignment.setSortOrder(sortOrder);
         assignment.setCreatedAt(CREATED_AT);
         assignment.setUpdatedAt(UPDATED_AT);
@@ -479,12 +482,13 @@ class DevCurriculumMapperTest {
 
     private static DevExamEntity exam(UUID devCourseId, String title, int sortOrder) {
         DevExamEntity exam = new DevExamEntity();
+        exam.setId(UuidV7.next());
         exam.setDevCourseId(devCourseId);
         exam.setTitle(title);
         exam.setTimeLimitMin(30);
         exam.setPassScore(60);
         exam.setMaxAttempts(2);
-        exam.setRequired(false);
+        exam.setRequired(true);
         exam.setSortOrder(sortOrder);
         exam.setCreatedAt(CREATED_AT);
         exam.setUpdatedAt(UPDATED_AT);
@@ -493,6 +497,7 @@ class DevCurriculumMapperTest {
 
     private static DevExamQuestionEntity examQuestion(UUID devExamId, String question, int sortOrder) {
         DevExamQuestionEntity examQuestion = new DevExamQuestionEntity();
+        examQuestion.setId(UuidV7.next());
         examQuestion.setDevExamId(devExamId);
         examQuestion.setType(QuestionType.MULTIPLE);
         examQuestion.setQuestion(question);
@@ -506,6 +511,7 @@ class DevCurriculumMapperTest {
 
     private static DevSurveyEntity survey(UUID devCourseId, String title, int sortOrder) {
         DevSurveyEntity survey = new DevSurveyEntity();
+        survey.setId(UuidV7.next());
         survey.setDevCourseId(devCourseId);
         survey.setTitle(title);
         survey.setRequired(true);
@@ -517,6 +523,7 @@ class DevCurriculumMapperTest {
 
     private static DevSurveyQuestionEntity surveyQuestion(UUID devSurveyId, String question, int sortOrder) {
         DevSurveyQuestionEntity surveyQuestion = new DevSurveyQuestionEntity();
+        surveyQuestion.setId(UuidV7.next());
         surveyQuestion.setDevSurveyId(devSurveyId);
         surveyQuestion.setType(SurveyQuestionType.CHOICE);
         surveyQuestion.setQuestion(question);

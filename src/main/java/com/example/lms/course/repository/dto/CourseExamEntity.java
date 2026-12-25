@@ -2,8 +2,6 @@ package com.example.lms.course.repository.dto;
 
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -13,7 +11,7 @@ import lombok.Setter;
 public class CourseExamEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 과정 */
     private UUID courseId;
@@ -28,11 +26,11 @@ public class CourseExamEntity {
     private int passScore;
 
     /** 최대 응시 횟수 */
-    private int maxAttempts = 1;
+    private int maxAttempts;
 
     /** 수료 조건 포함 여부 */
-    private boolean required = true;
+    private boolean required;
 
     /** 정렬 순서 */
-    private int sortOrder = 1;
+    private int sortOrder;
 }

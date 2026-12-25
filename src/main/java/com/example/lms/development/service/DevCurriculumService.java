@@ -25,6 +25,7 @@ import com.example.lms.common.file.ImportMode;
 import com.example.lms.common.file.ImportResult;
 import com.example.lms.common.file.ImportResult.RowError;
 import com.example.lms.common.util.JsonUtil;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.common.QuestionValidator;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
@@ -160,12 +161,16 @@ public class DevCurriculumService {
     }
 
     private DevLessonEntity insertLesson(UUID devCourseId, DevLessonCreateRequest request) {
+        Instant now = Instant.now();
         DevLessonEntity lesson = new DevLessonEntity();
+        lesson.setId(UuidV7.next());
         lesson.setDevCourseId(devCourseId);
         lesson.setTitle(request.getTitle().trim());
         lesson.setSortOrder(request.getSortOrder());
         lesson.setDurationSec(request.getDurationSec());
         lesson.setContentUrl(request.getContentUrl());
+        lesson.setCreatedAt(now);
+        lesson.setUpdatedAt(now);
         curriculumMapper.insertLesson(lesson);
         return lesson;
     }
@@ -350,13 +355,17 @@ public class DevCurriculumService {
     }
 
     private DevAssignmentEntity insertAssignment(UUID devCourseId, DevAssignmentCreateRequest request) {
+        Instant now = Instant.now();
         DevAssignmentEntity assignment = new DevAssignmentEntity();
+        assignment.setId(UuidV7.next());
         assignment.setDevCourseId(devCourseId);
         assignment.setTitle(request.getTitle().trim());
         assignment.setDescription(request.getDescription());
         assignment.setMaxScore(request.getMaxScore());
         assignment.setRequired(request.isRequired());
         assignment.setSortOrder(request.getSortOrder());
+        assignment.setCreatedAt(now);
+        assignment.setUpdatedAt(now);
         curriculumMapper.insertAssignment(assignment);
         return assignment;
     }
@@ -461,7 +470,9 @@ public class DevCurriculumService {
     }
 
     private DevExamEntity insertExam(UUID devCourseId, DevExamCreateRequest request) {
+        Instant now = Instant.now();
         DevExamEntity exam = new DevExamEntity();
+        exam.setId(UuidV7.next());
         exam.setDevCourseId(devCourseId);
         exam.setTitle(request.getTitle().trim());
         exam.setTimeLimitMin(request.getTimeLimitMin());
@@ -469,6 +480,8 @@ public class DevCurriculumService {
         exam.setMaxAttempts(request.getMaxAttempts());
         exam.setRequired(request.isRequired());
         exam.setSortOrder(request.getSortOrder());
+        exam.setCreatedAt(now);
+        exam.setUpdatedAt(now);
         curriculumMapper.insertExam(exam);
         return exam;
     }
@@ -591,6 +604,7 @@ public class DevCurriculumService {
 
     private DevExamQuestionEntity insertExamQuestion(UUID devExamId, DevExamQuestionCreateRequest request) {
         DevExamQuestionEntity question = new DevExamQuestionEntity();
+        question.setId(UuidV7.next());
         question.setDevExamId(devExamId);
         question.setType(request.getType());
         question.setQuestion(request.getQuestion());
@@ -598,6 +612,7 @@ public class DevCurriculumService {
         question.setAnswer(toAnswer(request.getType(), request.getAnswer()));
         question.setPoints(request.getPoints());
         question.setSortOrder(request.getSortOrder());
+        question.setCreatedAt(Instant.now());
         curriculumMapper.insertExamQuestion(question);
         return question;
     }
@@ -837,11 +852,15 @@ public class DevCurriculumService {
     }
 
     private DevSurveyEntity insertSurvey(UUID devCourseId, DevSurveyCreateRequest request) {
+        Instant now = Instant.now();
         DevSurveyEntity survey = new DevSurveyEntity();
+        survey.setId(UuidV7.next());
         survey.setDevCourseId(devCourseId);
         survey.setTitle(request.getTitle().trim());
         survey.setRequired(request.isRequired());
         survey.setSortOrder(request.getSortOrder());
+        survey.setCreatedAt(now);
+        survey.setUpdatedAt(now);
         curriculumMapper.insertSurvey(survey);
         insertSurveyQuestions(survey.getId(), request.getQuestions());
         return survey;
@@ -858,11 +877,13 @@ public class DevCurriculumService {
 
     private DevSurveyQuestionEntity insertSurveyQuestion(UUID devSurveyId, DevSurveyQuestionRequest request) {
         DevSurveyQuestionEntity question = new DevSurveyQuestionEntity();
+        question.setId(UuidV7.next());
         question.setDevSurveyId(devSurveyId);
         question.setType(request.getType());
         question.setQuestion(request.getQuestion());
         question.setChoicesJson(toChoicesJson(request.getType(), request.getChoices()));
         question.setSortOrder(request.getSortOrder());
+        question.setCreatedAt(Instant.now());
         curriculumMapper.insertSurveyQuestion(question);
         return question;
     }

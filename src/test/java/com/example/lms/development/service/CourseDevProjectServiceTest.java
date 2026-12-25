@@ -44,6 +44,7 @@ import com.example.lms.common.error.ApiException.FieldViolation;
 import com.example.lms.common.error.CommonErrorCode;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.common.CoursePermissions;
 import com.example.lms.course.repository.dto.CourseStatus;
 import com.example.lms.course.repository.dto.QuestionType;
@@ -531,7 +532,7 @@ class CourseDevProjectServiceTest {
             assignment.setTitle("과제");
             assignment.setDescription("과제 설명");
             assignment.setMaxScore(50);
-            assignment.setRequired(false);
+            assignment.setRequired(true);
             assignment.setSortOrder(2);
             target.setAssignments(List.of(assignment));
 
@@ -560,7 +561,7 @@ class CourseDevProjectServiceTest {
             assertThat(copiedAssignment.getTitle()).isEqualTo("과제");
             assertThat(copiedAssignment.getDescription()).isEqualTo("과제 설명");
             assertThat(copiedAssignment.getMaxScore()).isEqualTo(50);
-            assertThat(copiedAssignment.isRequired()).isFalse();
+            assertThat(copiedAssignment.isRequired()).isTrue();
             assertThat(copiedAssignment.getSortOrder()).isEqualTo(2);
         }
 
@@ -574,7 +575,7 @@ class CourseDevProjectServiceTest {
             exam.setTimeLimitMin(30);
             exam.setPassScore(60);
             exam.setMaxAttempts(3);
-            exam.setRequired(false);
+            exam.setRequired(true);
             exam.setSortOrder(2);
             exam.setQuestions(List.of(courseQuestion(QuestionType.MULTIPLE, List.of("가", "나"), "2", 1),
                     courseQuestion(QuestionType.ESSAY, null, null, 2)));
@@ -594,7 +595,7 @@ class CourseDevProjectServiceTest {
             assertThat(copied.getTimeLimitMin()).isEqualTo(30);
             assertThat(copied.getPassScore()).isEqualTo(60);
             assertThat(copied.getMaxAttempts()).isEqualTo(3);
-            assertThat(copied.isRequired()).isFalse();
+            assertThat(copied.isRequired()).isTrue();
             assertThat(copied.getSortOrder()).isEqualTo(2);
 
             //4. 문항이 복사된 시험에 저장되고 선택지가 없는 문항은 null인지 확인
@@ -1791,12 +1792,14 @@ class CourseDevProjectServiceTest {
 
     private CourseDevProjectEntity project(DevProjectStatus status, UUID courseDeveloperId) {
         CourseDevProjectEntity project = new CourseDevProjectEntity();
+        project.setId(UuidV7.next());
         project.setTitle("스프링 개발");
         project.setStatus(status);
         project.setCourseDeveloperId(courseDeveloperId);
         project.setCourseDeveloperName("김개발");
         project.setReviewerId(REVIEWER_ID);
         project.setReviewerName("이검수");
+        project.setCreatedAt(PAST);
         project.setUpdatedAt(PAST);
         project.setDevCourseId(UUID.randomUUID());
         project.setCourseCode("SPRING_BASIC");
@@ -1809,6 +1812,7 @@ class CourseDevProjectServiceTest {
 
     private static DevExamEntity exam(String title) {
         DevExamEntity exam = new DevExamEntity();
+        exam.setId(UuidV7.next());
         exam.setTitle(title);
         return exam;
     }
@@ -1816,6 +1820,7 @@ class CourseDevProjectServiceTest {
     private static DevExamQuestionEntity question(DevExamEntity exam, QuestionType type, String choicesJson,
             String answer) {
         DevExamQuestionEntity question = new DevExamQuestionEntity();
+        question.setId(UuidV7.next());
         question.setDevExamId(exam.getId());
         question.setType(type);
         question.setQuestion("문항");
@@ -1826,6 +1831,7 @@ class CourseDevProjectServiceTest {
 
     private static DevSurveyEntity survey(String title) {
         DevSurveyEntity survey = new DevSurveyEntity();
+        survey.setId(UuidV7.next());
         survey.setTitle(title);
         return survey;
     }
@@ -1833,6 +1839,7 @@ class CourseDevProjectServiceTest {
     private static DevSurveyQuestionEntity question(DevSurveyEntity survey, SurveyQuestionType type,
             String choicesJson) {
         DevSurveyQuestionEntity question = new DevSurveyQuestionEntity();
+        question.setId(UuidV7.next());
         question.setDevSurveyId(survey.getId());
         question.setType(type);
         question.setQuestion("문항");
