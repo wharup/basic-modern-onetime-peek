@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.lms.learning.repository.ExamAttemptMapper">
+
+    <insert id="insert">
+        INSERT INTO EXAM_ATTEMPT (
+            ID,
+            EXAM_ID,
+            ENROLLMENT_ID,
+            ATTEMPT_NO,
+            SCORE,
+            PASSED,
+            STATUS,
+            STARTED_AT,
+            EXPIRES_AT,
+            SUBMITTED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{examId},
+            #{enrollmentId},
+            #{attemptNo},
+            #{score},
+            #{passed},
+            #{status},
+            #{startedAt},
+            #{expiresAt},
+            #{submittedAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <!-- 시험, 수강 건, 회차, 시작과 종료 일시는 응시를 시작한 뒤 변경되지 않으므로 저장하지 않는다.
+         응시를 조회한 뒤 상태가 변경되었으면(expectedStatus와 다르면) 한 행도 변경하지 않는다. -->
+    <update id="update">
+        UPDATE EXAM_ATTEMPT SET
+            SCORE = #{attempt.score},
+            PASSED = #{attempt.passed},
+            STATUS = #{attempt.status},
+            SUBMITTED_AT = #{attempt.submittedAt},
+            UPDATED_AT = #{attempt.updatedAt}
+        WHERE ID = #{attempt.id} AND STATUS = #{expectedStatus}
+    </update>
+
+    <!-- EXAM_ATTEMPT 테이블의 모든 컬럼. ExamAttemptEntity로 읽는 조회가 함께 쓴다. -->
+    <sql id="select">
+        SELECT ID,
+               EXAM_ID,
+               ENROLLMENT_ID,
+               ATTEMPT_NO,
+               SCORE,
+               PASSED,
+               STATUS,
+               STARTED_AT,
+               EXPIRES_AT,
+               SUBMITTED_AT,
+               UPDATED_AT
+        FROM EXAM_ATTEMPT
+    </sql>
+
+    <select id="selectById" resultType="com.example.lms.learning.repository.dto.ExamAttemptEntity">
+        <include refid="select"/>
+        WHERE ID = #{id}
+    </select>
+
+    <!-- 잠금을 기다리는 동안 변경된 값을 이어지는 조회가 읽도록, 같은 트랜잭션에서 먼저 읽어 둔 결과(MyBatis의 로컬 캐시)를 비운다. -->
+    <select id="selectByIdForUpdate" flushCache="true" resultType="com.example.lms.learning.repository.dto.ExamAttemptEntity">
+        <include refid="select"/>
+        WHERE ID = #{id}
+        FOR UPDATE
+    </select>
+
+    <select id="selectListByEnrollmentId" resultType="com.example.lms.learning.repository.dto.ExamAttemptEntity">
+        <include refid="select"/>
+        WHERE ENROLLMENT_ID = #{enrollmentId}
+        ORDER BY EXAM_ID, ATTEMPT_NO
+    </select>
+
+    <select id="selectListByExamIdAndEnrollmentId" resultType="com.example.lms.learning.repository.dto.ExamAttemptEntity">
+        <include refid="select"/>
+        WHERE EXAM_ID = #{examId} AND ENROLLMENT_ID = #{enrollmentId}
+        ORDER BY ATTEMPT_NO
+    </select>
+
+    <sql id="selectOverview">
+        SELECT T.ID,
+               T.EXAM_ID,
+               T.ENROLLMENT_ID,
+               E.USER_ID,
+               U.NAME AS USER_NAME,
+               T.ATTEMPT_NO,
+               T.STATUS,
+               T.SCORE,
+               T.PASSED,
+               T.STARTED_AT,
+               T.EXPIRES_AT,
+               T.SUBMITTED_AT
+        FROM EXAM_ATTEMPT T
+        JOIN ENROLLMENT E ON E.ID = T.ENROLLMENT_ID
+        JOIN USERS U ON U.ID = E.USER_ID
+    </sql>
+
+    <select id="selectOverviewById" resultType="com.example.lms.learning.repository.dto.ExamAttemptOverviewEntity">
+        <include refid="selectOverview"/>
+        WHERE T.ID = #{id}
+    </select>
+
+    <!-- 목록과 건수가 함께 쓰는 검색 조건. 이름은 검색어의 앞뒤 공백을 제거하고 대소문자를 구분하지 않고 찾는다. -->
+    <sql id="searchWhere">
+        WHERE T.EXAM_ID = #{examId}
+        <if test="status != null">AND T.STATUS = #{status}</if>
+        <if test="keyword != null and !keyword.isBlank()">
+            <bind name="keywordPattern" value="'%' + keyword.trim().toLowerCase() + '%'"/>
+            AND LOWER(U.NAME) LIKE #{keywordPattern}
+        </if>
+    </sql>
+
+    <select id="selectList" resultType="com.example.lms.learning.repository.dto.ExamAttemptOverviewEntity">
+        <include refid="selectOverview"/>
+        <include refid="searchWhere"/>
+        ORDER BY
+        <choose>
+            <when test="page.sort.name() == 'SUBMITTED_AT_DESC'">T.SUBMITTED_AT DESC</when>
+            <when test="page.sort.name() == 'SUBMITTED_AT_ASC'">T.SUBMITTED_AT ASC</when>
+            <when test="page.sort.name() == 'SCORE_DESC'">T.SCORE DESC</when>
+            <when test="page.sort.name() == 'SCORE_ASC'">T.SCORE ASC</when>
+        </choose>
+        , T.ID DESC
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="selectCount" resultType="long">
+        SELECT COUNT(*)
+        FROM EXAM_ATTEMPT T
+        JOIN ENROLLMENT E ON E.ID = T.ENROLLMENT_ID
+        JOIN USERS U ON U.ID = E.USER_ID
+        <include refid="searchWhere"/>
+    </select>
+
+    <select id="selectExpiredIds" resultType="java.util.UUID">
+        SELECT ID
+        FROM EXAM_ATTEMPT
+        WHERE STATUS = 'IN_PROGRESS' AND EXPIRES_AT &lt; #{now}
+        ORDER BY EXPIRES_AT, ID
+    </select>
+
+    <select id="existsByExamId" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM EXAM_ATTEMPT WHERE EXAM_ID = #{examId})
+    </select>
+
+</mapper>

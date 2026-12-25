@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.lms.learning.repository.ExamQuestionMapper">
+
+    <insert id="insert">
+        INSERT INTO EXAM_QUESTION (
+            ID,
+            EXAM_ID,
+            TYPE,
+            QUESTION,
+            CHOICES_JSON,
+            ANSWER,
+            POINTS,
+            SORT_ORDER,
+            CREATED_AT
+        )
+        VALUES (
+            #{id},
+            #{examId},
+            #{type},
+            #{question},
+            #{choicesJson},
+            #{answer},
+            #{points},
+            #{sortOrder},
+            #{createdAt}
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE EXAM_QUESTION SET
+            TYPE = #{type},
+            QUESTION = #{question},
+            CHOICES_JSON = #{choicesJson},
+            ANSWER = #{answer},
+            POINTS = #{points},
+            SORT_ORDER = #{sortOrder}
+        WHERE ID = #{id}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM EXAM_QUESTION WHERE ID = #{id}
+    </delete>
+
+    <delete id="deleteByExamId">
+        DELETE FROM EXAM_QUESTION WHERE EXAM_ID = #{examId}
+    </delete>
+
+    <sql id="select">
+        SELECT ID,
+               EXAM_ID,
+               TYPE,
+               QUESTION,
+               CHOICES_JSON,
+               ANSWER,
+               POINTS,
+               SORT_ORDER,
+               CREATED_AT
+        FROM EXAM_QUESTION
+    </sql>
+
+    <select id="selectById" resultType="com.example.lms.learning.repository.dto.ExamQuestionEntity">
+        <include refid="select"/>
+        WHERE ID = #{id}
+    </select>
+
+    <select id="selectListByExamId" resultType="com.example.lms.learning.repository.dto.ExamQuestionEntity">
+        <include refid="select"/>
+        WHERE EXAM_ID = #{examId}
+        ORDER BY SORT_ORDER
+    </select>
+
+    <select id="existsBySortOrder" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM EXAM_QUESTION
+            WHERE EXAM_ID = #{examId} AND SORT_ORDER = #{sortOrder}
+            <if test="excludeId != null">AND ID != #{excludeId}</if>
+        )
+    </select>
+
+</mapper>

@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.lms.learning.repository.ExamAnswerMapper">
+
+    <insert id="insert">
+        INSERT INTO EXAM_ANSWER (
+            ID,
+            ATTEMPT_ID,
+            QUESTION_ID,
+            ANSWER_TEXT,
+            CORRECT,
+            SCORE,
+            FEEDBACK,
+            GRADED_BY,
+            ANSWERED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{attemptId},
+            #{questionId},
+            #{answerText},
+            #{correct},
+            #{score},
+            #{feedback},
+            #{gradedBy},
+            #{answeredAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE EXAM_ANSWER SET
+            ANSWER_TEXT = #{answerText},
+            CORRECT = #{correct},
+            SCORE = #{score},
+            FEEDBACK = #{feedback},
+            GRADED_BY = #{gradedBy},
+            ANSWERED_AT = #{answeredAt},
+            UPDATED_AT = #{updatedAt}
+        WHERE ID = #{id}
+    </update>
+
+    <!-- EXAM_ANSWER 테이블의 모든 컬럼. ExamAnswerEntity로 읽는 조회가 함께 쓴다. -->
+    <sql id="select">
+        SELECT ID,
+               ATTEMPT_ID,
+               QUESTION_ID,
+               ANSWER_TEXT,
+               CORRECT,
+               SCORE,
+               FEEDBACK,
+               GRADED_BY,
+               ANSWERED_AT,
+               UPDATED_AT
+        FROM EXAM_ANSWER
+    </sql>
+
+    <select id="selectById" resultType="com.example.lms.learning.repository.dto.ExamAnswerEntity">
+        <include refid="select"/>
+        WHERE ID = #{id}
+    </select>
+
+    <select id="selectByAttemptIdAndQuestionId" resultType="com.example.lms.learning.repository.dto.ExamAnswerEntity">
+        <include refid="select"/>
+        WHERE ATTEMPT_ID = #{attemptId} AND QUESTION_ID = #{questionId}
+    </select>
+
+    <select id="selectListByAttemptId" resultType="com.example.lms.learning.repository.dto.ExamAnswerEntity">
+        <include refid="select"/>
+        WHERE ATTEMPT_ID = #{attemptId}
+    </select>
+
+    <!-- 제출된 답안의 조건. 서술형 답안의 목록과 건수, 추출이 함께 쓴다. -->
+    <sql id="submittedWhere">
+        T.EXAM_ID = #{examId} AND T.STATUS != 'IN_PROGRESS'
+        <if test="graded == true">AND A.SCORE IS NOT NULL</if>
+        <if test="graded == false">AND A.SCORE IS NULL</if>
+    </sql>
+
+    <select id="selectEssayList" resultType="com.example.lms.learning.repository.dto.EssayAnswerEntity">
+        SELECT A.ID,
+               A.ATTEMPT_ID,
+               U.NAME AS USER_NAME,
+               A.QUESTION_ID,
+               Q.QUESTION,
+               A.ANSWER_TEXT,
+               Q.POINTS,
+               A.SCORE,
+               A.ANSWERED_AT
+        FROM EXAM_ANSWER A
+        JOIN EXAM_QUESTION Q ON Q.ID = A.QUESTION_ID
+        JOIN EXAM_ATTEMPT T ON T.ID = A.ATTEMPT_ID
+        JOIN ENROLLMENT E ON E.ID = T.ENROLLMENT_ID
+        JOIN USERS U ON U.ID = E.USER_ID
+        WHERE <include refid="submittedWhere"/>
+          AND Q.TYPE = 'ESSAY'
+        ORDER BY
+        <choose>
+            <when test="page.sort.name() == 'ANSWERED_AT_ASC'">A.ANSWERED_AT ASC</when>
+            <when test="page.sort.name() == 'ANSWERED_AT_DESC'">A.ANSWERED_AT DESC</when>
+        </choose>
+        , A.ID DESC
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="selectEssayCount" resultType="long">
+        SELECT COUNT(*)
+        FROM EXAM_ANSWER A
+        JOIN EXAM_QUESTION Q ON Q.ID = A.QUESTION_ID
+        JOIN EXAM_ATTEMPT T ON T.ID = A.ATTEMPT_ID
+        WHERE <include refid="submittedWhere"/>
+          AND Q.TYPE = 'ESSAY'
+    </select>
+
+    <select id="selectExportList" resultType="com.example.lms.learning.repository.dto.ExamAnswerExportEntity">
+        SELECT A.ATTEMPT_ID,
+               U.NAME AS USER_NAME,
+               T.ATTEMPT_NO,
+               Q.SORT_ORDER AS QUESTION_ORDER,
+               Q.TYPE,
+               Q.QUESTION,
+               A.ANSWER_TEXT,
+               A.CORRECT,
+               A.SCORE,
+               Q.POINTS
+        FROM EXAM_ANSWER A
+        JOIN EXAM_QUESTION Q ON Q.ID = A.QUESTION_ID
+        JOIN EXAM_ATTEMPT T ON T.ID = A.ATTEMPT_ID
+        JOIN ENROLLMENT E ON E.ID = T.ENROLLMENT_ID
+        JOIN USERS U ON U.ID = E.USER_ID
+        WHERE <include refid="submittedWhere"/>
+        ORDER BY T.STARTED_AT, T.ID, Q.SORT_ORDER
+        LIMIT #{limit}
+    </select>
+
+</mapper>
