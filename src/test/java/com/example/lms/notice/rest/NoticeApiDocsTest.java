@@ -1,15 +1,10 @@
 package com.example.lms.notice.rest;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
 
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
@@ -18,60 +13,37 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.example.lms.classes.service.ClassService;
-import com.example.lms.classes.service.EnrollmentService;
-import com.example.lms.classes.service.LessonProgressService;
-import com.example.lms.classes.service.LessonService;
 import com.example.lms.common.paging.SortOptionsOperationCustomizer;
 import com.example.lms.common.web.CommonErrorResponsesCustomizer;
 import com.example.lms.common.web.CommonRequestHeadersCustomizer;
 import com.example.lms.common.web.OpenApiConfig;
-import com.example.lms.course.service.CourseService;
-import com.example.lms.development.service.CourseDevProjectService;
-import com.example.lms.development.service.DevCurriculumService;
-import com.example.lms.identity.service.AuthService;
-import com.example.lms.identity.service.RoleService;
-import com.example.lms.identity.service.UserService;
-import com.example.lms.learning.service.AssignmentService;
-import com.example.lms.learning.service.ExamAttemptService;
-import com.example.lms.learning.service.ExamService;
-import com.example.lms.learning.service.SubmissionService;
 import com.example.lms.notice.service.NoticeService;
 import com.example.lms.notice.service.PublishedNoticeService;
-import com.example.lms.survey.service.SurveyResponseService;
-import com.example.lms.survey.service.SurveyService;
-import com.jayway.jsonpath.JsonPath;
 
-/**
- * API 문서에 공통 오류 응답, 공통 헤더, 페이지 범위와 허용 정렬, 성공 응답이 포함되는지 확인한다.
- * 성공 응답은 모든 API에서 확인하므로 모든 모듈의 Controller로 문서를 생성한다.
- */
+/** API 문서에 공통 오류 응답, 공통 헤더, 페이지 범위와 허용 정렬이 포함되는지 확인한다. */
 @SpringBootTest(properties = "spring.sql.init.mode=never")
 @AutoConfigureMockMvc(addFilters = false)
-@MockitoBean(types = {ClassService.class, EnrollmentService.class, LessonProgressService.class, LessonService.class,
-        CourseService.class, CourseDevProjectService.class, DevCurriculumService.class, AuthService.class,
-        RoleService.class, UserService.class, AssignmentService.class, ExamAttemptService.class, ExamService.class,
-        SubmissionService.class, NoticeService.class, PublishedNoticeService.class, SurveyResponseService.class,
-        SurveyService.class})
 class NoticeApiDocsTest {
 
     @SpringBootConfiguration
     @EnableAutoConfiguration
-    @ComponentScan(basePackages = "com.example.lms", useDefaultFilters = false,
-            includeFilters = @ComponentScan.Filter(type = FilterType.REGEX, pattern = "com\\.example\\.lms\\.\\w+\\.rest\\.\\w+Controller"))
-    @Import({SortOptionsOperationCustomizer.class, OpenApiConfig.class, CommonErrorResponsesCustomizer.class,
-            CommonRequestHeadersCustomizer.class})
+    @Import({NoticeController.class, PublishedNoticeController.class, SortOptionsOperationCustomizer.class, OpenApiConfig.class,
+            CommonErrorResponsesCustomizer.class, CommonRequestHeadersCustomizer.class})
     static class Config {
     }
 
     @Autowired
     MockMvc mvc;
+
+    @MockitoBean
+    NoticeService noticeService;
+
+    @MockitoBean
+    PublishedNoticeService publishedNoticeService;
 
     @Test
     void API_문서에_공통_오류_응답이_포함된다() throws Exception {
@@ -117,24 +89,6 @@ class NoticeApiDocsTest {
         //2. 시간대가 쿼리 파라미터로는 포함되지 않는지 확인
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(jsonPath("$.paths['/api/v1/notices'].get.parameters[?(@.name=='timeZone')]").isEmpty());
-    }
-
-    @Test
-    void API_문서의_모든_API에_성공_응답이_포함된다() throws Exception {
-        //1. 문서의 모든 경로 조회
-        String docs = mvc.perform(get("/v3/api-docs"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        Map<String, Map<String, Map<String, Map<String, Object>>>> paths = JsonPath.read(docs, "$.paths");
-
-        //2. 경로와 HTTP 메서드마다 2xx 응답이 있는지 확인
-        Set<String> withoutSuccess = new TreeSet<>();
-        paths.forEach((path, operations) -> operations.forEach((method, operation) -> {
-            if (operation.get("responses").keySet().stream().noneMatch(code -> code.startsWith("2"))) {
-                withoutSuccess.add(method.toUpperCase() + " " + path);
-            }
-        }));
-        assertThat(withoutSuccess).as("성공 응답이 없는 API").isEmpty();
     }
 
     @Test

@@ -64,7 +64,8 @@ public class ClassController {
 
     @Operation(summary = "차수 목록 추출",
             description = "검색 조건에 해당하는 차수를 csv 파일로 추출한다. 과정 총괄 관리자가 아니면 담당하는 차수만 추출한다.")
-    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "200", description = "첨부 파일. UTF-8(BOM 포함) 형식이고 첫 줄은 열 이름임",
+            content = @Content(mediaType = "text/csv", schema = @Schema(type = "string", format = "binary")))
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`(필드 `format`): 지원하지 않는 형식이거나 추출할 차수가 50,000건을 초과함",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @GetMapping("/classes/export")
