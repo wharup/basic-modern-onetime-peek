@@ -2,6 +2,8 @@ package com.example.lms.common.paging;
 
 import java.util.List;
 
+import com.example.lms.common.file.ExportFile;
+
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -40,5 +42,18 @@ public class PageQuery<S> {
     /** 정렬을 받지 않는 API에 쓴다. 정렬 순서는 쿼리에 고정되어 있다. */
     public static PageQuery<Void> of(int page, int size) {
         return new PageQuery<>(page, size, null);
+    }
+
+    /**
+     * 추출의 조회 범위. 목록의 SQL을 재사용하는 추출이 쓴다. 상한({@link ExportFile#MAX_ROWS})을 넘는지 확인할 수 있게
+     * 처음부터 상한보다 한 건 많이, 기본 정렬로 조회한다.
+     */
+    public static <S extends Enum<S> & SortOption> PageQuery<S> forExport(Class<S> sortType) {
+        return of(0, ExportFile.MAX_ROWS + 1, sortType, null);
+    }
+
+    /** 추출의 조회 범위. 정렬이 SQL에 정해져 있는 추출 전용 SQL이 쓴다. */
+    public static PageQuery<Void> forExport() {
+        return of(0, ExportFile.MAX_ROWS + 1);
     }
 }

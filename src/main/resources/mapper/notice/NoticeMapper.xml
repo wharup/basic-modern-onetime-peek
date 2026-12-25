@@ -82,8 +82,8 @@
             </if>
             <if test="classId != null">AND N.CLASS_ID = #{classId}</if>
             <if test="keyword != null and !keyword.isBlank()">
-                <bind name="keywordPattern" value="'%' + keyword.trim().toLowerCase() + '%'"/>
-                AND LOWER(N.TITLE) LIKE #{keywordPattern}
+                <bind name="keywordPattern" value="@com.example.lms.common.util.LikeUtil@contains(keyword)"/>
+                AND LOWER(N.TITLE) LIKE #{keywordPattern} ESCAPE '\'
             </if>
             <if test="status != null">AND N.STATUS = #{status}</if>
             <if test="type != null">AND N.TYPE = #{type}</if>

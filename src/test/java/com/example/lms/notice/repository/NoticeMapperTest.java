@@ -151,6 +151,19 @@ class NoticeMapperTest {
     }
 
     @Test
+    void selectList는_검색어의_퍼센트와_밑줄을_그_문자로_찾는다() {
+        //1. 퍼센트나 밑줄이 든 제목과, 그 자리에 다른 문자가 든 제목 저장
+        insert("할인 50% 안내", n -> { });
+        insert("할인 500 안내", n -> { });
+        insert("file_name 규칙", n -> { });
+        insert("file-name 규칙", n -> { });
+
+        //2. 퍼센트와 밑줄을 임의의 문자가 아니라 그 문자로 찾는지 확인
+        assertThat(titles(criteria -> criteria.setKeyword("50%"))).containsExactly("할인 50% 안내");
+        assertThat(titles(criteria -> criteria.setKeyword("file_name"))).containsExactly("file_name 규칙");
+    }
+
+    @Test
     void selectList는_게시_시작이_기간의_시작부터_끝_직전까지인_공지만_조회한다() {
         //1. 하루 간격의 기간과 그 경계에서 시작하는 공지 저장
         Instant fromAt = BASE;
