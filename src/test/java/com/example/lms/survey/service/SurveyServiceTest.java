@@ -349,6 +349,9 @@ class SurveyServiceTest {
             assertThat(survey.isRequired()).isTrue();
             assertThat(survey.getOpenAt()).isEqualTo(OPEN_AT);
             assertThat(survey.getCloseAt()).isEqualTo(CLOSE_AT);
+
+            //4. ID와 일시를 채웠는지 확인
+            assertIdAndTimesFilled(survey);
         }
 
         @Test
@@ -361,13 +364,17 @@ class SurveyServiceTest {
             UUID surveyId = surveyService.create(UUID.randomUUID(), request).getSurveyId();
 
             //2. 등록한 설문의 문항으로 저장되고 선택지는 요청한 순서인지 확인
-            assertThat(insertedQuestions(3))
+            List<SurveyQuestionEntity> questions = insertedQuestions(3);
+            assertThat(questions)
                     .extracting(SurveyQuestionEntity::getSurveyId, SurveyQuestionEntity::getType,
                             SurveyQuestionEntity::getQuestion, SurveyQuestionEntity::getChoicesJson,
                             SurveyQuestionEntity::getSortOrder)
                     .containsExactly(tuple(surveyId, SurveyQuestionType.RATING, "만족도", null, 1),
                             tuple(surveyId, SurveyQuestionType.CHOICE, "좋았던 점", "[\"실습\",\"강의\"]", 2),
                             tuple(surveyId, SurveyQuestionType.TEXT, "의견", null, 3));
+
+            //3. 문항마다 ID와 등록 일시를 채웠는지 확인
+            assertIdAndTimeFilled(questions);
         }
 
         @Test
@@ -611,12 +618,16 @@ class SurveyServiceTest {
             InOrder inOrder = inOrder(surveyMapper);
             inOrder.verify(surveyMapper).deleteQuestionsBySurveyId(survey.getId());
             inOrder.verify(surveyMapper, times(2)).insertQuestion(any());
-            assertThat(insertedQuestions(2))
+            List<SurveyQuestionEntity> questions = insertedQuestions(2);
+            assertThat(questions)
                     .extracting(SurveyQuestionEntity::getSurveyId, SurveyQuestionEntity::getType,
                             SurveyQuestionEntity::getQuestion, SurveyQuestionEntity::getChoicesJson,
                             SurveyQuestionEntity::getSortOrder)
                     .containsExactly(tuple(survey.getId(), SurveyQuestionType.RATING, "만족도", null, 1),
                             tuple(survey.getId(), SurveyQuestionType.CHOICE, "좋았던 점", "[\"실습\",\"강의\"]", 2));
+
+            //4. 문항마다 ID와 등록 일시를 채웠는지 확인
+            assertIdAndTimeFilled(questions);
         }
 
         @Test
@@ -961,17 +972,20 @@ class SurveyServiceTest {
                     .extracting(SurveyEntity::getClassId, SurveyEntity::getTitle, SurveyEntity::isRequired)
                     .containsExactly(tuple(classId, "만족도 조사", true), tuple(classId, "의견 조사", false));
             assertThat(surveys).extracting(SurveyEntity::getId).doesNotContain(satisfaction.getId(), opinion.getId());
+            assertThat(surveys).allSatisfy(SurveyServiceTest::assertIdAndTimesFilled);
 
             //4. 문항이 자기 설문의 문항으로 생성되었는지 확인
             UUID satisfactionId = surveys.get(0).getId();
             UUID opinionId = surveys.get(1).getId();
-            assertThat(insertedQuestions(3))
+            List<SurveyQuestionEntity> questions = insertedQuestions(3);
+            assertThat(questions)
                     .extracting(SurveyQuestionEntity::getSurveyId, SurveyQuestionEntity::getType,
                             SurveyQuestionEntity::getQuestion, SurveyQuestionEntity::getChoicesJson,
                             SurveyQuestionEntity::getSortOrder)
                     .containsExactly(tuple(satisfactionId, SurveyQuestionType.RATING, "만족도", null, 1),
                             tuple(satisfactionId, SurveyQuestionType.CHOICE, "좋았던 점", "[\"실습\",\"강의\"]", 2),
                             tuple(opinionId, SurveyQuestionType.TEXT, "의견", null, 1));
+            assertIdAndTimeFilled(questions);
         }
 
         @Test
@@ -1114,6 +1128,19 @@ class SurveyServiceTest {
         }
     }
 
+    /** 저장하는 설문에 ID와 일시가 채워졌고 등록 일시와 수정 일시가 같은지 확인한다. */
+    private static void assertIdAndTimesFilled(SurveyEntity survey) {
+        assertThat(survey.getId()).isNotNull();
+        assertThat(survey.getCreatedAt()).isNotNull();
+        assertThat(survey.getUpdatedAt()).isEqualTo(survey.getCreatedAt());
+    }
+
+    /** 저장하는 문항마다 서로 다른 ID와 등록 일시가 채워졌는지 확인한다. */
+    private static void assertIdAndTimeFilled(List<SurveyQuestionEntity> questions) {
+        assertThat(questions).extracting(SurveyQuestionEntity::getId).doesNotContainNull().doesNotHaveDuplicates();
+        assertThat(questions).extracting(SurveyQuestionEntity::getCreatedAt).doesNotContainNull();
+    }
+
     private SurveyEntity insertedSurvey() {
         return insertedSurveys(1).get(0);
     }
@@ -1181,6 +1208,7 @@ class SurveyServiceTest {
     /** 매퍼가 반환할 설문. 수정한 뒤 다시 조회하는 설문도 함께 준비한다. */
     private SurveyEntity survey(UUID classId) {
         SurveyEntity survey = new SurveyEntity();
+        survey.setId(UUID.randomUUID());
         survey.setClassId(classId);
         survey.setTitle("만족도 조사");
         survey.setOpenAt(OPEN_AT);
@@ -1206,6 +1234,7 @@ class SurveyServiceTest {
     private static SurveyQuestionEntity question(SurveyEntity survey, SurveyQuestionType type, String text,
             String choicesJson, int sortOrder) {
         SurveyQuestionEntity question = new SurveyQuestionEntity();
+        question.setId(UUID.randomUUID());
         question.setSurveyId(survey.getId());
         question.setType(type);
         question.setQuestion(text);

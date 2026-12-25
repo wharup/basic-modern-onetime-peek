@@ -395,6 +395,11 @@ class NoticeServiceTest {
             assertThat(saved.getClassId()).isNull();
             assertThat(response.getId()).isEqualTo(saved.getId());
             assertThat(response.getStatus()).isEqualTo(NoticeStatus.DRAFT);
+
+            //4. ID와 일시를 채웠고 등록 일시와 수정 일시가 같은지 확인
+            assertThat(saved.getId()).isNotNull();
+            assertThat(saved.getCreatedAt()).isNotNull();
+            assertThat(saved.getUpdatedAt()).isEqualTo(saved.getCreatedAt());
         }
 
         @Test
@@ -751,6 +756,8 @@ class NoticeServiceTest {
 
             //3. 저장한 이력 꺼내기
             NoticeHistoryEntity history = savedHistory();
+            assertThat(history.getId()).isNotNull();
+            assertThat(history.getCreatedAt()).isNotNull();
             assertThat(history.getAction()).isEqualTo(NoticeHistoryAction.UPDATE);
 
             //4. 이력에 변경 전의 값이 모든 필드로 있는지 확인
@@ -924,6 +931,7 @@ class NoticeServiceTest {
             //1. 이력이 있는 공지 준비
             UUID noticeId = notice(NoticeStatus.PUBLISHED);
             NoticeHistoryEntity history = new NoticeHistoryEntity();
+            history.setId(UUID.randomUUID());
             history.setNoticeId(noticeId);
             history.setAction(NoticeHistoryAction.UPDATE);
             history.setEditorId(CURRENT_USER_ID);
@@ -1089,9 +1097,11 @@ class NoticeServiceTest {
         });
     }
 
-    /** 현재 사용자가 남긴 이력의 종류와 변경 전의 상태를 확인한다. */
+    /** 현재 사용자가 남긴 이력의 종류와 변경 전의 상태를 확인한다. ID와 기록 일시가 채워졌는지도 함께 확인한다. */
     private void assertHistory(UUID noticeId, NoticeHistoryAction action, String beforeStatus) {
         NoticeHistoryEntity history = savedHistory();
+        assertThat(history.getId()).isNotNull();
+        assertThat(history.getCreatedAt()).isNotNull();
         assertThat(history.getNoticeId()).isEqualTo(noticeId);
         assertThat(history.getEditorId()).isEqualTo(CURRENT_USER_ID);
         assertThat(history.getAction()).isEqualTo(action);
@@ -1133,12 +1143,16 @@ class NoticeServiceTest {
 
     private UUID notice(UUID classId, NoticeStatus status) {
         NoticeEntity notice = new NoticeEntity();
+        notice.setId(UUID.randomUUID());
         notice.setAuthorId(CURRENT_USER_ID);
         notice.setClassId(classId);
         notice.setTitle("제목");
         notice.setContent("본문");
+        notice.setType(NoticeType.GENERAL);
         notice.setStatus(status);
         notice.setStartAt(START_AT);
+        notice.setCreatedAt(START_AT);
+        notice.setUpdatedAt(START_AT);
         when(noticeMapper.selectById(notice.getId())).thenReturn(notice);
         return notice.getId();
     }

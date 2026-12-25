@@ -18,6 +18,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.example.lms.common.paging.PageQuery;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.notice.repository.dto.NoticeEntity;
 import com.example.lms.notice.repository.dto.NoticeStatus;
 import com.example.lms.notice.repository.dto.NoticeType;
@@ -153,6 +154,19 @@ class PublishedNoticeMapperTest {
     }
 
     @Test
+    void selectList는_검색어의_퍼센트와_밑줄을_그_문자로_찾는다() {
+        //1. 퍼센트나 밑줄이 든 제목과, 그 자리에 다른 문자가 든 제목 저장
+        insert("할인 50% 안내", n -> { });
+        insert("할인 500 안내", n -> { });
+        insert("file_name 규칙", n -> { });
+        insert("file-name 규칙", n -> { });
+
+        //2. 퍼센트와 밑줄을 임의의 문자가 아니라 그 문자로 찾는지 확인
+        assertThat(titles(criteria -> criteria.setKeyword("50%"))).containsExactly("할인 50% 안내");
+        assertThat(titles(criteria -> criteria.setKeyword("file_name"))).containsExactly("file_name 규칙");
+    }
+
+    @Test
     void selectList는_정렬_값대로_조회한다() {
         //1. 게시 시작과 상단 고정이 다른 공지 저장
         insertStartedInOrder();
@@ -219,7 +233,7 @@ class PublishedNoticeMapperTest {
             n.setPopup(true);
             n.setEndAt(NOW.plus(30, ChronoUnit.DAYS));
         });
-        publishedNoticeMapper.insertRead(UUID.randomUUID(), notice.getId(), currentUserId);
+        publishedNoticeMapper.insertRead(UUID.randomUUID(), notice.getId(), currentUserId, NOW);
 
         //3. 단건이 저장한 값과 같고 차수 이름과 읽음 여부가 채워지는지 확인
         PublishedNoticeEntity selected = publishedNoticeMapper.selectVisible(notice.getId(), currentUserId, NOW);
@@ -236,7 +250,7 @@ class PublishedNoticeMapperTest {
     void selectList와_selectVisible의_읽음_여부는_조회하는_사용자의_기록만으로_판단한다() {
         //1. 다른 사용자만 읽은 공지 저장
         UUID noticeId = insert("제목", n -> { }).getId();
-        publishedNoticeMapper.insertRead(UUID.randomUUID(), noticeId, UUID.randomUUID());
+        publishedNoticeMapper.insertRead(UUID.randomUUID(), noticeId, UUID.randomUUID(), NOW);
 
         //2. 단건과 목록 모두 읽지 않음인지 확인
         assertThat(publishedNoticeMapper.selectVisible(noticeId, currentUserId, NOW).isRead()).isFalse();
@@ -250,24 +264,24 @@ class PublishedNoticeMapperTest {
     void insertRead는_읽은_일시와_함께_저장한다() {
         //1. 읽음 기록 저장
         UUID noticeId = UUID.randomUUID();
-        assertThat(publishedNoticeMapper.insertRead(UUID.randomUUID(), noticeId, currentUserId)).isEqualTo(1);
+        assertThat(publishedNoticeMapper.insertRead(UUID.randomUUID(), noticeId, currentUserId, NOW)).isEqualTo(1);
 
-        //2. 그 사용자의 기록에 읽은 일시가 있는지 확인
+        //2. 그 사용자의 기록에 넘긴 읽은 일시가 저장되었는지 확인
         assertThat(jdbc.queryForObject("SELECT READ_AT FROM NOTICE_READ WHERE NOTICE_ID = ? AND USER_ID = ?",
-                Timestamp.class, noticeId, currentUserId)).isNotNull();
+                Timestamp.class, noticeId, currentUserId)).isEqualTo(Timestamp.from(NOW));
     }
 
     @Test
     void insertRead는_공지와_사용자가_같은_기록이_있으면_오류_없이_넣지_않는다() {
         //1. 읽음 기록 저장
         UUID noticeId = UUID.randomUUID();
-        publishedNoticeMapper.insertRead(UUID.randomUUID(), noticeId, currentUserId);
+        publishedNoticeMapper.insertRead(UUID.randomUUID(), noticeId, currentUserId, NOW);
 
         //2. 같은 사용자의 두 번째 읽음은 0행인지 확인
-        assertThat(publishedNoticeMapper.insertRead(UUID.randomUUID(), noticeId, currentUserId)).isZero();
+        assertThat(publishedNoticeMapper.insertRead(UUID.randomUUID(), noticeId, currentUserId, NOW)).isZero();
 
         //3. 다른 사용자의 읽음 기록은 별도로 남는지 확인
-        assertThat(publishedNoticeMapper.insertRead(UUID.randomUUID(), noticeId, UUID.randomUUID())).isEqualTo(1);
+        assertThat(publishedNoticeMapper.insertRead(UUID.randomUUID(), noticeId, UUID.randomUUID(), NOW)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM NOTICE_READ WHERE NOTICE_ID = ?", Long.class, noticeId))
                 .isEqualTo(2);
     }
@@ -310,11 +324,15 @@ class PublishedNoticeMapperTest {
     /** 현재 게시 중인 전체 공지에서 필요한 값만 변경하여 저장한다. */
     private NoticeEntity insert(String title, Consumer<NoticeEntity> values) {
         NoticeEntity notice = new NoticeEntity();
+        notice.setId(UuidV7.next());
         notice.setAuthorId(UUID.randomUUID());
         notice.setTitle(title);
         notice.setContent("본문");
+        notice.setType(NoticeType.GENERAL);
         notice.setStatus(NoticeStatus.PUBLISHED);
         notice.setStartAt(NOW.minus(10, ChronoUnit.DAYS));
+        notice.setCreatedAt(NOW.minus(20, ChronoUnit.DAYS));
+        notice.setUpdatedAt(NOW.minus(20, ChronoUnit.DAYS));
         values.accept(notice);
         noticeMapper.insert(notice);
         return notice;

@@ -17,6 +17,7 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.survey.repository.dto.SurveyEntity;
 import com.example.lms.survey.repository.dto.SurveyOverviewEntity;
@@ -317,6 +318,7 @@ class SurveyMapperTest {
     void selectQuestionsBySurveyId는_insertQuestion으로_저장한_모든_필드를_그대로_읽는다() {
         //1. 모든 필드를 채운 문항 저장
         SurveyQuestionEntity question = new SurveyQuestionEntity();
+        question.setId(UuidV7.next());
         question.setSurveyId(UUID.randomUUID());
         question.setType(SurveyQuestionType.CHOICE);
         question.setQuestion("좋았던 점");
@@ -363,6 +365,7 @@ class SurveyMapperTest {
     /** 모든 필드를 기본값과 다르게 채운 설문 */
     private SurveyEntity fullSurvey() {
         SurveyEntity survey = new SurveyEntity();
+        survey.setId(UuidV7.next());
         survey.setClassId(classId);
         survey.setTitle("만족도 조사");
         survey.setRequired(true);
@@ -376,6 +379,7 @@ class SurveyMapperTest {
     /** 필수가 아닌 설문에서 필요한 값만 변경하여 저장한다. */
     private SurveyEntity insert(String title, Consumer<SurveyEntity> values) {
         SurveyEntity survey = new SurveyEntity();
+        survey.setId(UuidV7.next());
         survey.setClassId(classId);
         survey.setTitle(title);
         survey.setOpenAt(BASE);
@@ -389,10 +393,12 @@ class SurveyMapperTest {
 
     private void insertQuestion(UUID surveyId, String text, int sortOrder) {
         SurveyQuestionEntity question = new SurveyQuestionEntity();
+        question.setId(UuidV7.next());
         question.setSurveyId(surveyId);
         question.setType(SurveyQuestionType.TEXT);
         question.setQuestion(text);
         question.setSortOrder(sortOrder);
+        question.setCreatedAt(BASE);
         surveyMapper.insertQuestion(question);
     }
 
@@ -418,8 +424,10 @@ class SurveyMapperTest {
     /** 같은 조회를 반복할 때 MyBatis의 1차 캐시가 남지 않도록 응답도 매퍼로 저장한다. */
     private void insertResponse(SurveyEntity survey, UUID enrollmentId) {
         SurveyResponseEntity response = new SurveyResponseEntity();
+        response.setId(UuidV7.next());
         response.setSurveyId(survey.getId());
         response.setEnrollmentId(enrollmentId);
+        response.setSubmittedAt(BASE);
         surveyResponseMapper.insert(response);
     }
 }

@@ -3,7 +3,6 @@ package com.example.lms.notice.repository.dto;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Getter;
 import lombok.Setter;
@@ -14,7 +13,7 @@ import lombok.Setter;
 public class NoticeEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 작성자 */
     private UUID authorId;
@@ -29,13 +28,13 @@ public class NoticeEntity {
     private String content;
 
     /** GENERAL, URGENT, MAINTENANCE */
-    private NoticeType type = NoticeType.GENERAL;
+    private NoticeType type;
 
     /** 상단 고정 */
-    private boolean pinned = false;
+    private boolean pinned;
 
     /** 로그인 팝업 */
-    private boolean popup = false;
+    private boolean popup;
 
     /** 게시 시작 */
     private Instant startAt;
@@ -44,13 +43,13 @@ public class NoticeEntity {
     private Instant endAt;
 
     /** DRAFT, PUBLISHED, ARCHIVED */
-    private NoticeStatus status = NoticeStatus.DRAFT;
+    private NoticeStatus status;
 
     /** 생성 일시 */
-    private Instant createdAt = Instant.now();
+    private Instant createdAt;
 
     /** 수정 일시 */
-    private Instant updatedAt = Instant.now();
+    private Instant updatedAt;
 
     // 상태를 묻는 메서드이다. 값이 아니므로 이력의 스냅샷(JSON)에는 넣지 않는다.
 

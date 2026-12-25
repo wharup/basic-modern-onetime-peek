@@ -3,8 +3,6 @@ package com.example.lms.survey.repository.dto;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,7 +12,7 @@ import lombok.Setter;
 public class SurveyEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 차수 */
     private UUID classId;
@@ -23,7 +21,7 @@ public class SurveyEntity {
     private String title;
 
     /** 수료 조건 포함 여부 */
-    private boolean required = false;
+    private boolean required;
 
     /** 응답 시작 일시 */
     private Instant openAt;
@@ -32,10 +30,10 @@ public class SurveyEntity {
     private Instant closeAt;
 
     /** 생성 일시 */
-    private Instant createdAt = Instant.now();
+    private Instant createdAt;
 
     /** 수정 일시 */
-    private Instant updatedAt = Instant.now();
+    private Instant updatedAt;
 
     // 상태를 묻는 메서드이다.
 

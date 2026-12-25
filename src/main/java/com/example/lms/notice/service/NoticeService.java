@@ -11,6 +11,7 @@ import org.springframework.validation.annotation.Validated;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.JsonUtil;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.common.web.RequestContextUtil;
 import com.example.lms.notice.common.NoticeExceptions;
 import com.example.lms.notice.common.NoticePermissions;
@@ -106,7 +107,9 @@ public class NoticeService {
     }
 
     private NoticeEntity insert(NoticeCreateRequest request) {
+        Instant now = Instant.now();
         NoticeEntity notice = new NoticeEntity();
+        notice.setId(UuidV7.next());
         notice.setAuthorId(UserContextUtil.getCurrentUserId());
         notice.setClassId(request.getClassId());
         notice.setTitle(request.getTitle().trim());
@@ -116,6 +119,9 @@ public class NoticeService {
         notice.setPopup(request.isPopup());
         notice.setStartAt(request.getStartAt());
         notice.setEndAt(request.getEndAt());
+        notice.setStatus(NoticeStatus.DRAFT);
+        notice.setCreatedAt(now);
+        notice.setUpdatedAt(now);
         mapper.insert(notice);
         return notice;
     }
@@ -188,13 +194,6 @@ public class NoticeService {
         }
     }
 
-    private int updateStatus(NoticeEntity notice, NoticeStatus to) {
-        NoticeStatus from = notice.getStatus();
-        notice.setStatus(to);
-        notice.setUpdatedAt(Instant.now());
-        return mapper.update(notice, from);
-    }
-
     @RequirePermission(NoticePermissions.PUBLISH)
     public void publish(@NotNull UUID noticeId) {
         //1. 조회 및 접근 제어
@@ -244,6 +243,45 @@ public class NoticeService {
         insertHistory(noticeId, NoticeHistoryAction.ARCHIVE, before, false);
     }
 
+    private int updateStatus(NoticeEntity notice, NoticeStatus to) {
+        NoticeStatus from = notice.getStatus();
+        notice.setStatus(to);
+        notice.setUpdatedAt(Instant.now());
+        return mapper.update(notice, from);
+    }
+
+    @RequirePermission(NoticePermissions.READ)
+    @Transactional(readOnly = true)
+    public PageResponse<NoticeHistoryResponse> searchHistories(@NotNull UUID noticeId, @Valid NoticeHistorySearchRequest request) {
+        //1. 조회 및 접근 제어
+        NoticeEntity notice = findNoticeOrThrow(noticeId);
+        if (!accessChecker.canRead(notice)) {
+            throw NoticeExceptions.notFound(noticeId);
+        }
+        
+        //2. 검색
+        PageQuery<Void> page = PageQuery.of(request.getPage(), request.getSize());
+        List<NoticeHistoryEntity> histories = mapper.selectHistoriesByNoticeId(noticeId, page);
+        List<NoticeHistoryResponse> responses = histories.stream().map(NoticeService::toHistoryResponse).toList();
+        long count = mapper.selectHistoryCountByNoticeId(noticeId);
+
+        //3. 응답 생성 및 반환
+        return PageResponse.of(responses, page, count);
+    }
+
+    private static NoticeHistoryResponse toHistoryResponse(NoticeHistoryEntity history) {
+        NoticeHistoryResponse response = new NoticeHistoryResponse();
+        response.setId(history.getId());
+        response.setNoticeId(history.getNoticeId());
+        response.setAction(history.getAction());
+        response.setEditorId(history.getEditorId());
+        response.setEditorName(history.getEditorName());
+        response.setBeforeData(history.getBeforeData() == null ? null : JsonUtil.toMap(history.getBeforeData()));
+        response.setReadReset(history.isReadReset());
+        response.setCreatedAt(history.getCreatedAt());
+        return response;
+    }
+
     private NoticeEntity findNoticeOrThrow(UUID noticeId) {
         NoticeEntity notice = mapper.selectById(noticeId);
         if (notice == null) {
@@ -252,7 +290,7 @@ public class NoticeService {
         return notice;
     }
 
-    private NoticeResponse toResponse(NoticeEntity notice) {
+    private static NoticeResponse toResponse(NoticeEntity notice) {
         NoticeResponse response = new NoticeResponse();
         response.setId(notice.getId());
         response.setTitle(notice.getTitle());
@@ -269,58 +307,25 @@ public class NoticeService {
         response.setUpdatedAt(notice.getUpdatedAt());
         return response;
     }
-    
-    private List<NoticeResponse> toResponses(List<NoticeEntity> notices) {
-        List<NoticeResponse> responses = notices.stream().map(this::toResponse).toList();
+
+    private static List<NoticeResponse> toResponses(List<NoticeEntity> notices) {
+        List<NoticeResponse> responses = notices.stream().map(NoticeService::toResponse).toList();
         return responses;
     }
 
     private void insertHistory(UUID noticeId, NoticeHistoryAction action, String before, boolean readReset) {
         NoticeHistoryEntity history = new NoticeHistoryEntity();
+        history.setId(UuidV7.next());
         history.setNoticeId(noticeId);
         history.setEditorId(UserContextUtil.getCurrentUserId());
         history.setAction(action);
         history.setBeforeData(before);
         history.setReadReset(readReset);
+        history.setCreatedAt(Instant.now());
         mapper.insertHistory(history);
     }
 
-
-    @RequirePermission(NoticePermissions.READ)
-    @Transactional(readOnly = true)
-    public PageResponse<NoticeHistoryResponse> searchHistories(@NotNull UUID noticeId, @Valid NoticeHistorySearchRequest request) {
-        //1. 조회 및 접근 제어
-        NoticeEntity notice = findNoticeOrThrow(noticeId);
-        if (!accessChecker.canRead(notice)) {
-            throw NoticeExceptions.notFound(noticeId);
-        }
-        
-        //2. 검색
-        PageQuery<Void> page = PageQuery.of(request.getPage(), request.getSize());
-        List<NoticeHistoryEntity> histories = mapper.selectHistoriesByNoticeId(noticeId, page);
-        List<NoticeHistoryResponse> responses = histories.stream().map(this::toHistoryResponse).toList();
-        long count = mapper.selectHistoryCountByNoticeId(noticeId);
-
-        //3. 응답 생성 및 반환
-        return PageResponse.of(responses, page, count);
-    }
-    
-
-    private NoticeHistoryResponse toHistoryResponse(NoticeHistoryEntity history) {
-        NoticeHistoryResponse response = new NoticeHistoryResponse();
-        response.setId(history.getId());
-        response.setNoticeId(history.getNoticeId());
-        response.setAction(history.getAction());
-        response.setEditorId(history.getEditorId());
-        response.setEditorName(history.getEditorName());
-        response.setBeforeData(history.getBeforeData() == null ? null : JsonUtil.toMap(history.getBeforeData()));
-        response.setReadReset(history.isReadReset());
-        response.setCreatedAt(history.getCreatedAt());
-        return response;
-    }
-
-    private String toSnapshot(NoticeEntity notice) {
+    private static String toSnapshot(NoticeEntity notice) {
         return JsonUtil.toJson(notice);
     }
-
 }

@@ -2,8 +2,6 @@ package com.example.lms.survey.repository.dto;
 
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -13,7 +11,7 @@ import lombok.Setter;
 public class SurveyAnswerEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 설문 응답 */
     private UUID responseId;

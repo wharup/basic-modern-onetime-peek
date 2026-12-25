@@ -21,6 +21,7 @@ import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.common.error.ApiException.FieldViolation;
 import com.example.lms.common.file.CsvUtil;
 import com.example.lms.common.file.ExportFile;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.UserContextUtil;
@@ -108,6 +109,7 @@ public class SurveyResponseService {
         //3. 생성
         //3.1 응답 생성. 확인한 뒤 같은 수강 건의 다른 요청이 먼저 저장했으면 0이다
         SurveyResponseEntity surveyResponse = new SurveyResponseEntity();
+        surveyResponse.setId(UuidV7.next());
         surveyResponse.setSurveyId(surveyId);
         surveyResponse.setEnrollmentId(enrollmentId);
         surveyResponse.setSubmittedAt(now);
@@ -136,6 +138,7 @@ public class SurveyResponseService {
                 .collect(Collectors.toMap(SurveyQuestionEntity::getId, SurveyQuestionEntity::getType));
         for (SurveyAnswerRequest request : requests) {
             SurveyAnswerEntity answer = new SurveyAnswerEntity();
+            answer.setId(UuidV7.next());
             answer.setResponseId(responseId);
             answer.setQuestionId(request.getSurveyQuestionId());
             if (typesById.get(request.getSurveyQuestionId()) == SurveyQuestionType.RATING) {
