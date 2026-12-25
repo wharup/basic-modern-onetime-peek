@@ -32,4 +32,10 @@ public class RoleEntity {
 
     /** 수정 일시 */
     private Instant updatedAt = Instant.now();
+
+    /** 이 역할을 가진 사용자의 수(비활성 사용자 포함). 테이블의 컬럼이 아니며 조회할 때 서브쿼리로 읽는다 */
+    private long userCount;
+
+    /** 이 역할이 부여하는 권한의 수. 테이블의 컬럼이 아니며 조회할 때 서브쿼리로 읽는다 */
+    private long permissionCount;
 }

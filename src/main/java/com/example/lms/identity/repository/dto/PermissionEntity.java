@@ -22,4 +22,9 @@ public class PermissionEntity {
 
     /** 설명 */
     private String description;
+
+    /** 권한 코드(resource:action). 저장하는 컬럼이 아니라 리소스와 액션을 조합한 값이다. */
+    public String getCode() {
+        return resource + ":" + action;
+    }
 }

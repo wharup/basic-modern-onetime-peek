@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.lms.identity.repository.UserMapper">
+
+    <insert id="insert">
+        INSERT INTO USERS (
+            ID,
+            EMAIL,
+            PASSWORD_HASH,
+            NAME,
+            STATUS,
+            CREATED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{email},
+            #{passwordHash},
+            #{name},
+            #{status},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <!-- 이름과 상태를 변경한다. 이메일(EMAIL)과 비밀번호 해시(PASSWORD_HASH)는 생성한 뒤 변경되지 않으므로 저장하지 않는다. -->
+    <update id="update">
+        UPDATE USERS SET
+            NAME = #{name},
+            STATUS = #{status},
+            UPDATED_AT = #{updatedAt}
+        WHERE ID = #{id}
+    </update>
+
+    <select id="selectById" resultType="com.example.lms.identity.repository.dto.UserEntity">
+        SELECT ID,
+               EMAIL,
+               PASSWORD_HASH,
+               NAME,
+               STATUS,
+               CREATED_AT,
+               UPDATED_AT
+        FROM USERS
+        WHERE ID = #{id}
+    </select>
+
+    <select id="selectByEmail" resultType="com.example.lms.identity.repository.dto.UserEntity">
+        SELECT ID,
+               EMAIL,
+               PASSWORD_HASH,
+               NAME,
+               STATUS,
+               CREATED_AT,
+               UPDATED_AT
+        FROM USERS
+        WHERE LOWER(EMAIL) = LOWER(#{email})
+    </select>
+
+    <!-- 목록, 건수, 추출이 함께 쓰는 검색 조건. 검색어의 앞뒤 공백을 제거하고 대소문자를 구분하지 않고 찾는다. -->
+    <sql id="searchWhere">
+        <where>
+            <if test="roleId != null">
+                AND EXISTS (SELECT 1 FROM USER_ROLE UR WHERE UR.USER_ID = U.ID AND UR.ROLE_ID = #{roleId})
+            </if>
+            <if test="status != null">AND U.STATUS = #{status}</if>
+            <if test="keyword != null and !keyword.isBlank()">
+                <bind name="keywordPattern" value="'%' + keyword.trim().toLowerCase() + '%'"/>
+                AND (LOWER(U.NAME) LIKE #{keywordPattern} OR LOWER(U.EMAIL) LIKE #{keywordPattern})
+            </if>
+        </where>
+    </sql>
+
+    <!-- 목록과 추출이 함께 쓰는 정렬과 페이지 -->
+    <sql id="searchPage">
+        ORDER BY
+        <choose>
+            <when test="page.sort.name() == 'CREATED_AT_DESC'">U.CREATED_AT DESC</when>
+            <when test="page.sort.name() == 'CREATED_AT_ASC'">U.CREATED_AT ASC</when>
+            <when test="page.sort.name() == 'NAME_ASC'">U.NAME ASC</when>
+            <when test="page.sort.name() == 'NAME_DESC'">U.NAME DESC</when>
+        </choose>
+        , U.ID DESC
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </sql>
+
+    <select id="selectList" resultType="com.example.lms.identity.repository.dto.UserEntity">
+        SELECT U.ID,
+               U.EMAIL,
+               U.PASSWORD_HASH,
+               U.NAME,
+               U.STATUS,
+               U.CREATED_AT,
+               U.UPDATED_AT
+        FROM USERS U
+        <include refid="searchWhere"/>
+        <include refid="searchPage"/>
+    </select>
+
+    <select id="selectCount" resultType="long">
+        SELECT COUNT(*)
+        FROM USERS U
+        <include refid="searchWhere"/>
+    </select>
+
+    <!-- 가진 역할의 코드를 한 값으로 잇는다. 비밀번호 해시는 읽지 않는다. -->
+    <select id="selectExportList" resultType="com.example.lms.identity.repository.dto.UserExportEntity">
+        SELECT U.ID,
+               U.EMAIL,
+               U.NAME,
+               U.STATUS,
+               (SELECT STRING_AGG(R.CODE, ';' ORDER BY R.CODE) FROM USER_ROLE X JOIN ROLE R ON R.ID = X.ROLE_ID WHERE X.USER_ID = U.ID) AS ROLE_CODES,
+               U.CREATED_AT
+        FROM USERS U
+        <include refid="searchWhere"/>
+        <include refid="searchPage"/>
+    </select>
+
+    <select id="existsActiveByPermission" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM USERS U
+            JOIN USER_ROLE UR ON UR.USER_ID = U.ID
+            JOIN ROLE_PERMISSION RP ON RP.ROLE_ID = UR.ROLE_ID
+            JOIN PERMISSION P ON P.ID = RP.PERMISSION_ID
+            WHERE U.STATUS = 'ACTIVE' AND P.RESOURCE || ':' || P.ACTION = #{permission}
+        )
+    </select>
+
+    <select id="existsActiveByRole" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM USERS U
+            JOIN USER_ROLE UR ON UR.USER_ID = U.ID
+            JOIN ROLE R ON R.ID = UR.ROLE_ID
+            WHERE U.ID = #{id} AND U.STATUS = 'ACTIVE' AND R.CODE = #{roleCode}
+        )
+    </select>
+
+    <!-- 사용자 역할 -->
+
+    <insert id="insertRole">
+        INSERT INTO USER_ROLE (
+            USER_ID,
+            ROLE_ID,
+            GRANTED_AT,
+            GRANTED_BY
+        )
+        VALUES (
+            #{userId},
+            #{roleId},
+            #{grantedAt},
+            #{grantedBy}
+        )
+    </insert>
+
+    <delete id="deleteRole">
+        DELETE FROM USER_ROLE WHERE USER_ID = #{userId} AND ROLE_ID = #{roleId}
+    </delete>
+
+    <select id="selectRolesByUserId" resultType="com.example.lms.identity.repository.dto.UserRoleEntity">
+        SELECT UR.USER_ID,
+               UR.ROLE_ID,
+               UR.GRANTED_AT,
+               UR.GRANTED_BY,
+               R.CODE AS ROLE_CODE,
+               R.NAME AS ROLE_NAME
+        FROM USER_ROLE UR
+        JOIN ROLE R ON R.ID = UR.ROLE_ID
+        WHERE UR.USER_ID = #{userId}
+        ORDER BY R.CODE
+    </select>
+
+    <select id="selectRolesByUserIds" resultType="com.example.lms.identity.repository.dto.UserRoleEntity">
+        SELECT UR.USER_ID,
+               UR.ROLE_ID,
+               UR.GRANTED_AT,
+               UR.GRANTED_BY,
+               R.CODE AS ROLE_CODE,
+               R.NAME AS ROLE_NAME
+        FROM USER_ROLE UR
+        JOIN ROLE R ON R.ID = UR.ROLE_ID
+        WHERE UR.USER_ID IN
+        <foreach collection="userIds" item="userId" open="(" separator=", " close=")">#{userId}</foreach>
+        ORDER BY UR.USER_ID, R.CODE
+    </select>
+
+    <!-- 권한이 하나도 없는 역할도 조회되도록 권한은 외부 조인한다. 그 역할의 PERMISSION은 NULL이다. -->
+    <select id="selectRolePermissionsByUserId" resultType="com.example.lms.identity.repository.dto.UserRolePermissionEntity">
+        SELECT R.ID AS ROLE_ID,
+               R.CODE AS ROLE_CODE,
+               R.NAME AS ROLE_NAME,
+               P.RESOURCE || ':' || P.ACTION AS PERMISSION
+        FROM USER_ROLE UR
+        JOIN ROLE R ON R.ID = UR.ROLE_ID
+        LEFT JOIN ROLE_PERMISSION RP ON RP.ROLE_ID = R.ID
+        LEFT JOIN PERMISSION P ON P.ID = RP.PERMISSION_ID
+        WHERE UR.USER_ID = #{userId}
+        ORDER BY R.CODE
+    </select>
+
+    <select id="selectRoleExportList" resultType="com.example.lms.identity.repository.dto.UserRoleExportEntity">
+        SELECT UR.USER_ID,
+               U.EMAIL AS USER_EMAIL,
+               U.NAME AS USER_NAME,
+               UR.ROLE_ID,
+               R.CODE AS ROLE_CODE,
+               R.NAME AS ROLE_NAME,
+               UR.GRANTED_AT,
+               UR.GRANTED_BY
+        FROM USER_ROLE UR
+        JOIN USERS U ON U.ID = UR.USER_ID
+        JOIN ROLE R ON R.ID = UR.ROLE_ID
+        ORDER BY U.EMAIL, R.CODE
+        LIMIT #{limit}
+    </select>
+
+</mapper>
