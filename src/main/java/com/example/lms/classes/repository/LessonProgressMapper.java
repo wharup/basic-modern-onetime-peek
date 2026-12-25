@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Param;
 
 import com.example.lms.classes.repository.dto.LessonProgressEntity;
 import com.example.lms.classes.repository.dto.LessonProgressExportEntity;
+import com.example.lms.common.paging.PageQuery;
 
 /** 차시 진도 매퍼. SQL은 resources/mapper/classes/LessonProgressMapper.xml에 있다. */
 @Mapper
@@ -25,7 +26,8 @@ public interface LessonProgressMapper {
 
     long selectCompletedCount(@Param("enrollmentId") UUID enrollmentId);
 
-    List<LessonProgressExportEntity> selectExportList(@Param("classId") UUID classId, @Param("limit") int limit);
+    List<LessonProgressExportEntity> selectExportList(@Param("classId") UUID classId,
+            @Param("page") PageQuery<Void> page);
 
     boolean existsByLessonId(@Param("lessonId") UUID lessonId);
 }

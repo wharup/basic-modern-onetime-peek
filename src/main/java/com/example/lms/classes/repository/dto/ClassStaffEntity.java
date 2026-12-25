@@ -21,7 +21,7 @@ public class ClassStaffEntity {
     private ClassStaffRole staffRole;
 
     /** 지정 일시 */
-    private Instant assignedAt = Instant.now();
+    private Instant assignedAt;
 
     /** 지정한 사용자 */
     private UUID assignedBy;

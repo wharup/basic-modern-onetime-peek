@@ -33,6 +33,7 @@ import com.example.lms.common.file.CsvUtil;
 import com.example.lms.common.file.ImportMode;
 import com.example.lms.common.file.ImportResult;
 import com.example.lms.common.file.ImportResult.RowError;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.security.RequirePermission;
 
 import jakarta.validation.Valid;
@@ -53,6 +54,7 @@ public class LessonService {
     private final ClassMapper classMapper;
     private final LessonProgressMapper lessonProgressMapper;
     private final ClassAccessChecker accessChecker;
+    private final LessonImportValidator importValidator;
     private final ErrorMessages errorMessages;
 
     /** 정렬 순서대로 모든 차시를 조회한다. 콘텐츠 경로는 그 차수의 수강생과 담당자에게만 응답한다. */
@@ -99,17 +101,6 @@ public class LessonService {
         LessonCreateResponse response = new LessonCreateResponse();
         response.setLessonId(lesson.getId());
         return response;
-    }
-
-    private LessonEntity insert(UUID classId, LessonCreateRequest request) {
-        LessonEntity lesson = new LessonEntity();
-        lesson.setClassId(classId);
-        lesson.setTitle(request.getTitle().trim());
-        lesson.setSortOrder(request.getSortOrder());
-        lesson.setDurationSec(request.getDurationSec());
-        lesson.setContentUrl(request.getContentUrl());
-        lessonMapper.insert(lesson);
-        return lesson;
     }
 
     /** 진도 기록이 있는 차시는 재생 시간을 변경할 수 없다. 이미 저장된 시청 시간과 완료 여부가 재생 시간을 기준으로 정해졌기 때문이다. */
@@ -193,7 +184,7 @@ public class LessonService {
         //2. 파일 읽기
         ImportMode mode = CsvUtil.toImportMode(request.getMode());
         List<Map<String, String>> rows = CsvUtil.read(request.getFile());
-        List<LessonCreateRequest> lessons = rows.stream().map(LessonImportValidator::toCreateRequest).toList();
+        List<LessonCreateRequest> lessons = rows.stream().map(importValidator::toCreateRequest).toList();
 
         //3. 행 검증
         Map<Integer, List<FieldViolation>> violationsByRow = validateRows(classId, rows, lessons);
@@ -223,9 +214,9 @@ public class LessonService {
         for (int i = 0; i < lessons.size(); i++) {
             Integer sortOrder = lessons.get(i).getSortOrder();
             List<FieldViolation> violations = new ArrayList<>(
-                    LessonImportValidator.validate(rows.get(i), lessons.get(i)));
+                    importValidator.validate(rows.get(i), lessons.get(i)));
             if (sortOrder != null && !sortOrders.add(sortOrder)) {
-                violations.add(LessonImportValidator.duplicateSortOrder(sortOrder));
+                violations.add(importValidator.duplicateSortOrder(sortOrder));
             }
             if (!violations.isEmpty()) {
                 violationsByRow.put(i + 1, violations);
@@ -253,6 +244,21 @@ public class LessonService {
         error.setReason(errorMessages.fieldError(violation.field(), violation.value(), violation.reason(),
                 violation.params()).getReason());
         return error;
+    }
+
+    private LessonEntity insert(UUID classId, LessonCreateRequest request) {
+        Instant now = Instant.now();
+        LessonEntity lesson = new LessonEntity();
+        lesson.setId(UuidV7.next());
+        lesson.setClassId(classId);
+        lesson.setTitle(request.getTitle().trim());
+        lesson.setSortOrder(request.getSortOrder());
+        lesson.setDurationSec(request.getDurationSec());
+        lesson.setContentUrl(request.getContentUrl());
+        lesson.setCreatedAt(now);
+        lesson.setUpdatedAt(now);
+        lessonMapper.insert(lesson);
+        return lesson;
     }
 
     private ClassEntity findClassOrThrow(UUID classId) {

@@ -3,8 +3,6 @@ package com.example.lms.classes.repository.dto;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,7 +12,7 @@ import lombok.Setter;
 public class LessonEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 차수 */
     private UUID classId;
@@ -32,8 +30,8 @@ public class LessonEntity {
     private String contentUrl;
 
     /** 생성 일시 */
-    private Instant createdAt = Instant.now();
+    private Instant createdAt;
 
     /** 수정 일시 */
-    private Instant updatedAt = Instant.now();
+    private Instant updatedAt;
 }

@@ -20,6 +20,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.example.lms.classes.repository.dto.EnrollmentStatus;
 import com.example.lms.classes.repository.dto.LessonProgressEntity;
 import com.example.lms.classes.repository.dto.LessonProgressExportEntity;
+import com.example.lms.common.paging.PageQuery;
+import com.example.lms.common.util.UuidV7;
 
 /** 차시 진도를 저장하고 조회하는 SQL을 H2에서 확인한다. */
 @MybatisTest(properties = { "spring.test.database.replace=none",
@@ -170,7 +172,8 @@ class LessonProgressMapperTest {
         insertLesson(UUID.randomUUID(), 1, "다른 차수");
 
         //3. 신청 일시, 차시의 정렬 순서로 조회되고 승인된 적이 없는 건은 없는지 확인
-        List<LessonProgressExportEntity> rows = lessonProgressMapper.selectExportList(classId, 100);
+        List<LessonProgressExportEntity> rows = lessonProgressMapper.selectExportList(classId,
+                PageQuery.of(0, 100));
         assertThat(rows).extracting(LessonProgressExportEntity::getEnrollmentId,
                 LessonProgressExportEntity::getLessonTitle)
                 .containsExactly(tuple(enrolled, "1강"), tuple(enrolled, "2강"), tuple(canceled, "1강"),
@@ -193,13 +196,15 @@ class LessonProgressMapperTest {
         assertThat(rows.get(1).isCompleted()).isFalse();
         assertThat(rows.get(1).getCompletedAt()).isNull();
 
-        //6. 조회할 행 수가 적용되는지 확인
-        assertThat(lessonProgressMapper.selectExportList(classId, 3)).hasSize(3);
+        //6. 조회 범위가 적용되는지 확인
+        assertThat(lessonProgressMapper.selectExportList(classId, PageQuery.of(0, 3))).hasSize(3);
+        assertThat(lessonProgressMapper.selectExportList(classId, PageQuery.of(1, 3))).hasSize(1);
     }
 
     /** 모든 필드를 채운 완료한 차시의 진도 */
     private static LessonProgressEntity progress(UUID enrollmentId, UUID lessonId) {
         LessonProgressEntity progress = new LessonProgressEntity();
+        progress.setId(UuidV7.next());
         progress.setEnrollmentId(enrollmentId);
         progress.setLessonId(lessonId);
         progress.setLastPositionSec(590);

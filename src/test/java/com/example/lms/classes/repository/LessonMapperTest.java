@@ -14,6 +14,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.example.lms.classes.repository.dto.LessonEntity;
+import com.example.lms.common.util.UuidV7;
 
 /** 차시를 저장하고 조회하는 SQL을 H2에서 확인한다. */
 @MybatisTest(properties = { "spring.test.database.replace=none",
@@ -135,6 +136,7 @@ class LessonMapperTest {
 
     private static LessonEntity lesson(UUID classId, int sortOrder) {
         LessonEntity lesson = new LessonEntity();
+        lesson.setId(UuidV7.next());
         lesson.setClassId(classId);
         lesson.setTitle(sortOrder + "강");
         lesson.setSortOrder(sortOrder);

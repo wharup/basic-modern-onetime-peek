@@ -1,5 +1,6 @@
 package com.example.lms.classes.service;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -35,6 +36,7 @@ import com.example.lms.common.file.CsvUtil;
 import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.RequireSystem;
 import com.example.lms.security.UserContextUtil;
@@ -97,10 +99,16 @@ public class EnrollmentService {
     }
 
     private EnrollmentEntity insert(ClassEntity courseClass, UUID userId) {
+        Instant now = Instant.now();
         EnrollmentEntity enrollment = new EnrollmentEntity();
+        enrollment.setId(UuidV7.next());
         enrollment.setUserId(userId);
         enrollment.setClassId(courseClass.getId());
+        enrollment.setProgressRate(new BigDecimal("0.00"));
+        enrollment.setAppliedAt(now);
+        enrollment.setUpdatedAt(now);
         if (courseClass.hasVacancy()) {
+            enrollment.setStatus(EnrollmentStatus.APPLIED);
             classMapper.updateEnrolledCount(courseClass.getId(), courseClass.getEnrolledCount() + 1);
         } else {
             enrollment.setStatus(EnrollmentStatus.WAITING);
@@ -209,7 +217,7 @@ public class EnrollmentService {
         queryCriteria.setStatuses(request.getStatus());
         queryCriteria.setUserKeyword(request.getKeyword());
         queryCriteria.setCompleted(request.getCompleted());
-        queryCriteria.setPage(PageQuery.of(0, ExportFile.MAX_ROWS + 1, ClassEnrollmentSort.class, null));
+        queryCriteria.setPage(PageQuery.forExport(ClassEnrollmentSort.class));
         return queryCriteria;
     }
 

@@ -4,28 +4,28 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.stereotype.Component;
+
 import com.example.lms.classes.service.dto.LessonCreateRequest;
 import com.example.lms.common.error.ApiException.FieldViolation;
 import com.example.lms.common.error.CommonErrorCode;
 
 import jakarta.validation.ConstraintViolation;
-import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 가져오는 행의 변환과 검증. 차시 하나를 등록할 때와 같은 규칙({@link LessonCreateRequest}의 검증 애너테이션)으로 검사하고 위반을
- * 예외로 던지지 않고 모아서 반환한다. 정렬 순서가 중복되었는지는 DB와 다른 행을 알아야 하므로 {@link LessonService}가 확인한다. 빈이
- * 아니며 static 메서드로 쓴다.
+ * 예외로 던지지 않고 모아서 반환한다. 정렬 순서가 중복되었는지는 DB와 다른 행을 알아야 하므로 {@link LessonService}가 확인한다.
  */
-public final class LessonImportValidator {
+@Component
+@RequiredArgsConstructor
+public class LessonImportValidator {
 
-    private static final Validator VALIDATOR = Validation.buildDefaultValidatorFactory().getValidator();
-
-    private LessonImportValidator() {
-    }
+    private final Validator validator;
 
     /** 정수가 아닌 정렬 순서와 재생 시간은 null이 된다. 위반은 {@link #validate}가 행의 값으로 구분한다. */
-    public static LessonCreateRequest toCreateRequest(Map<String, String> row) {
+    public LessonCreateRequest toCreateRequest(Map<String, String> row) {
         LessonCreateRequest request = new LessonCreateRequest();
         request.setTitle(row.get("title"));
         request.setSortOrder(toInteger(row.get("sortOrder")));
@@ -49,15 +49,15 @@ public final class LessonImportValidator {
      * @param row     파일의 행
      * @param request 그 행을 {@link #toCreateRequest}로 변환한 값
      */
-    public static List<FieldViolation> validate(Map<String, String> row, LessonCreateRequest request) {
-        return VALIDATOR.validate(request).stream()
+    public List<FieldViolation> validate(Map<String, String> row, LessonCreateRequest request) {
+        return validator.validate(request).stream()
                 .map(violation -> toFieldViolation(row, violation))
                 .sorted(Comparator.comparing(FieldViolation::field).thenComparing(v -> v.reason().name()))
                 .toList();
     }
 
     /** 이미 있거나 파일 안에서 중복된 정렬 순서의 위반을 생성한다. */
-    public static FieldViolation duplicateSortOrder(int sortOrder) {
+    public FieldViolation duplicateSortOrder(int sortOrder) {
         return new FieldViolation("sortOrder", sortOrder, CommonErrorCode.COMMON_DUPLICATE_VALUE, Map.of());
     }
 

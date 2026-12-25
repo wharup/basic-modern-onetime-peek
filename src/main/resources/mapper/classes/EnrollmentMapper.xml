@@ -161,12 +161,12 @@
                 <foreach collection="statuses" item="status" open="(" separator=", " close=")">#{status}</foreach>
             </if>
             <if test="titleKeyword != null and !titleKeyword.isBlank()">
-                <bind name="titlePattern" value="'%' + titleKeyword.trim().toLowerCase() + '%'"/>
-                AND LOWER(C.TITLE) LIKE #{titlePattern}
+                <bind name="titlePattern" value="@com.example.lms.common.util.LikeUtil@contains(titleKeyword)"/>
+                AND LOWER(C.TITLE) LIKE #{titlePattern} ESCAPE '\'
             </if>
             <if test="userKeyword != null and !userKeyword.isBlank()">
-                <bind name="userPattern" value="'%' + userKeyword.trim().toLowerCase() + '%'"/>
-                AND (LOWER(U.NAME) LIKE #{userPattern} OR LOWER(U.EMAIL) LIKE #{userPattern})
+                <bind name="userPattern" value="@com.example.lms.common.util.LikeUtil@contains(userKeyword)"/>
+                AND (LOWER(U.NAME) LIKE #{userPattern} ESCAPE '\' OR LOWER(U.EMAIL) LIKE #{userPattern} ESCAPE '\')
             </if>
             <if test="completed != null">AND E.COMPLETED = #{completed}</if>
         </where>

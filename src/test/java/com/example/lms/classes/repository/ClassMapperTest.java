@@ -31,6 +31,7 @@ import com.example.lms.classes.repository.dto.ClassStatus;
 import com.example.lms.classes.repository.dto.EnrollmentStatus;
 import com.example.lms.classes.service.dto.ClassSort;
 import com.example.lms.common.paging.PageQuery;
+import com.example.lms.common.util.UuidV7;
 
 /** 차수와 차수 담당자(class_staff)를 저장하고 조회하는 SQL을 H2에서 확인한다. */
 @MybatisTest(properties = { "spring.test.database.replace=none",
@@ -306,6 +307,19 @@ class ClassMapperTest {
     }
 
     @Test
+    void selectList는_검색어의_퍼센트와_밑줄을_그_문자로_찾는다() {
+        //1. 퍼센트나 밑줄이 든 과정명과, 그 자리에 다른 문자가 든 과정명 저장
+        insert("매출 50% 향상", c -> { });
+        insert("매출 500 향상", c -> { });
+        insert("file_name 규칙", c -> { });
+        insert("file-name 규칙", c -> { });
+
+        //2. 퍼센트와 밑줄을 임의의 문자가 아니라 그 문자로 찾는지 확인
+        assertThat(titles(c -> c.setKeyword("50%"))).containsExactly("매출 50% 향상");
+        assertThat(titles(c -> c.setKeyword("file_name"))).containsExactly("file_name 규칙");
+    }
+
+    @Test
     void selectList는_상태와_과정이_모두_일치하는_차수만_조회한다() {
         //1. 상태와 과정의 조합이 다른 차수 저장
         UUID courseId = UUID.randomUUID();
@@ -536,6 +550,7 @@ class ClassMapperTest {
 
     private static ClassEntity fullClass() {
         ClassEntity courseClass = new ClassEntity();
+        courseClass.setId(UuidV7.next());
         courseClass.setCourseId(UUID.randomUUID());
         courseClass.setCourseVersion(3);
         courseClass.setCohortName("1기");

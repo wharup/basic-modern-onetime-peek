@@ -34,6 +34,8 @@ import com.example.lms.classes.service.dto.LessonProgressUpdateRequest;
 import com.example.lms.classes.service.dto.LessonProgressUpdateResponse;
 import com.example.lms.common.file.CsvUtil;
 import com.example.lms.common.file.ExportFile;
+import com.example.lms.common.paging.PageQuery;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.security.RequirePermission;
 
 import jakarta.validation.Valid;
@@ -152,10 +154,14 @@ public class LessonProgressService {
     private static LessonProgressEntity createProgress(UUID enrollmentId, UUID lessonId,
             LessonProgressUpdateRequest request, Instant now) {
         LessonProgressEntity progress = new LessonProgressEntity();
+        progress.setId(UuidV7.next());
         progress.setEnrollmentId(enrollmentId);
         progress.setLessonId(lessonId);
         progress.setLastPositionSec(request.getPositionSec());
+        progress.setWatchedMap(new byte[0]);
         progress.setLastHeartbeatAt(now);
+        progress.setCreatedAt(now);
+        progress.setUpdatedAt(now);
         return progress;
     }
 
@@ -207,9 +213,9 @@ public class LessonProgressService {
             throw ClassExceptions.notFound(classId);
         }
 
-        //2. 검색. 상한을 초과했는지 확인할 수 있도록 상한보다 한 건 많게 조회한다
+        //2. 검색
         List<LessonProgressExportEntity> progresses = lessonProgressMapper.selectExportList(classId,
-                ExportFile.MAX_ROWS + 1);
+                PageQuery.forExport());
 
         //3. 파일 생성 및 반환
         List<List<Object>> rows = progresses.stream().map(LessonProgressService::toExportRow).toList();

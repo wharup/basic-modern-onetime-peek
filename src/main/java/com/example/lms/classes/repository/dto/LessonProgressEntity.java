@@ -3,8 +3,6 @@ package com.example.lms.classes.repository.dto;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,7 +12,7 @@ import lombok.Setter;
 public class LessonProgressEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 수강 등록 */
     private UUID enrollmentId;
@@ -29,7 +27,7 @@ public class LessonProgressEntity {
     private int watchedSec;
 
     /** 시청 맵. 1초가 1비트이고 시청한 초를 표시한다 */
-    private byte[] watchedMap = new byte[0];
+    private byte[] watchedMap;
 
     /** 마지막 진도 저장 수신 시각(서버 시각) */
     private Instant lastHeartbeatAt;
@@ -41,8 +39,8 @@ public class LessonProgressEntity {
     private Instant completedAt;
 
     /** 생성 일시 */
-    private Instant createdAt = Instant.now();
+    private Instant createdAt;
 
     /** 수정 일시 */
-    private Instant updatedAt = Instant.now();
+    private Instant updatedAt;
 }

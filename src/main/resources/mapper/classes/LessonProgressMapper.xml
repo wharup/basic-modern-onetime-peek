@@ -93,7 +93,7 @@
         LEFT JOIN LESSON_PROGRESS P ON P.ENROLLMENT_ID = E.ID AND P.LESSON_ID = L.ID
         WHERE E.CLASS_ID = #{classId} AND E.APPROVED_AT IS NOT NULL
         ORDER BY E.APPLIED_AT, E.ID, L.SORT_ORDER, L.ID
-        LIMIT #{limit}
+        LIMIT #{page.size} OFFSET #{page.offset}
     </select>
 
     <select id="existsByLessonId" resultType="boolean">

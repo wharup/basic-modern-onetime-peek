@@ -5,8 +5,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -16,13 +14,13 @@ import lombok.Setter;
 public class ClassEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 개설 근거 과정 */
     private UUID courseId;
 
     /** 개설 시점의 과정 버전 */
-    private int courseVersion = 1;
+    private int courseVersion;
 
     /** 차수명 */
     private String cohortName;
@@ -34,7 +32,7 @@ public class ClassEntity {
     private String description;
 
     /** DRAFT, OPEN, CLOSED */
-    private ClassStatus status = ClassStatus.DRAFT;
+    private ClassStatus status;
 
     /** 신청 시작 일시 */
     private Instant applyStartAt;
@@ -49,7 +47,7 @@ public class ClassEntity {
     private int enrolledCount;
 
     /** 수료 최소 진도율(0~100) */
-    private BigDecimal minProgressRate = new BigDecimal("80.00");
+    private BigDecimal minProgressRate;
 
     /** 학습 시작일 */
     private LocalDate startDate;
@@ -61,10 +59,10 @@ public class ClassEntity {
     private UUID createdBy;
 
     /** 생성 일시 */
-    private Instant createdAt = Instant.now();
+    private Instant createdAt;
 
     /** 수정 일시 */
-    private Instant updatedAt = Instant.now();
+    private Instant updatedAt;
 
     // 상태를 묻는 메서드이다.
 
