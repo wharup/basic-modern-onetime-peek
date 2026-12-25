@@ -14,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import com.example.lms.classes.common.ClassExceptions;
-import com.example.lms.classes.common.ClassPermissions;
 import com.example.lms.classes.service.ClassService;
 import com.example.lms.classes.service.dto.ClassResponse;
 import com.example.lms.common.error.ApiException.FieldViolation;
@@ -24,10 +23,10 @@ import com.example.lms.common.web.RequestContextUtil;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseSurveyResponse;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.UserContextUtil;
 import com.example.lms.survey.common.SurveyExceptions;
-import com.example.lms.survey.common.SurveyPermissions;
 import com.example.lms.survey.repository.SurveyMapper;
 import com.example.lms.survey.repository.SurveyResponseMapper;
 import com.example.lms.survey.repository.dto.SurveyEntity;
@@ -66,7 +65,7 @@ public class SurveyService {
     private final CourseService courseService;
 
     /** 차수의 모든 설문을 응답 시작 일시의 순서로 조회한다. 응답 기간이 아닌 설문도 조회된다. */
-    @RequirePermission(SurveyPermissions.READ)
+    @RequirePermission(Permissions.SURVEY_READ)
     @Transactional(readOnly = true)
     public List<SurveyResponse> search(@NotNull UUID classId) {
         //1. 접근 제어
@@ -82,7 +81,7 @@ public class SurveyService {
         return surveys.stream().map(SurveyService::toResponse).toList();
     }
 
-    @RequirePermission(SurveyPermissions.READ)
+    @RequirePermission(Permissions.SURVEY_READ)
     @Transactional(readOnly = true)
     public List<SurveyQuestionResponse> searchQuestions(@NotNull UUID surveyId) {
         //1. 조회 및 접근 제어
@@ -95,7 +94,7 @@ public class SurveyService {
     }
 
     /** 문항을 함께 등록한다. 등록할 수 없는 차수는 없는 차수와 동일한 오류를 반환한다. */
-    @RequirePermission(SurveyPermissions.CREATE)
+    @RequirePermission(Permissions.SURVEY_CREATE)
     public SurveyCreateResponse create(@NotNull UUID classId, @Valid SurveyCreateRequest request) {
         //1. 접근 제어
         if (!accessChecker.canCreate(classId)) {
@@ -139,7 +138,7 @@ public class SurveyService {
      * 전체 교체이다. 응답이 있으면 문항은 저장된 것과 같아야 하고 제목, 필수 여부, 응답 기간만 변경된다. 응답이 없으면 문항을 모두 삭제하고
      * 다시 등록하므로 문항의 ID가 변경된다.
      */
-    @RequirePermission(SurveyPermissions.UPDATE)
+    @RequirePermission(Permissions.SURVEY_UPDATE)
     public SurveyResponse update(@NotNull UUID surveyId, @Valid SurveyUpdateRequest request) {
         //1. 조회 및 접근 제어
         SurveyEntity survey = findSurveyOrThrow(surveyId);
@@ -208,7 +207,7 @@ public class SurveyService {
     }
 
     /** 소속된 문항을 함께 삭제한다. */
-    @RequirePermission(SurveyPermissions.DELETE)
+    @RequirePermission(Permissions.SURVEY_DELETE)
     public void delete(@NotNull UUID surveyId) {
         //1. 조회 및 접근 제어
         if (!accessChecker.canWrite(findSurveyOrThrow(surveyId))) {
@@ -235,7 +234,7 @@ public class SurveyService {
      * 과정의 설문과 문항을 차수의 설문으로 복제한다. 차수가 개설될 때 한 번 실행되며 개설한 사용자의 권한을 확인한다. 응답 기간은 요청
      * 시간대로 차수의 학습 시작일 0시부터 학습 종료일 23시 59분 59초까지이다.
      */
-    @RequirePermission(ClassPermissions.CREATE)
+    @RequirePermission(Permissions.CLASS_CREATE)
     public void copyFromCourse(@NotNull UUID classId, @NotNull UUID courseId) {
         //1. 조회. 차수나 과정이 없으면 그 모듈의 Service가 오류를 반환한다
         ClassResponse courseClass = classService.get(classId);

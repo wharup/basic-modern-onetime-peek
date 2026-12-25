@@ -45,7 +45,6 @@ import com.example.lms.common.error.CommonErrorCode;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.UuidV7;
-import com.example.lms.course.common.CoursePermissions;
 import com.example.lms.course.repository.dto.CourseStatus;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
@@ -61,7 +60,6 @@ import com.example.lms.course.service.dto.CoursePublishResponse;
 import com.example.lms.course.service.dto.CourseResponse;
 import com.example.lms.course.service.dto.CourseSurveyQuestionResponse;
 import com.example.lms.course.service.dto.CourseSurveyResponse;
-import com.example.lms.development.common.DevProjectPermissions;
 import com.example.lms.development.repository.CourseDevProjectMapper;
 import com.example.lms.development.repository.DevCurriculumMapper;
 import com.example.lms.development.repository.dto.CourseDevProjectEntity;
@@ -91,6 +89,7 @@ import com.example.lms.development.service.dto.DevCourseUpdateRequest;
 import com.example.lms.identity.service.UserChecker;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 
 import jakarta.validation.ConstraintViolationException;
@@ -108,10 +107,10 @@ class CourseDevProjectServiceTest {
     private static final UUID REVIEWER_ID = UUID.fromString("019b0000-0000-7000-8000-000000000003");
     private static final Instant PAST = Instant.parse("2026-01-10T00:00:00Z");
 
-    private static final Set<String> PERMISSIONS = Set.of(DevProjectPermissions.READ, DevProjectPermissions.CREATE,
-            DevProjectPermissions.UPDATE, DevProjectPermissions.DELETE, DevProjectPermissions.SUBMIT,
-            DevProjectPermissions.APPROVE, DevProjectPermissions.REJECT, DevProjectPermissions.ASSIGN,
-            CoursePermissions.PUBLISH);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.DEV_PROJECT_READ, Permissions.DEV_PROJECT_CREATE,
+            Permissions.DEV_PROJECT_UPDATE, Permissions.DEV_PROJECT_DELETE, Permissions.DEV_PROJECT_SUBMIT,
+            Permissions.DEV_PROJECT_APPROVE, Permissions.DEV_PROJECT_REJECT, Permissions.DEV_PROJECT_ASSIGN,
+            Permissions.COURSE_PUBLISH);
 
     @Autowired
     private CourseDevProjectService courseDevProjectService;
@@ -310,11 +309,11 @@ class CourseDevProjectServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(DevProjectPermissions.READ);
+            loginWithout(Permissions.DEV_PROJECT_READ);
 
             //2. 목록을 조회하면 403인지 확인
             assertForbidden(() -> courseDevProjectService.search(new CourseDevProjectSearchRequest()),
-                    DevProjectPermissions.READ);
+                    Permissions.DEV_PROJECT_READ);
         }
 
         /** 목록을 조회하고 매퍼에 넘어간 조회 조건을 반환한다. 건수도 같은 조건으로 세는지 함께 확인한다. */
@@ -481,11 +480,11 @@ class CourseDevProjectServiceTest {
         @Test
         void 생성_권한이_없으면_입력_오류가_있어도_403이다() {
             //1. 생성 권한이 없는 사용자로 로그인
-            loginWithout(DevProjectPermissions.CREATE);
+            loginWithout(Permissions.DEV_PROJECT_CREATE);
 
             //2. 필수 값이 없는 요청으로 생성하면 403인지 확인
             assertForbidden(() -> courseDevProjectService.create(new CourseDevProjectCreateRequest()),
-                    DevProjectPermissions.CREATE);
+                    Permissions.DEV_PROJECT_CREATE);
         }
 
         private void assertInvalidCreate(Consumer<CourseDevProjectCreateRequest> change, String field) {
@@ -803,10 +802,10 @@ class CourseDevProjectServiceTest {
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
             UUID projectId = project(DevProjectStatus.DRAFT).getId();
-            loginWithout(DevProjectPermissions.READ);
+            loginWithout(Permissions.DEV_PROJECT_READ);
 
             //2. 조회하면 403인지 확인
-            assertForbidden(() -> courseDevProjectService.get(projectId), DevProjectPermissions.READ);
+            assertForbidden(() -> courseDevProjectService.get(projectId), Permissions.DEV_PROJECT_READ);
         }
     }
 
@@ -928,11 +927,11 @@ class CourseDevProjectServiceTest {
         void 수정_권한이_없으면_403이다() {
             //1. 수정 권한이 없는 사용자로 로그인
             UUID projectId = project(DevProjectStatus.DRAFT).getId();
-            loginWithout(DevProjectPermissions.UPDATE);
+            loginWithout(Permissions.DEV_PROJECT_UPDATE);
 
             //2. 수정하면 403인지 확인
             assertForbidden(() -> courseDevProjectService.update(projectId, updateRequest()),
-                    DevProjectPermissions.UPDATE);
+                    Permissions.DEV_PROJECT_UPDATE);
         }
 
         private void assertInvalidUpdate(Consumer<CourseDevProjectUpdateRequest> change, String field) {
@@ -1063,11 +1062,11 @@ class CourseDevProjectServiceTest {
         void 지정_권한이_없으면_403이다() {
             //1. 지정 권한이 없는 사용자로 로그인
             UUID projectId = project(DevProjectStatus.DRAFT).getId();
-            loginWithout(DevProjectPermissions.ASSIGN);
+            loginWithout(Permissions.DEV_PROJECT_ASSIGN);
 
             //2. 지정하면 403인지 확인
             assertForbidden(() -> courseDevProjectService.assign(projectId, assignRequest(null, null)),
-                    DevProjectPermissions.ASSIGN);
+                    Permissions.DEV_PROJECT_ASSIGN);
         }
     }
 
@@ -1134,10 +1133,10 @@ class CourseDevProjectServiceTest {
         void 삭제_권한이_없으면_403이다() {
             //1. 삭제 권한이 없는 사용자로 로그인
             UUID projectId = project(DevProjectStatus.DRAFT).getId();
-            loginWithout(DevProjectPermissions.DELETE);
+            loginWithout(Permissions.DEV_PROJECT_DELETE);
 
             //2. 삭제하면 403인지 확인
-            assertForbidden(() -> courseDevProjectService.delete(projectId), DevProjectPermissions.DELETE);
+            assertForbidden(() -> courseDevProjectService.delete(projectId), Permissions.DEV_PROJECT_DELETE);
         }
     }
 
@@ -1266,10 +1265,10 @@ class CourseDevProjectServiceTest {
         void 검수_요청_권한이_없으면_403이다() {
             //1. 검수 요청 권한이 없는 사용자로 로그인
             UUID projectId = project(DevProjectStatus.DEVELOPING).getId();
-            loginWithout(DevProjectPermissions.SUBMIT);
+            loginWithout(Permissions.DEV_PROJECT_SUBMIT);
 
             //2. 요청하면 403인지 확인
-            assertForbidden(() -> courseDevProjectService.submit(projectId), DevProjectPermissions.SUBMIT);
+            assertForbidden(() -> courseDevProjectService.submit(projectId), Permissions.DEV_PROJECT_SUBMIT);
         }
 
         /** 이 프로젝트에 차시가 하나 있다. */
@@ -1377,11 +1376,11 @@ class CourseDevProjectServiceTest {
         void 승인_권한이_없으면_403이다() {
             //1. 승인 권한이 없는 사용자로 로그인
             UUID projectId = project(DevProjectStatus.REVIEWING).getId();
-            loginWithout(DevProjectPermissions.APPROVE);
+            loginWithout(Permissions.DEV_PROJECT_APPROVE);
 
             //2. 승인하면 필요한 권한이 담긴 403인지 확인
             assertForbidden(() -> courseDevProjectService.approve(projectId, new CourseDevProjectApproveRequest()),
-                    DevProjectPermissions.APPROVE);
+                    Permissions.DEV_PROJECT_APPROVE);
         }
     }
 
@@ -1464,11 +1463,11 @@ class CourseDevProjectServiceTest {
         void 반려_권한이_없으면_403이다() {
             //1. 반려 권한이 없는 사용자로 로그인
             UUID projectId = project(DevProjectStatus.REVIEWING).getId();
-            loginWithout(DevProjectPermissions.REJECT);
+            loginWithout(Permissions.DEV_PROJECT_REJECT);
 
             //2. 반려하면 403인지 확인
             assertForbidden(() -> courseDevProjectService.reject(projectId, rejectRequest("사유")),
-                    DevProjectPermissions.REJECT);
+                    Permissions.DEV_PROJECT_REJECT);
         }
     }
 
@@ -1635,11 +1634,11 @@ class CourseDevProjectServiceTest {
         void 과정_등록_권한이_없으면_403이다() {
             //1. 과정 등록 권한이 없는 사용자로 로그인
             UUID projectId = project(DevProjectStatus.APPROVED).getId();
-            loginWithout(CoursePermissions.PUBLISH);
+            loginWithout(Permissions.COURSE_PUBLISH);
 
             //2. 등록하면 403인지 확인
             assertForbidden(() -> courseDevProjectService.publishCourse(projectId, new CourseDevProjectPublishRequest()),
-                    CoursePermissions.PUBLISH);
+                    Permissions.COURSE_PUBLISH);
         }
 
         /** 과정의 Service에 넘긴 과정 등록 요청 */

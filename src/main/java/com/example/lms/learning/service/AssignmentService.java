@@ -10,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import com.example.lms.classes.common.ClassExceptions;
-import com.example.lms.classes.common.ClassPermissions;
 import com.example.lms.classes.service.ClassService;
 import com.example.lms.classes.service.dto.ClassResponse;
 import com.example.lms.common.util.UuidV7;
@@ -19,7 +18,6 @@ import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseAssignmentResponse;
 import com.example.lms.course.service.dto.CourseResponse;
 import com.example.lms.learning.common.AssignmentExceptions;
-import com.example.lms.learning.common.AssignmentPermissions;
 import com.example.lms.learning.repository.AssignmentMapper;
 import com.example.lms.learning.repository.SubmissionMapper;
 import com.example.lms.learning.repository.dto.AssignmentEntity;
@@ -29,6 +27,7 @@ import com.example.lms.learning.service.dto.AssignmentCreateResponse;
 import com.example.lms.learning.service.dto.AssignmentResponse;
 import com.example.lms.learning.service.dto.AssignmentUpdateRequest;
 import com.example.lms.learning.service.dto.MySubmissionResponse;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.UserContextUtil;
 
@@ -59,7 +58,7 @@ public class AssignmentService {
      * 차수의 모든 과제를 마감 일시가 빠른 순서로 조회한다. 담당자와 과정 총괄 관리자, 그 차수를 수강 중이거나 수료한 학습자가 조회한다. 내
      * 제출은 수강 중이거나 수료한 가장 최근 수강 건의 제출물이다.
      */
-    @RequirePermission(AssignmentPermissions.READ)
+    @RequirePermission(Permissions.ASSIGNMENT_READ)
     @Transactional(readOnly = true)
     public List<AssignmentResponse> search(@NotNull UUID classId) {
         //1. 조회 및 접근 제어
@@ -106,7 +105,7 @@ public class AssignmentService {
         return response;
     }
 
-    @RequirePermission(AssignmentPermissions.CREATE)
+    @RequirePermission(Permissions.ASSIGNMENT_CREATE)
     public AssignmentCreateResponse create(@NotNull UUID classId, @Valid AssignmentCreateRequest request) {
         //1. 접근 제어
         if (!accessChecker.canCreate(classId)) {
@@ -147,7 +146,7 @@ public class AssignmentService {
      * 전체 교체이다. 제출물이 있는 과제는 만점을 변경하거나 마감 일시를 앞당길 수 없다. 마감 일시가 지난 과제의 제목이나 설명도 수정할 수
      * 있도록, 마감 일시가 현재 이후인지는 확인하지 않는다.
      */
-    @RequirePermission(AssignmentPermissions.UPDATE)
+    @RequirePermission(Permissions.ASSIGNMENT_UPDATE)
     public AssignmentResponse update(@NotNull UUID assignmentId, @Valid AssignmentUpdateRequest request) {
         //1. 조회 및 접근 제어
         AssignmentEntity assignment = findAssignmentOrThrow(assignmentId);
@@ -194,7 +193,7 @@ public class AssignmentService {
         return response;
     }
 
-    @RequirePermission(AssignmentPermissions.DELETE)
+    @RequirePermission(Permissions.ASSIGNMENT_DELETE)
     public void delete(@NotNull UUID assignmentId) {
         //1. 조회 및 접근 제어
         AssignmentEntity assignment = findAssignmentOrThrow(assignmentId);
@@ -225,7 +224,7 @@ public class AssignmentService {
      * 과정의 표준 과제를 차수의 과제로 복제한다. 차수를 개설할 때 이벤트를 받아 실행된다. 마감 일시는 학습 종료일의 23시 59분 59초(요청의
      * 시간대)이며, 복제한 뒤에는 과정과 독립이다.
      */
-    @RequirePermission(ClassPermissions.CREATE)
+    @RequirePermission(Permissions.CLASS_CREATE)
     public void copyFromCourse(@NotNull UUID classId, @NotNull UUID courseId) {
         //1. 조회 및 접근 제어
         if (!accessChecker.canCreate(classId)) {

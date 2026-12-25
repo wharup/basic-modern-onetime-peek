@@ -44,7 +44,6 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
 import com.example.lms.classes.common.ClassCreatedEvent;
-import com.example.lms.classes.common.ClassPermissions;
 import com.example.lms.classes.repository.ClassMapper;
 import com.example.lms.classes.repository.EnrollmentMapper;
 import com.example.lms.classes.repository.LessonMapper;
@@ -86,6 +85,7 @@ import com.example.lms.course.service.dto.CourseResponse;
 import com.example.lms.identity.service.UserChecker;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 
 import jakarta.validation.ConstraintViolationException;
@@ -109,9 +109,9 @@ class ClassServiceTest {
     private static final LocalDate START_DATE = LocalDate.of(2099, 2, 1);
     private static final LocalDate END_DATE = LocalDate.of(2099, 3, 31);
 
-    private static final Set<String> PERMISSIONS = Set.of(ClassPermissions.READ, ClassPermissions.CREATE,
-            ClassPermissions.UPDATE, ClassPermissions.EXPORT, ClassPermissions.ASSIGN, ClassPermissions.OPEN,
-            ClassPermissions.CLOSE);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.CLASS_READ, Permissions.CLASS_CREATE,
+            Permissions.CLASS_UPDATE, Permissions.CLASS_EXPORT, Permissions.CLASS_ASSIGN, Permissions.CLASS_OPEN,
+            Permissions.CLASS_CLOSE);
 
     @Autowired
     private ClassService classService;
@@ -337,10 +337,10 @@ class ClassServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(ClassPermissions.READ);
+            loginWithout(Permissions.CLASS_READ);
 
             //2. 목록을 조회하면 403인지 확인
-            assertForbidden(() -> classService.search(new ClassSearchRequest()), ClassPermissions.READ);
+            assertForbidden(() -> classService.search(new ClassSearchRequest()), Permissions.CLASS_READ);
         }
 
         /** 목록을 조회하고 매퍼에 넘어간 조회 조건을 반환한다. 건수도 같은 조건으로 세는지 함께 확인한다. */
@@ -444,10 +444,10 @@ class ClassServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(ClassPermissions.READ);
+            loginWithout(Permissions.CLASS_READ);
 
             //2. 상세를 조회하면 403인지 확인
-            assertForbidden(() -> classService.get(UUID.randomUUID()), ClassPermissions.READ);
+            assertForbidden(() -> classService.get(UUID.randomUUID()), Permissions.CLASS_READ);
         }
     }
 
@@ -745,10 +745,10 @@ class ClassServiceTest {
         @Test
         void 개설_권한이_없으면_입력_오류가_있어도_403이다() {
             //1. 개설 권한이 없는 사용자로 로그인
-            loginWithout(ClassPermissions.CREATE);
+            loginWithout(Permissions.CLASS_CREATE);
 
             //2. 빈 요청으로 개설해도 403인지 확인
-            assertForbidden(() -> classService.create(new ClassCreateRequest()), ClassPermissions.CREATE);
+            assertForbidden(() -> classService.create(new ClassCreateRequest()), Permissions.CLASS_CREATE);
         }
 
         private void assertNotCreated() {
@@ -1010,11 +1010,11 @@ class ClassServiceTest {
         @Test
         void 수정_권한이_없으면_입력_오류가_있어도_403이다() {
             //1. 수정 권한이 없는 사용자로 로그인
-            loginWithout(ClassPermissions.UPDATE);
+            loginWithout(Permissions.CLASS_UPDATE);
 
             //2. 빈 요청으로 수정해도 403인지 확인
             assertForbidden(() -> classService.update(UUID.randomUUID(), new ClassUpdateRequest()),
-                    ClassPermissions.UPDATE);
+                    Permissions.CLASS_UPDATE);
         }
 
         private void assertNotEditable(String field, Consumer<ClassUpdateRequest> change) {
@@ -1114,10 +1114,10 @@ class ClassServiceTest {
         @Test
         void 오픈_권한이_없으면_403이다() {
             //1. 오픈 권한이 없는 사용자로 로그인
-            loginWithout(ClassPermissions.OPEN);
+            loginWithout(Permissions.CLASS_OPEN);
 
             //2. 오픈하면 403인지 확인
-            assertForbidden(() -> classService.open(UUID.randomUUID()), ClassPermissions.OPEN);
+            assertForbidden(() -> classService.open(UUID.randomUUID()), Permissions.CLASS_OPEN);
         }
 
         private ClassEntity draftWithLesson() {
@@ -1190,10 +1190,10 @@ class ClassServiceTest {
         @Test
         void 마감_권한이_없으면_403이다() {
             //1. 마감 권한이 없는 사용자로 로그인
-            loginWithout(ClassPermissions.CLOSE);
+            loginWithout(Permissions.CLASS_CLOSE);
 
             //2. 마감하면 403인지 확인
-            assertForbidden(() -> classService.close(UUID.randomUUID()), ClassPermissions.CLOSE);
+            assertForbidden(() -> classService.close(UUID.randomUUID()), Permissions.CLASS_CLOSE);
         }
     }
 
@@ -1355,11 +1355,11 @@ class ClassServiceTest {
         @Test
         void 지정_권한이_없으면_403이다() {
             //1. 지정 권한이 없는 사용자로 로그인
-            loginWithout(ClassPermissions.ASSIGN);
+            loginWithout(Permissions.CLASS_ASSIGN);
 
             //2. 지정하면 403인지 확인
             assertForbidden(() -> classService.assign(UUID.randomUUID(), new ClassAssignRequest()),
-                    ClassPermissions.ASSIGN);
+                    Permissions.CLASS_ASSIGN);
         }
 
         private void assertNotChanged() {
@@ -1469,10 +1469,10 @@ class ClassServiceTest {
         @Test
         void 추출_권한이_없으면_403이다() {
             //1. 추출 권한이 없는 사용자로 로그인
-            loginWithout(ClassPermissions.EXPORT);
+            loginWithout(Permissions.CLASS_EXPORT);
 
             //2. 추출하면 403인지 확인
-            assertForbidden(() -> classService.export(new ClassExportRequest()), ClassPermissions.EXPORT);
+            assertForbidden(() -> classService.export(new ClassExportRequest()), Permissions.CLASS_EXPORT);
         }
 
         /** 추출하고 매퍼에 넘어간 조회 조건을 반환한다. */

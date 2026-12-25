@@ -17,7 +17,6 @@ import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.JsonUtil;
 import com.example.lms.common.util.UuidV7;
-import com.example.lms.course.common.CoursePermissions;
 import com.example.lms.course.common.QuestionValidator;
 import com.example.lms.course.repository.dto.CourseStatus;
 import com.example.lms.course.service.CourseChecker;
@@ -33,7 +32,6 @@ import com.example.lms.course.service.dto.CourseResponse;
 import com.example.lms.course.service.dto.CourseSurveyQuestionResponse;
 import com.example.lms.course.service.dto.CourseSurveyResponse;
 import com.example.lms.development.common.CourseDevProjectExceptions;
-import com.example.lms.development.common.DevProjectPermissions;
 import com.example.lms.development.repository.CourseDevProjectMapper;
 import com.example.lms.development.repository.DevCurriculumMapper;
 import com.example.lms.development.repository.dto.CourseDevProjectEntity;
@@ -64,6 +62,7 @@ import com.example.lms.development.service.dto.DevCourseResponse;
 import com.example.lms.development.service.dto.DevCourseUpdateRequest;
 import com.example.lms.development.service.dto.DevCurriculumCountsResponse;
 import com.example.lms.identity.service.UserChecker;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.Roles;
 import com.example.lms.security.UserContextUtil;
@@ -92,7 +91,7 @@ public class CourseDevProjectService {
     private final UserChecker userChecker;
     private final CourseDevProjectAccessChecker accessChecker;
 
-    @RequirePermission(DevProjectPermissions.READ)
+    @RequirePermission(Permissions.DEV_PROJECT_READ)
     @Transactional(readOnly = true)
     public PageResponse<CourseDevProjectResponse> search(@Valid CourseDevProjectSearchRequest request) {
         //1. 조회 및 접근 제어
@@ -124,7 +123,7 @@ public class CourseDevProjectService {
     }
 
     /** targetCourseId가 있으면 그 과정의 개정이다. 개정은 과정의 표준 구성을 복사한 상태로 시작한다. */
-    @RequirePermission(DevProjectPermissions.CREATE)
+    @RequirePermission(Permissions.DEV_PROJECT_CREATE)
     public CourseDevProjectResponse create(@Valid CourseDevProjectCreateRequest request) {
         //1. 요청 검증
         String code = request.getCourse().getCode();
@@ -285,7 +284,7 @@ public class CourseDevProjectService {
     }
 
     /** 개발 커리큘럼의 종류별 건수와 총 재생 시간을 함께 조회한다. */
-    @RequirePermission(DevProjectPermissions.READ)
+    @RequirePermission(Permissions.DEV_PROJECT_READ)
     @Transactional(readOnly = true)
     public CourseDevProjectResponse get(@NotNull UUID courseDevProjectId) {
         //1. 조회 및 접근 제어
@@ -314,7 +313,7 @@ public class CourseDevProjectService {
     }
 
     /** 전체 교체이다. 과정 코드와 개정 대상은 변경하지 않는다. 반려된 프로젝트를 수정하면 개발 중으로 전환한다. */
-    @RequirePermission(DevProjectPermissions.UPDATE)
+    @RequirePermission(Permissions.DEV_PROJECT_UPDATE)
     public CourseDevProjectResponse update(@NotNull UUID courseDevProjectId,
             @Valid CourseDevProjectUpdateRequest request) {
         //1. 조회 및 접근 제어
@@ -356,7 +355,7 @@ public class CourseDevProjectService {
     }
 
     /** 두 담당자를 함께 교체한다. 이미 지정되어 있는 담당자는 역할을 다시 확인하지 않는다. */
-    @RequirePermission(DevProjectPermissions.ASSIGN)
+    @RequirePermission(Permissions.DEV_PROJECT_ASSIGN)
     public CourseDevProjectResponse assign(@NotNull UUID courseDevProjectId,
             @Valid CourseDevProjectAssignRequest request) {
         //1. 조회 및 접근 제어
@@ -397,7 +396,7 @@ public class CourseDevProjectService {
     }
 
     /** 개발과정과 개발 커리큘럼을 함께 삭제한다. 과정을 등록한 프로젝트는 승인된 상태이므로 상태만 확인하면 된다. */
-    @RequirePermission(DevProjectPermissions.DELETE)
+    @RequirePermission(Permissions.DEV_PROJECT_DELETE)
     public void delete(@NotNull UUID courseDevProjectId) {
         //1. 조회 및 접근 제어
         CourseDevProjectEntity project = findProjectOrThrow(courseDevProjectId);
@@ -432,7 +431,7 @@ public class CourseDevProjectService {
     }
 
     /** 개발 커리큘럼이 완성되었는지 확인하고 검수 중으로 전환한다. 검수 중에는 프로젝트와 개발 커리큘럼을 변경할 수 없다. */
-    @RequirePermission(DevProjectPermissions.SUBMIT)
+    @RequirePermission(Permissions.DEV_PROJECT_SUBMIT)
     public CourseDevProjectSubmitResponse submit(@NotNull UUID courseDevProjectId) {
         //1. 조회 및 접근 제어
         CourseDevProjectEntity project = findProjectOrThrow(courseDevProjectId);
@@ -525,7 +524,7 @@ public class CourseDevProjectService {
     }
 
     /** 의견(comment)은 저장할 컬럼이 없어 저장하지 않는다. */
-    @RequirePermission(DevProjectPermissions.APPROVE)
+    @RequirePermission(Permissions.DEV_PROJECT_APPROVE)
     public CourseDevProjectReviewResponse approve(@NotNull UUID courseDevProjectId,
             @Valid CourseDevProjectApproveRequest request) {
         //1. 조회 및 접근 제어
@@ -553,7 +552,7 @@ public class CourseDevProjectService {
     }
 
     /** 반려하면 잠금이 해제되어 프로젝트와 개발 커리큘럼을 다시 수정할 수 있다. */
-    @RequirePermission(DevProjectPermissions.REJECT)
+    @RequirePermission(Permissions.DEV_PROJECT_REJECT)
     public CourseDevProjectReviewResponse reject(@NotNull UUID courseDevProjectId,
             @Valid CourseDevProjectRejectRequest request) {
         //1. 조회 및 접근 제어
@@ -590,7 +589,7 @@ public class CourseDevProjectService {
      * 승인된 프로젝트의 개발 커리큘럼을 과정으로 등록한다. 프로젝트는 변경하지 않는다. 이미 등록한 프로젝트인지, 개정할 과정이 사용
      * 중단되었는지는 과정의 Service가 확인한다.
      */
-    @RequirePermission(CoursePermissions.PUBLISH)
+    @RequirePermission(Permissions.COURSE_PUBLISH)
     public CoursePublishResponse publishCourse(@NotNull UUID courseDevProjectId,
             @Valid CourseDevProjectPublishRequest request) {
         //1. 조회 및 접근 제어

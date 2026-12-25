@@ -18,7 +18,6 @@ import com.example.lms.classes.common.ClassExceptions;
 import com.example.lms.classes.common.EnrollmentExceptions;
 import com.example.lms.classes.common.LearningActivityEvent;
 import com.example.lms.classes.common.LessonExceptions;
-import com.example.lms.classes.common.LessonProgressPermissions;
 import com.example.lms.classes.repository.ClassMapper;
 import com.example.lms.classes.repository.EnrollmentMapper;
 import com.example.lms.classes.repository.LessonMapper;
@@ -36,6 +35,7 @@ import com.example.lms.common.file.CsvUtil;
 import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.util.UuidV7;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 
 import jakarta.validation.Valid;
@@ -64,7 +64,7 @@ public class LessonProgressService {
     private final ApplicationEventPublisher eventPublisher;
 
     /** 차수의 모든 차시를 정렬 순서대로 조회한다. 수강 상태는 확인하지 않으므로 수료하거나 취소된 뒤에도 조회한다. */
-    @RequirePermission(LessonProgressPermissions.READ)
+    @RequirePermission(Permissions.PROGRESS_READ)
     @Transactional(readOnly = true)
     public List<LessonProgressResponse> search(@NotNull UUID enrollmentId) {
         //1. 조회 및 접근 제어
@@ -104,7 +104,7 @@ public class LessonProgressService {
      * 않았으면 저장하지 않고 저장되어 있는 값을 응답한다. 시청으로 인정하지 않는 이동(건너뛰기, 되감기, 30초를 초과한 공백)도 위치는
      * 저장한다. 차시가 완료되면 수강 건의 진도율을 갱신한다.
      */
-    @RequirePermission(LessonProgressPermissions.UPDATE)
+    @RequirePermission(Permissions.PROGRESS_UPDATE)
     public LessonProgressUpdateResponse update(@NotNull UUID enrollmentId, @NotNull UUID lessonId,
             @Valid LessonProgressUpdateRequest request) {
         //1. 조회 및 접근 제어
@@ -205,7 +205,7 @@ public class LessonProgressService {
     }
 
     /** 승인된 적이 있는 수강 건과 차시마다 한 행으로 추출한다. 진도 기록이 없는 차시도 포함한다. */
-    @RequirePermission(LessonProgressPermissions.EXPORT)
+    @RequirePermission(Permissions.PROGRESS_EXPORT)
     @Transactional(readOnly = true)
     public ExportFile exportByClass(@NotNull UUID classId, @Valid LessonProgressExportRequest request) {
         //1. 조회 및 접근 제어

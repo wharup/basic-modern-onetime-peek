@@ -41,7 +41,6 @@ import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.UuidV7;
-import com.example.lms.course.common.CoursePermissions;
 import com.example.lms.course.repository.CourseMapper;
 import com.example.lms.course.repository.dto.CourseAssignmentEntity;
 import com.example.lms.course.repository.dto.CourseEntity;
@@ -71,6 +70,7 @@ import com.example.lms.course.service.dto.CourseSurveyResponse;
 import com.example.lms.course.service.dto.CourseUpdateRequest;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 
 import jakarta.validation.ConstraintViolationException;
@@ -86,8 +86,8 @@ class CourseServiceTest {
     private static final UUID CURRENT_USER_ID = UUID.fromString("019b0000-0000-7000-8000-000000000001");
     private static final Instant PUBLISHED_AT = Instant.parse("2026-03-01T00:00:00Z");
 
-    private static final Set<String> PERMISSIONS = Set.of(CoursePermissions.READ, CoursePermissions.UPDATE,
-            CoursePermissions.EXPORT, CoursePermissions.PUBLISH, CoursePermissions.DEPRECATE);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.COURSE_READ, Permissions.COURSE_UPDATE,
+            Permissions.COURSE_EXPORT, Permissions.COURSE_PUBLISH, Permissions.COURSE_DEPRECATE);
 
     @Autowired
     private CourseService courseService;
@@ -241,10 +241,10 @@ class CourseServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(CoursePermissions.READ);
+            loginWithout(Permissions.COURSE_READ);
 
             //2. 목록을 조회하면 403인지 확인
-            assertForbidden(() -> courseService.search(new CourseSearchRequest()), CoursePermissions.READ);
+            assertForbidden(() -> courseService.search(new CourseSearchRequest()), Permissions.COURSE_READ);
         }
 
         /** 목록을 조회하고 매퍼에 넘어간 조회 조건을 반환한다. 건수도 같은 조건으로 세는지 함께 확인한다. */
@@ -435,10 +435,10 @@ class CourseServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(CoursePermissions.READ);
+            loginWithout(Permissions.COURSE_READ);
 
             //2. 조회하면 403인지 확인
-            assertForbidden(() -> courseService.get(UUID.randomUUID()), CoursePermissions.READ);
+            assertForbidden(() -> courseService.get(UUID.randomUUID()), Permissions.COURSE_READ);
         }
     }
 
@@ -792,10 +792,10 @@ class CourseServiceTest {
         @Test
         void 등록_권한이_없으면_403이다() {
             //1. 등록 권한이 없는 사용자로 로그인
-            loginWithout(CoursePermissions.PUBLISH);
+            loginWithout(Permissions.COURSE_PUBLISH);
 
             //2. 등록하면 403인지 확인
-            assertForbidden(() -> courseService.publish(publishRequest()), CoursePermissions.PUBLISH);
+            assertForbidden(() -> courseService.publish(publishRequest()), Permissions.COURSE_PUBLISH);
         }
 
         /** 신규 과정의 등록 요청. 표준 구성은 없다. */
@@ -1019,11 +1019,11 @@ class CourseServiceTest {
         @Test
         void 수정_권한이_없으면_입력_오류가_있어도_403이다() {
             //1. 수정 권한이 없는 사용자로 로그인
-            loginWithout(CoursePermissions.UPDATE);
+            loginWithout(Permissions.COURSE_UPDATE);
 
             //2. 아무것도 입력하지 않은 요청이어도 403인지 확인
             assertForbidden(() -> courseService.update(UUID.randomUUID(), new CourseUpdateRequest()),
-                    CoursePermissions.UPDATE);
+                    Permissions.COURSE_UPDATE);
         }
     }
 
@@ -1082,10 +1082,10 @@ class CourseServiceTest {
         @Test
         void 사용_중단_권한이_없으면_403이다() {
             //1. 사용 중단 권한이 없는 사용자로 로그인
-            loginWithout(CoursePermissions.DEPRECATE);
+            loginWithout(Permissions.COURSE_DEPRECATE);
 
             //2. 사용 중단하면 403인지 확인
-            assertForbidden(() -> courseService.deprecate(UUID.randomUUID()), CoursePermissions.DEPRECATE);
+            assertForbidden(() -> courseService.deprecate(UUID.randomUUID()), Permissions.COURSE_DEPRECATE);
         }
     }
 
@@ -1176,10 +1176,10 @@ class CourseServiceTest {
         @Test
         void 추출_권한이_없으면_403이다() {
             //1. 조회 권한은 있고 추출 권한만 없는 사용자로 로그인
-            loginWithout(CoursePermissions.EXPORT);
+            loginWithout(Permissions.COURSE_EXPORT);
 
             //2. 추출하면 403인지 확인
-            assertForbidden(() -> courseService.export(new CourseExportRequest()), CoursePermissions.EXPORT);
+            assertForbidden(() -> courseService.export(new CourseExportRequest()), Permissions.COURSE_EXPORT);
         }
 
         /** 파일의 줄. 첫 글자인 BOM은 제외한다. */

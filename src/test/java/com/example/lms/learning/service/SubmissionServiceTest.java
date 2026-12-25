@@ -50,7 +50,6 @@ import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.learning.common.AssignmentErrorCode;
-import com.example.lms.learning.common.SubmissionPermissions;
 import com.example.lms.learning.repository.AssignmentMapper;
 import com.example.lms.learning.repository.SubmissionMapper;
 import com.example.lms.learning.repository.dto.AssignmentEntity;
@@ -72,6 +71,7 @@ import com.example.lms.learning.service.dto.SubmissionSort;
 import com.example.lms.learning.service.dto.SubmissionUpdateRequest;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 
 import jakarta.validation.ConstraintViolationException;
@@ -93,8 +93,8 @@ class SubmissionServiceTest {
     private static final Instant SUBMITTED_AT = Instant.parse("2026-03-01T00:00:00Z");
     private static final Instant GRADED_AT = Instant.parse("2026-03-02T00:00:00Z");
 
-    private static final Set<String> PERMISSIONS = Set.of(SubmissionPermissions.READ, SubmissionPermissions.CREATE,
-            SubmissionPermissions.UPDATE, SubmissionPermissions.EXPORT, SubmissionPermissions.GRADE);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.SUBMISSION_READ, Permissions.SUBMISSION_CREATE,
+            Permissions.SUBMISSION_UPDATE, Permissions.SUBMISSION_EXPORT, Permissions.SUBMISSION_GRADE);
 
     @Autowired
     private SubmissionService submissionService;
@@ -263,11 +263,11 @@ class SubmissionServiceTest {
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
             UUID assignmentId = assignment(UUID.randomUUID()).getId();
-            loginWithout(SubmissionPermissions.READ);
+            loginWithout(Permissions.SUBMISSION_READ);
 
             //2. 403인지 확인
             assertForbidden(() -> submissionService.search(assignmentId, new SubmissionSearchRequest()),
-                    SubmissionPermissions.READ);
+                    Permissions.SUBMISSION_READ);
         }
 
         /** 목록을 조회하고 매퍼에 넘어간 조회 조건을 반환한다. 건수도 같은 조건으로 세는지 함께 확인한다. */
@@ -377,11 +377,11 @@ class SubmissionServiceTest {
         void 추출_권한이_없으면_403이다() {
             //1. 추출 권한이 없는 사용자로 로그인
             UUID assignmentId = assignment(UUID.randomUUID()).getId();
-            loginWithout(SubmissionPermissions.EXPORT);
+            loginWithout(Permissions.SUBMISSION_EXPORT);
 
             //2. 403인지 확인
             assertForbidden(() -> submissionService.export(assignmentId, new SubmissionExportRequest()),
-                    SubmissionPermissions.EXPORT);
+                    Permissions.SUBMISSION_EXPORT);
         }
     }
 
@@ -454,11 +454,11 @@ class SubmissionServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(SubmissionPermissions.READ);
+            loginWithout(Permissions.SUBMISSION_READ);
 
             //2. 403인지 확인
             assertForbidden(() -> submissionService.get(UUID.randomUUID(), UUID.randomUUID()),
-                    SubmissionPermissions.READ);
+                    Permissions.SUBMISSION_READ);
         }
     }
 
@@ -644,11 +644,11 @@ class SubmissionServiceTest {
         @Test
         void 제출_권한이_없으면_입력_오류가_있어도_403이다() {
             //1. 제출 권한이 없는 사용자로 로그인
-            loginWithout(SubmissionPermissions.CREATE);
+            loginWithout(Permissions.SUBMISSION_CREATE);
 
             //2. 요청이 올바르지 않아도 403인지 확인
             assertForbidden(() -> submissionService.submit(assignmentId, new SubmissionCreateRequest()),
-                    SubmissionPermissions.CREATE);
+                    Permissions.SUBMISSION_CREATE);
         }
 
         private void assertRejectedBody(Consumer<SubmissionCreateRequest> values, String field, ErrorCode reason) {
@@ -836,11 +836,11 @@ class SubmissionServiceTest {
         void 재제출_권한이_없으면_403이다() {
             //1. 재제출 권한이 없는 사용자로 로그인
             SubmissionEntity mine = mySubmission(SubmissionStatus.SUBMITTED);
-            loginWithout(SubmissionPermissions.UPDATE);
+            loginWithout(Permissions.SUBMISSION_UPDATE);
 
             //2. 403인지 확인
             assertForbidden(() -> submissionService.resubmit(mine.getAssignmentId(), mine.getId(), updateRequest()),
-                    SubmissionPermissions.UPDATE);
+                    Permissions.SUBMISSION_UPDATE);
         }
 
         /** 그 제출물의 이력으로 저장한 값 */
@@ -936,11 +936,11 @@ class SubmissionServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(SubmissionPermissions.READ);
+            loginWithout(Permissions.SUBMISSION_READ);
 
             //2. 403인지 확인
             assertForbidden(() -> submissionService.searchHistories(UUID.randomUUID(), UUID.randomUUID(),
-                    new SubmissionHistorySearchRequest()), SubmissionPermissions.READ);
+                    new SubmissionHistorySearchRequest()), Permissions.SUBMISSION_READ);
         }
 
         private static SubmissionHistoryEntity history(UUID submissionId) {
@@ -1134,10 +1134,10 @@ class SubmissionServiceTest {
         @Test
         void 채점_권한이_없으면_403이다() {
             //1. 채점 권한이 없는 사용자로 로그인
-            loginWithout(SubmissionPermissions.GRADE);
+            loginWithout(Permissions.SUBMISSION_GRADE);
 
             //2. 강사로 지정되어 있어도 403인지 확인
-            assertForbidden(() -> grade(gradeRequest(90)), SubmissionPermissions.GRADE);
+            assertForbidden(() -> grade(gradeRequest(90)), Permissions.SUBMISSION_GRADE);
         }
 
         private SubmissionGradeResponse grade(SubmissionGradeRequest request) {

@@ -12,13 +12,13 @@ import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.UuidV7;
 import com.example.lms.notice.common.NoticeExceptions;
-import com.example.lms.notice.common.NoticePermissions;
 import com.example.lms.notice.repository.PublishedNoticeMapper;
 import com.example.lms.notice.repository.dto.PublishedNoticeQueryCriteria;
 import com.example.lms.notice.repository.dto.PublishedNoticeEntity;
 import com.example.lms.notice.service.dto.PublishedNoticeResponse;
 import com.example.lms.notice.service.dto.PublishedNoticeSearchRequest;
 import com.example.lms.notice.service.dto.PublishedNoticeSort;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.UserContextUtil;
 
@@ -39,7 +39,7 @@ public class PublishedNoticeService {
 
     private final PublishedNoticeMapper mapper;
 
-    @RequirePermission(NoticePermissions.READ)
+    @RequirePermission(Permissions.NOTICE_READ)
     @Transactional(readOnly = true)
     public PublishedNoticeResponse get(@NotNull UUID noticeId) {
         //1. 조회 및 접근 제어
@@ -53,7 +53,7 @@ public class PublishedNoticeService {
         return toResponse(notice);
     }
 
-    @RequirePermission(NoticePermissions.READ)
+    @RequirePermission(Permissions.NOTICE_READ)
     @Transactional(readOnly = true)
     public PageResponse<PublishedNoticeResponse> search(@Valid PublishedNoticeSearchRequest request) {
         //1. 조회 및 접근 제어
@@ -71,7 +71,7 @@ public class PublishedNoticeService {
         return responses;
     }
 
-    @RequirePermission(NoticePermissions.MARK_READ)
+    @RequirePermission(Permissions.NOTICE_READ_CREATE)
     public void markRead(@NotNull UUID noticeId) {
         //1. 조회 및 접근 제어
         UUID currentUserId = UserContextUtil.getCurrentUserId();

@@ -29,11 +29,11 @@ import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.classes.service.EnrollmentService;
 import com.example.lms.common.error.ApiException;
 import com.example.lms.common.error.CommonErrorCode;
-import com.example.lms.identity.common.PermissionCatalog;
 import com.example.lms.learning.service.AssignmentChecker;
 import com.example.lms.learning.service.ExamChecker;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 import com.example.lms.security.SystemContextUtil;
 import com.example.lms.survey.service.SurveyChecker;
@@ -155,7 +155,7 @@ class CompletionServiceTest {
     /** 권한 목록에 있는 권한을 모두 가진 사용자로 로그인한다. */
     private static void loginWithAllPermissions() {
         CurrentUser user = new CurrentUser(UUID.randomUUID(), "tester", List.of(),
-                Map.of(Roles.COURSE_MANAGER, Set.copyOf(PermissionCatalog.PERMISSIONS)));
+                Map.of(Roles.COURSE_MANAGER, Set.copyOf(Permissions.ALL)));
         SecurityContextHolder.getContext().setAuthentication(AuthContextLoader.authenticationOf(user));
     }
 }

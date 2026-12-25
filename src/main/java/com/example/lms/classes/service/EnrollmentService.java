@@ -13,7 +13,6 @@ import org.springframework.validation.annotation.Validated;
 
 import com.example.lms.classes.common.ClassExceptions;
 import com.example.lms.classes.common.EnrollmentExceptions;
-import com.example.lms.classes.common.EnrollmentPermissions;
 import com.example.lms.classes.repository.ClassMapper;
 import com.example.lms.classes.repository.EnrollmentMapper;
 import com.example.lms.classes.repository.dto.CanceledBy;
@@ -37,6 +36,7 @@ import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.UuidV7;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.RequireSystem;
 import com.example.lms.security.UserContextUtil;
@@ -72,7 +72,7 @@ public class EnrollmentService {
     private final ClassAccessChecker classAccessChecker;
 
     /** 정원에 여유가 있으면 신청, 정원이 찼으면 대기로 저장한다. 취소, 만료, 수료한 뒤의 재신청은 새 수강 건이다. */
-    @RequirePermission(EnrollmentPermissions.CREATE)
+    @RequirePermission(Permissions.ENROLLMENT_CREATE)
     public EnrollmentApplyResponse apply(@NotNull UUID classId) {
         //1. 조회 및 접근 제어
         if (!classAccessChecker.canRead(findClassOrThrow(classId))) {
@@ -127,7 +127,7 @@ public class EnrollmentService {
     }
 
     /** 현재 사용자의 수강 건만 조회한다. */
-    @RequirePermission(EnrollmentPermissions.READ)
+    @RequirePermission(Permissions.ENROLLMENT_READ)
     @Transactional(readOnly = true)
     public PageResponse<EnrollmentResponse> search(@Valid EnrollmentSearchRequest request) {
         //1. 조회 및 접근 제어
@@ -150,7 +150,7 @@ public class EnrollmentService {
         return queryCriteria;
     }
 
-    @RequirePermission(EnrollmentPermissions.READ)
+    @RequirePermission(Permissions.ENROLLMENT_READ)
     @Transactional(readOnly = true)
     public EnrollmentResponse get(@NotNull UUID enrollmentId) {
         //1. 조회 및 접근 제어
@@ -163,7 +163,7 @@ public class EnrollmentService {
     }
 
     /** 차수의 수강 건을 조회한다. 차수의 학습 현황도 이것으로 조회한다. */
-    @RequirePermission(EnrollmentPermissions.READ)
+    @RequirePermission(Permissions.ENROLLMENT_READ)
     @Transactional(readOnly = true)
     public PageResponse<EnrollmentResponse> searchByClass(@NotNull UUID classId,
             @Valid ClassEnrollmentSearchRequest request) {
@@ -194,7 +194,7 @@ public class EnrollmentService {
     }
 
     /** 차수의 수강 목록과 같은 조건의 수강 건 전체를 먼저 신청한 순서로 추출한다. */
-    @RequirePermission(EnrollmentPermissions.EXPORT)
+    @RequirePermission(Permissions.ENROLLMENT_EXPORT)
     @Transactional(readOnly = true)
     public ExportFile exportByClass(@NotNull UUID classId, @Valid ClassEnrollmentExportRequest request) {
         //1. 조회 및 접근 제어
@@ -232,7 +232,7 @@ public class EnrollmentService {
     }
 
     /** 신청이나 대기만 본인이 취소할 수 있다. 수강이 시작된 뒤에는 운영자의 강제 취소만 가능하다. */
-    @RequirePermission(EnrollmentPermissions.DELETE)
+    @RequirePermission(Permissions.ENROLLMENT_DELETE)
     public void cancel(@NotNull UUID enrollmentId) {
         //1. 조회 및 접근 제어
         EnrollmentEntity enrollment = findEnrollmentOrThrow(enrollmentId);
@@ -262,7 +262,7 @@ public class EnrollmentService {
     }
 
     /** 신청 상태만 승인할 수 있다. 대기자는 신청 상태로 승급된 뒤에 승인한다. */
-    @RequirePermission(EnrollmentPermissions.APPROVE)
+    @RequirePermission(Permissions.ENROLLMENT_APPROVE)
     public EnrollmentStatusResponse approve(@NotNull UUID enrollmentId) {
         //1. 조회 및 접근 제어
         EnrollmentEntity enrollment = findEnrollmentOrThrow(enrollmentId);
@@ -295,7 +295,7 @@ public class EnrollmentService {
     }
 
     /** 신청이나 대기를 사유와 함께 반려한다. 취소 주체(canceledBy)는 기록하지 않는다. */
-    @RequirePermission(EnrollmentPermissions.REJECT)
+    @RequirePermission(Permissions.ENROLLMENT_REJECT)
     public EnrollmentStatusResponse reject(@NotNull UUID enrollmentId, @Valid EnrollmentRejectRequest request) {
         //1. 조회 및 접근 제어
         EnrollmentEntity enrollment = findEnrollmentOrThrow(enrollmentId);
@@ -328,7 +328,7 @@ public class EnrollmentService {
     }
 
     /** 신청, 대기, 수강 중인 건을 운영자가 사유와 함께 취소한다. 진도와 제출 같은 학습 기록은 남긴다. */
-    @RequirePermission(EnrollmentPermissions.CANCEL)
+    @RequirePermission(Permissions.ENROLLMENT_CANCEL)
     public EnrollmentStatusResponse forceCancel(@NotNull UUID enrollmentId,
             @Valid EnrollmentForceCancelRequest request) {
         //1. 조회 및 접근 제어

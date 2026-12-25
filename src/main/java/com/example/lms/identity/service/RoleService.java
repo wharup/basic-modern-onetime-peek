@@ -16,7 +16,6 @@ import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.UuidV7;
 import com.example.lms.identity.common.PermissionCatalog;
 import com.example.lms.identity.common.RoleExceptions;
-import com.example.lms.identity.common.RolePermissions;
 import com.example.lms.identity.common.UserExceptions;
 import com.example.lms.identity.repository.RoleMapper;
 import com.example.lms.identity.repository.dto.PermissionEntity;
@@ -30,6 +29,7 @@ import com.example.lms.identity.service.dto.RoleResponse.GrantedPermission;
 import com.example.lms.identity.service.dto.RoleSearchRequest;
 import com.example.lms.identity.service.dto.RoleSort;
 import com.example.lms.identity.service.dto.RoleUpdateRequest;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.Roles;
 
@@ -50,7 +50,7 @@ public class RoleService {
     private final RoleMapper mapper;
     private final PermissionManagerChecker permissionManagerChecker;
 
-    @RequirePermission(RolePermissions.READ)
+    @RequirePermission(Permissions.ROLE_READ)
     @Transactional(readOnly = true)
     public PageResponse<RoleResponse> search(@Valid RoleSearchRequest request) {
         //1. 조회
@@ -70,7 +70,7 @@ public class RoleService {
         return queryCriteria;
     }
 
-    @RequirePermission(RolePermissions.READ)
+    @RequirePermission(Permissions.ROLE_READ)
     @Transactional(readOnly = true)
     public RoleResponse get(@NotNull UUID roleId) {
         //1. 조회
@@ -82,7 +82,7 @@ public class RoleService {
     }
 
     /** 생성한 역할은 시스템 역할이 아니다. 권한 없이 생성할 수 있다. */
-    @RequirePermission(RolePermissions.CREATE)
+    @RequirePermission(Permissions.ROLE_CREATE)
     public RoleResponse create(@Valid RoleCreateRequest request) {
         //1. 요청 검증
         if (mapper.selectByCode(request.getCode()) != null) {
@@ -123,7 +123,7 @@ public class RoleService {
     }
 
     /** 전체 교체이다. 코드와 시스템 역할 여부는 변경하지 않는다. 이미 부여한 권한은 부여한 일시를 유지한다. */
-    @RequirePermission(RolePermissions.UPDATE)
+    @RequirePermission(Permissions.ROLE_UPDATE)
     public RoleResponse update(@NotNull UUID roleId, @Valid RoleUpdateRequest request) {
         //1. 조회
         RoleEntity role = findRoleOrThrow(roleId);
@@ -189,7 +189,7 @@ public class RoleService {
     }
 
     /** 시스템 역할과 사용자에게 부여된 역할은 삭제할 수 없다. */
-    @RequirePermission(RolePermissions.DELETE)
+    @RequirePermission(Permissions.ROLE_DELETE)
     public void delete(@NotNull UUID roleId) {
         //1. 조회
         RoleEntity role = findRoleOrThrow(roleId);
@@ -209,7 +209,7 @@ public class RoleService {
         mapper.delete(roleId);
     }
 
-    @RequirePermission(RolePermissions.READ)
+    @RequirePermission(Permissions.ROLE_READ)
     @Transactional(readOnly = true)
     public List<PermissionResponse> searchPermissions() {
         //1. 조회

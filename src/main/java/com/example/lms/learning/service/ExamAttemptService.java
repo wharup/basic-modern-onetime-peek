@@ -26,9 +26,7 @@ import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.common.QuestionValidator;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.learning.common.ExamAnswerExceptions;
-import com.example.lms.learning.common.ExamAnswerPermissions;
 import com.example.lms.learning.common.ExamAttemptExceptions;
-import com.example.lms.learning.common.ExamAttemptPermissions;
 import com.example.lms.learning.common.ExamExceptions;
 import com.example.lms.learning.repository.ExamAnswerMapper;
 import com.example.lms.learning.repository.ExamAttemptMapper;
@@ -61,6 +59,7 @@ import com.example.lms.learning.service.dto.ExamAttemptStartRequest;
 import com.example.lms.learning.service.dto.ExamAttemptSubmitResponse;
 import com.example.lms.learning.service.dto.ExamResultAnswerResponse;
 import com.example.lms.learning.service.dto.ExamSavedAnswerResponse;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.RequireSystem;
 import com.example.lms.security.UserContextUtil;
@@ -101,7 +100,7 @@ public class ExamAttemptService {
      * 본인의 수강 건으로 응시를 시작한다. 종료 시각이 지났는데 아직 제출되지 않은 응시가 있으면 배치를 기다리지 않고 자동 제출한 뒤 새 응시를
      * 시작한다.
      */
-    @RequirePermission(ExamAttemptPermissions.CREATE)
+    @RequirePermission(Permissions.EXAM_ATTEMPT_CREATE)
     public ExamAttemptResponse start(@NotNull UUID examId, @Valid ExamAttemptStartRequest request) {
         //1. 조회 및 접근 제어
         UUID currentUserId = UserContextUtil.getCurrentUserId();
@@ -166,7 +165,7 @@ public class ExamAttemptService {
     }
 
     /** 응시자 본인만 조회한다. 이어서 응시할 수 있도록 저장한 답안을 함께 응답한다. */
-    @RequirePermission(ExamAttemptPermissions.READ)
+    @RequirePermission(Permissions.EXAM_ATTEMPT_READ)
     @Transactional(readOnly = true)
     public ExamAttemptResponse get(@NotNull UUID examAttemptId) {
         //1. 조회 및 접근 제어
@@ -204,7 +203,7 @@ public class ExamAttemptService {
     }
 
     /** 진행 중인 응시의 문항 하나에 답안을 저장한다. 이미 저장한 답안은 교체한다. */
-    @RequirePermission(ExamAttemptPermissions.UPDATE)
+    @RequirePermission(Permissions.EXAM_ATTEMPT_UPDATE)
     public void saveAnswer(@NotNull UUID examAttemptId, @NotNull UUID examQuestionId,
             @Valid ExamAnswerSaveRequest request) {
         //1. 조회 및 접근 제어
@@ -250,7 +249,7 @@ public class ExamAttemptService {
     }
 
     /** 종료 시각이 지났어도 오류 없이 그때까지 저장된 답안으로 제출한다. 이때 제출 일시는 종료 일시이다. */
-    @RequirePermission(ExamAttemptPermissions.SUBMIT)
+    @RequirePermission(Permissions.EXAM_ATTEMPT_SUBMIT)
     public ExamAttemptSubmitResponse submit(@NotNull UUID examAttemptId) {
         //1. 조회 및 접근 제어
         ExamAttemptEntity attempt = findAttemptOrThrow(examAttemptId);
@@ -357,7 +356,7 @@ public class ExamAttemptService {
     }
 
     /** 응시자 본인과 담당자, 과정 총괄 관리자가 조회한다. 채점이 끝나지 않았으면 점수와 합격 여부는 null이다. */
-    @RequirePermission(ExamAttemptPermissions.READ)
+    @RequirePermission(Permissions.EXAM_ATTEMPT_READ)
     @Transactional(readOnly = true)
     public ExamAttemptResultResponse getResult(@NotNull UUID examAttemptId) {
         //1. 조회 및 접근 제어
@@ -403,7 +402,7 @@ public class ExamAttemptService {
         return response;
     }
 
-    @RequirePermission(ExamAttemptPermissions.READ)
+    @RequirePermission(Permissions.EXAM_ATTEMPT_READ)
     @Transactional(readOnly = true)
     public PageResponse<ExamAttemptResponse> search(@NotNull UUID examId, @Valid ExamAttemptSearchRequest request) {
         //1. 조회 및 접근 제어
@@ -432,7 +431,7 @@ public class ExamAttemptService {
     }
 
     /** 시험 응시 현황과 같은 조건의 응시 전체를 추출한다. */
-    @RequirePermission(ExamAttemptPermissions.EXPORT)
+    @RequirePermission(Permissions.EXAM_ATTEMPT_EXPORT)
     @Transactional(readOnly = true)
     public ExportFile export(@NotNull UUID examId, @Valid ExamAttemptExportRequest request) {
         //1. 조회 및 접근 제어
@@ -465,7 +464,7 @@ public class ExamAttemptService {
     }
 
     /** 제출된 응시의 서술형 답안을 조회한다. 채점 화면이 사용한다. */
-    @RequirePermission(ExamAnswerPermissions.READ)
+    @RequirePermission(Permissions.EXAM_ANSWER_READ)
     @Transactional(readOnly = true)
     public PageResponse<ExamAnswerResponse> searchAnswers(@NotNull UUID examId,
             @Valid ExamAnswerSearchRequest request) {
@@ -508,7 +507,7 @@ public class ExamAttemptService {
     }
 
     /** 제출된 응시의 답안을 유형과 관계없이 응시와 문항마다 한 행으로 추출한다. */
-    @RequirePermission(ExamAnswerPermissions.EXPORT)
+    @RequirePermission(Permissions.EXAM_ANSWER_EXPORT)
     @Transactional(readOnly = true)
     public ExportFile exportAnswers(@NotNull UUID examId, @Valid ExamAnswerExportRequest request) {
         //1. 조회 및 접근 제어
@@ -536,7 +535,7 @@ public class ExamAttemptService {
      * 제출된 서술형 답안에 점수와 피드백을 저장한다. 응시의 모든 서술형이 채점되면 점수와 합격 여부를 확정한다. 이미 채점한 답안도 다시 채점할 수
      * 있고 확정된 응시이면 점수를 다시 계산한다.
      */
-    @RequirePermission(ExamAnswerPermissions.GRADE)
+    @RequirePermission(Permissions.EXAM_ANSWER_GRADE)
     public ExamAnswerGradeResponse gradeAnswer(@NotNull UUID examAnswerId, @Valid ExamAnswerGradeRequest request) {
         //1. 조회 및 접근 제어
         ExamAnswerEntity answer = findAnswerOrThrow(examAnswerId);

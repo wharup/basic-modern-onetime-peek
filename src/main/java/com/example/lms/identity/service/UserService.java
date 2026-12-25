@@ -28,8 +28,6 @@ import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.UuidV7;
 import com.example.lms.identity.common.UserExceptions;
-import com.example.lms.identity.common.UserPermissions;
-import com.example.lms.identity.common.UserRolePermissions;
 import com.example.lms.identity.repository.RoleMapper;
 import com.example.lms.identity.repository.UserMapper;
 import com.example.lms.identity.repository.dto.RoleEntity;
@@ -50,6 +48,7 @@ import com.example.lms.identity.service.dto.UserRoleResponse;
 import com.example.lms.identity.service.dto.UserSearchRequest;
 import com.example.lms.identity.service.dto.UserSort;
 import com.example.lms.identity.service.dto.UserUpdateRequest;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.Roles;
 import com.example.lms.security.UserContextUtil;
@@ -75,7 +74,7 @@ public class UserService {
     private final UserImportValidator userImportValidator;
     private final PermissionManagerChecker permissionManagerChecker;
 
-    @RequirePermission(UserPermissions.READ)
+    @RequirePermission(Permissions.USER_READ)
     @Transactional(readOnly = true)
     public PageResponse<UserResponse> search(@Valid UserSearchRequest request) {
         //1. 조회
@@ -102,7 +101,7 @@ public class UserService {
     }
 
     /** 활성 상태로 생성하고 학습자 역할을 함께 부여한다. */
-    @RequirePermission(UserPermissions.CREATE)
+    @RequirePermission(Permissions.USER_CREATE)
     public UserResponse create(@Valid UserCreateRequest request) {
         //1. 요청 검증
         if (userMapper.selectByEmail(request.getEmail()) != null) {
@@ -120,7 +119,7 @@ public class UserService {
     }
 
     /** 이름과 상태만 수정한다. 이메일, 비밀번호, 역할은 변경하지 않는다. */
-    @RequirePermission(UserPermissions.UPDATE)
+    @RequirePermission(Permissions.USER_UPDATE)
     public UserResponse update(@NotNull UUID userId, @Valid UserUpdateRequest request) {
         //1. 조회
         UserEntity user = findUserOrThrow(userId);
@@ -148,7 +147,7 @@ public class UserService {
     }
 
     /** 사용자 목록과 같은 조건으로 추출한다. 비밀번호 해시는 포함하지 않는다. */
-    @RequirePermission(UserPermissions.EXPORT)
+    @RequirePermission(Permissions.USER_EXPORT)
     @Transactional(readOnly = true)
     public ExportFile export(@Valid UserExportRequest request) {
         //1. 조회
@@ -178,7 +177,7 @@ public class UserService {
      * 파일의 행마다 계정을 생성하고 학습자 역할을 부여한다. 검증(validate)은 행별 오류를 응답하고 저장하지 않는다. 저장(commit)은 오류
      * 행이 하나라도 있으면 한 건도 저장하지 않고 오류를 반환한다.
      */
-    @RequirePermission(UserPermissions.IMPORT)
+    @RequirePermission(Permissions.USER_IMPORT)
     public ImportResult importFile(@Valid UserImportRequest request) {
         //1. 파일 읽기
         ImportMode mode = CsvUtil.toImportMode(request.getMode());
@@ -277,7 +276,7 @@ public class UserService {
         return role;
     }
 
-    @RequirePermission(UserRolePermissions.READ)
+    @RequirePermission(Permissions.USER_ROLE_READ)
     @Transactional(readOnly = true)
     public List<UserRoleResponse> searchRoles(@NotNull UUID userId) {
         //1. 조회
@@ -289,7 +288,7 @@ public class UserService {
     }
 
     /** 전체 교체이다. 빈 목록이면 모든 역할을 회수한다. 이미 가진 역할은 부여 일시와 부여자를 유지한다. */
-    @RequirePermission(UserRolePermissions.UPDATE)
+    @RequirePermission(Permissions.USER_ROLE_UPDATE)
     public List<UserRoleResponse> replaceRoles(@NotNull UUID userId, @Valid UserRoleReplaceRequest request) {
         //1. 조회
         findUserOrThrow(userId);
@@ -341,7 +340,7 @@ public class UserService {
         userMapper.insertRole(userRole);
     }
 
-    @RequirePermission(UserRolePermissions.DELETE)
+    @RequirePermission(Permissions.USER_ROLE_DELETE)
     public void revokeRole(@NotNull UUID userId, @NotNull UUID roleId) {
         //1. 조회
         findUserOrThrow(userId);
@@ -358,7 +357,7 @@ public class UserService {
     }
 
     /** 지금 부여되어 있는 역할만 추출한다. 회수한 역할은 기록이 남지 않는다. */
-    @RequirePermission(UserRolePermissions.EXPORT)
+    @RequirePermission(Permissions.USER_ROLE_EXPORT)
     @Transactional(readOnly = true)
     public ExportFile exportRoles(@Valid UserRoleExportRequest request) {
         //1. 조회

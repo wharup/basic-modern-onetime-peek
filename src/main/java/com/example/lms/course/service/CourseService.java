@@ -19,7 +19,6 @@ import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.JsonUtil;
 import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.common.CourseExceptions;
-import com.example.lms.course.common.CoursePermissions;
 import com.example.lms.course.repository.CourseMapper;
 import com.example.lms.course.repository.dto.CourseAssignmentEntity;
 import com.example.lms.course.repository.dto.CourseEntity;
@@ -45,6 +44,7 @@ import com.example.lms.course.service.dto.CourseSort;
 import com.example.lms.course.service.dto.CourseSurveyQuestionResponse;
 import com.example.lms.course.service.dto.CourseSurveyResponse;
 import com.example.lms.course.service.dto.CourseUpdateRequest;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.UserContextUtil;
 
@@ -73,7 +73,7 @@ public class CourseService {
 
     private final CourseMapper mapper;
 
-    @RequirePermission(CoursePermissions.READ)
+    @RequirePermission(Permissions.COURSE_READ)
     @Transactional(readOnly = true)
     public PageResponse<CourseResponse> search(@Valid CourseSearchRequest request) {
         //1. 조회
@@ -96,7 +96,7 @@ public class CourseService {
     }
 
     /** 목록과 같은 조건의 과정 전체를 등록 일시의 최신순으로 추출한다. */
-    @RequirePermission(CoursePermissions.EXPORT)
+    @RequirePermission(Permissions.COURSE_EXPORT)
     @Transactional(readOnly = true)
     public ExportFile export(@Valid CourseExportRequest request) {
         //1. 조회
@@ -125,7 +125,7 @@ public class CourseService {
     }
 
     /** 표준 구성을 함께 조회한다. 시험 문항에는 정답이 있다. 다른 모듈이 차수나 개정 프로젝트로 복제할 때도 쓴다. */
-    @RequirePermission(CoursePermissions.READ)
+    @RequirePermission(Permissions.COURSE_READ)
     @Transactional(readOnly = true)
     public CourseResponse get(@NotNull UUID courseId) {
         //1. 조회
@@ -145,7 +145,7 @@ public class CourseService {
     }
 
     /** 메타 정보만 전체 교체한다. 과정 코드, 버전, 표준 구성은 변경하지 않는다. */
-    @RequirePermission(CoursePermissions.UPDATE)
+    @RequirePermission(Permissions.COURSE_UPDATE)
     public CourseResponse update(@NotNull UUID courseId, @Valid CourseUpdateRequest request) {
         //1. 조회
         CourseEntity course = findCourseOrThrow(courseId);
@@ -174,7 +174,7 @@ public class CourseService {
     }
 
     /** 새 차수를 개설하거나 개정할 수 없게 한다. 이미 개설한 차수는 그대로 둔다. 사용 중단은 종료 상태이다. */
-    @RequirePermission(CoursePermissions.DEPRECATE)
+    @RequirePermission(Permissions.COURSE_DEPRECATE)
     public CourseResponse deprecate(@NotNull UUID courseId) {
         //1. 조회
         CourseEntity course = findCourseOrThrow(courseId);
@@ -197,7 +197,7 @@ public class CourseService {
      * 승인된 개발 프로젝트의 내용으로 과정을 등록하고 표준 구성을 새 ID로 저장한다. 신규이면 버전 1, 개정이면 같은 코드의 가장 큰 버전
      * 다음 번호이다. 프로젝트가 승인되었는지는 부르는 쪽(development)이 확인한다.
      */
-    @RequirePermission(CoursePermissions.PUBLISH)
+    @RequirePermission(Permissions.COURSE_PUBLISH)
     public CoursePublishResponse publish(@Valid CoursePublishRequest request) {
         //1. 요청 검증
         //1.1 이미 등록한 프로젝트인지 확인

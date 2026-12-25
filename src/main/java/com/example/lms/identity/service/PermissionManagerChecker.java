@@ -2,9 +2,8 @@ package com.example.lms.identity.service;
 
 import org.springframework.stereotype.Component;
 
-import com.example.lms.identity.common.RolePermissions;
-import com.example.lms.identity.common.UserRolePermissions;
 import com.example.lms.identity.repository.UserMapper;
+import com.example.lms.security.Permissions;
 
 import lombok.RequiredArgsConstructor;
 
@@ -20,7 +19,7 @@ public class PermissionManagerChecker {
 
     /** 역할을 수정하는 권한과 사용자의 역할을 수정하는 권한을 가진 활성 사용자가 각각 한 명 이상 있는가. */
     public boolean exists() {
-        return mapper.existsActiveByPermission(RolePermissions.UPDATE)
-                && mapper.existsActiveByPermission(UserRolePermissions.UPDATE);
+        return mapper.existsActiveByPermission(Permissions.ROLE_UPDATE)
+                && mapper.existsActiveByPermission(Permissions.USER_ROLE_UPDATE);
     }
 }

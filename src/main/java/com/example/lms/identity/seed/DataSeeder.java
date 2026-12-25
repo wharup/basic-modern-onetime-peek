@@ -28,6 +28,7 @@ import com.example.lms.identity.repository.dto.RoleQueryCriteria;
 import com.example.lms.identity.repository.dto.UserEntity;
 import com.example.lms.identity.repository.dto.UserRoleEntity;
 import com.example.lms.identity.repository.dto.UserStatus;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 
 /**
@@ -86,7 +87,7 @@ public class DataSeeder implements ApplicationRunner {
     /** @return 권한 코드 → 권한 ID */
     private Map<String, UUID> insertPermissions() {
         Map<String, UUID> permissionIds = new HashMap<>();
-        for (String code : PermissionCatalog.PERMISSIONS) {
+        for (String code : Permissions.ALL) {
             List<String> resourceAndAction = List.of(code.split(":"));
             PermissionEntity permission = new PermissionEntity();
             permission.setId(UuidV7.next());

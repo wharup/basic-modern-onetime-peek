@@ -38,7 +38,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
-import com.example.lms.classes.common.LessonPermissions;
 import com.example.lms.classes.repository.ClassMapper;
 import com.example.lms.classes.repository.EnrollmentMapper;
 import com.example.lms.classes.repository.LessonMapper;
@@ -63,6 +62,7 @@ import com.example.lms.common.file.ImportResult.RowError;
 import com.example.lms.common.util.UuidV7;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 
 import jakarta.validation.ConstraintViolationException;
@@ -91,8 +91,8 @@ class LessonServiceTest {
 
     private static final UUID CURRENT_USER_ID = UUID.fromString("019b0000-0000-7000-8000-000000000001");
 
-    private static final Set<String> PERMISSIONS = Set.of(LessonPermissions.READ, LessonPermissions.CREATE,
-            LessonPermissions.UPDATE, LessonPermissions.DELETE, LessonPermissions.IMPORT);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.LESSON_READ, Permissions.LESSON_CREATE,
+            Permissions.LESSON_UPDATE, Permissions.LESSON_DELETE, Permissions.LESSON_IMPORT);
 
     @Autowired
     private LessonService lessonService;
@@ -217,10 +217,10 @@ class LessonServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(LessonPermissions.READ);
+            loginWithout(Permissions.LESSON_READ);
 
             //2. 조회하면 403인지 확인
-            assertForbidden(() -> lessonService.search(UUID.randomUUID()), LessonPermissions.READ);
+            assertForbidden(() -> lessonService.search(UUID.randomUUID()), Permissions.LESSON_READ);
         }
 
         private String contentUrl(UUID classId) {
@@ -335,11 +335,11 @@ class LessonServiceTest {
         @Test
         void 등록_권한이_없으면_입력_오류가_있어도_403이다() {
             //1. 등록 권한이 없는 사용자로 로그인
-            loginWithout(LessonPermissions.CREATE);
+            loginWithout(Permissions.LESSON_CREATE);
 
             //2. 빈 요청으로 등록해도 403인지 확인
             assertForbidden(() -> lessonService.create(UUID.randomUUID(), new LessonCreateRequest()),
-                    LessonPermissions.CREATE);
+                    Permissions.LESSON_CREATE);
         }
     }
 
@@ -471,12 +471,12 @@ class LessonServiceTest {
         @Test
         void 수정_권한이_없으면_403이다() {
             //1. 수정 권한이 없는 사용자로 로그인
-            loginWithout(LessonPermissions.UPDATE);
+            loginWithout(Permissions.LESSON_UPDATE);
 
             //2. 수정하면 403인지 확인
             assertForbidden(
                     () -> lessonService.update(UUID.randomUUID(), UUID.randomUUID(), new LessonUpdateRequest()),
-                    LessonPermissions.UPDATE);
+                    Permissions.LESSON_UPDATE);
         }
     }
 
@@ -537,11 +537,11 @@ class LessonServiceTest {
         @Test
         void 삭제_권한이_없으면_403이다() {
             //1. 삭제 권한이 없는 사용자로 로그인
-            loginWithout(LessonPermissions.DELETE);
+            loginWithout(Permissions.LESSON_DELETE);
 
             //2. 삭제하면 403인지 확인
             assertForbidden(() -> lessonService.delete(UUID.randomUUID(), UUID.randomUUID()),
-                    LessonPermissions.DELETE);
+                    Permissions.LESSON_DELETE);
         }
     }
 
@@ -686,11 +686,11 @@ class LessonServiceTest {
         @Test
         void 가져오기_권한이_없으면_403이다() {
             //1. 가져오기 권한이 없는 사용자로 로그인
-            loginWithout(LessonPermissions.IMPORT);
+            loginWithout(Permissions.LESSON_IMPORT);
 
             //2. 가져오면 403인지 확인
             assertForbidden(() -> lessonService.importFile(UUID.randomUUID(), new LessonImportRequest()),
-                    LessonPermissions.IMPORT);
+                    Permissions.LESSON_IMPORT);
         }
     }
 

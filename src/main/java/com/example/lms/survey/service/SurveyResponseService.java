@@ -23,11 +23,11 @@ import com.example.lms.common.file.CsvUtil;
 import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.UserContextUtil;
 import com.example.lms.survey.common.SurveyExceptions;
 import com.example.lms.survey.common.SurveyResponseExceptions;
-import com.example.lms.survey.common.SurveyResponsePermissions;
 import com.example.lms.survey.repository.SurveyMapper;
 import com.example.lms.survey.repository.SurveyResponseMapper;
 import com.example.lms.survey.repository.dto.SurveyAnswerCountEntity;
@@ -72,7 +72,7 @@ public class SurveyResponseService {
     private final ApplicationEventPublisher eventPublisher;
 
     /** 본인의 수강 건으로 그 차수의 설문에 응답한다. 필수 설문이면 수료 조건이 달라지므로 수료 판정을 요청한다. */
-    @RequirePermission(SurveyResponsePermissions.CREATE)
+    @RequirePermission(Permissions.SURVEY_RESPONSE_CREATE)
     public SurveyResponseCreateResponse create(@NotNull UUID surveyId, @Valid SurveyResponseCreateRequest request) {
         //1. 조회 및 접근 제어
         //1.1 본인의 수강 건인지 확인
@@ -151,7 +151,7 @@ public class SurveyResponseService {
     }
 
     /** 응답이 없는 설문도 오류가 아니라 비어 있는 집계를 반환한다. */
-    @RequirePermission(SurveyResponsePermissions.READ)
+    @RequirePermission(Permissions.SURVEY_RESPONSE_READ)
     @Transactional(readOnly = true)
     public SurveySummaryResponse getSummary(@NotNull UUID surveyId) {
         //1. 조회 및 접근 제어
@@ -170,7 +170,7 @@ public class SurveyResponseService {
     }
 
     /** 집계와 같은 내용을 추출한다. 문항마다 평균, 값별 건수, 서술 답변이 한 행씩이다. */
-    @RequirePermission(SurveyResponsePermissions.EXPORT)
+    @RequirePermission(Permissions.SURVEY_RESPONSE_EXPORT)
     @Transactional(readOnly = true)
     public ExportFile exportSummary(@NotNull UUID surveyId, @Valid SurveySummaryExportRequest request) {
         //1. 조회 및 접근 제어

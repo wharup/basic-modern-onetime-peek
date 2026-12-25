@@ -30,6 +30,7 @@ import com.example.lms.identity.repository.dto.UserEntity;
 import com.example.lms.identity.repository.dto.UserQueryCriteria;
 import com.example.lms.identity.repository.dto.UserRoleEntity;
 import com.example.lms.identity.service.dto.UserSort;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 
 /**
@@ -76,7 +77,7 @@ class DataSeederTest {
 
         //2. 정의한 권한이 모두 저장되었는지 확인
         assertThat(roleMapper.selectPermissionList()).extracting(PermissionEntity::getCode)
-                .containsExactlyInAnyOrderElementsOf(PermissionCatalog.PERMISSIONS);
+                .containsExactlyInAnyOrderElementsOf(Permissions.ALL);
 
         //3. 정의한 역할이 시스템 역할로, 정의한 권한과 함께 저장되었는지 확인
         assertThat(roleMapper.selectCount(new RoleQueryCriteria())).isEqualTo(PermissionCatalog.ROLES.size());

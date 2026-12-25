@@ -11,17 +11,11 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 import com.example.lms.identity.common.PermissionCatalog.RoleDefinition;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 
-/** 코드로 정의한 권한과 기본 역할이 API 정의서 6.3, 6.4와 일치하는지 확인한다. DB에 저장하는 일은 {@code DataSeederTest}가 확인한다. */
+/** 코드로 정의한 기본 역할과 그 권한 부여가 API 정의서 6.4와 일치하는지 확인한다. DB에 저장하는 일은 {@code DataSeederTest}가 확인한다. */
 class PermissionCatalogTest {
-
-    @Test
-    void 권한은_89개이고_중복되지_않는다() {
-        //1. 권한의 수와 중복 여부, resource:action 형식인지 확인
-        assertThat(PermissionCatalog.PERMISSIONS).hasSize(89).doesNotHaveDuplicates()
-                .allMatch(code -> code.matches("[a-z_]+:[a-z_]+"));
-    }
 
     @Test
     void 기본_역할은_아홉이고_역할마다_정해진_수의_권한을_부여한다() {
@@ -40,13 +34,13 @@ class PermissionCatalogTest {
         Set<String> granted = PermissionCatalog.ROLES.stream()
                 .flatMap(role -> role.getPermissions().stream())
                 .collect(Collectors.toSet());
-        assertThat(granted).isEqualTo(new HashSet<>(PermissionCatalog.PERMISSIONS));
+        assertThat(granted).isEqualTo(new HashSet<>(Permissions.ALL));
     }
 
     @Test
     void 사용자와_역할을_관리하는_권한은_시스템_관리자만_가진다() {
         //1. 시스템 관리자가 사용자와 역할을 관리하는 권한만 가지는지 확인
-        List<String> systemPermissions = PermissionCatalog.PERMISSIONS.stream()
+        List<String> systemPermissions = Permissions.ALL.stream()
                 .filter(code -> List.of("user", "role", "user_role").contains(code.split(":")[0]))
                 .toList();
         assertThat(PermissionCatalog.SYSTEM_ADMIN_PERMISSIONS).containsExactlyInAnyOrderElementsOf(systemPermissions);

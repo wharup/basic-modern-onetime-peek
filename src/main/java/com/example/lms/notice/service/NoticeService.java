@@ -14,7 +14,6 @@ import com.example.lms.common.util.JsonUtil;
 import com.example.lms.common.util.UuidV7;
 import com.example.lms.common.web.RequestContextUtil;
 import com.example.lms.notice.common.NoticeExceptions;
-import com.example.lms.notice.common.NoticePermissions;
 import com.example.lms.notice.repository.NoticeMapper;
 import com.example.lms.notice.repository.dto.NoticeEntity;
 import com.example.lms.notice.repository.dto.NoticeHistoryAction;
@@ -28,6 +27,7 @@ import com.example.lms.notice.service.dto.NoticeResponse;
 import com.example.lms.notice.service.dto.NoticeSearchRequest;
 import com.example.lms.notice.service.dto.NoticeSort;
 import com.example.lms.notice.service.dto.NoticeUpdateRequest;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.UserContextUtil;
 
@@ -49,7 +49,7 @@ public class NoticeService {
     private final NoticeMapper mapper;
     private final NoticeAccessChecker accessChecker;
 
-    @RequirePermission(NoticePermissions.READ)
+    @RequirePermission(Permissions.NOTICE_READ)
     @Transactional(readOnly = true)
     public PageResponse<NoticeResponse> search(@Valid NoticeSearchRequest request) {
         //1. 조회 및 접근 제어
@@ -77,7 +77,7 @@ public class NoticeService {
         return queryCriteria;
     }
 
-    @RequirePermission(NoticePermissions.READ)
+    @RequirePermission(Permissions.NOTICE_READ)
     @Transactional(readOnly = true)
     public NoticeResponse get(@NotNull UUID noticeId) {
         //1. 조회 및 접근 제어
@@ -91,7 +91,7 @@ public class NoticeService {
     }
 
     /** 항상 작성 중(DRAFT) 상태로 저장한다. 누가 언제 작성했는지는 공지에 있으므로 이력은 남기지 않는다. */
-    @RequirePermission(NoticePermissions.CREATE)
+    @RequirePermission(Permissions.NOTICE_CREATE)
     public NoticeResponse create(@Valid NoticeCreateRequest request) {
         //1. 접근 제어
         UUID classId = request.getClassId();
@@ -127,7 +127,7 @@ public class NoticeService {
     }
 
     /** 전체 교체이다. 작성자, 대상(전체 또는 차수), 상태는 변경하지 않는다. */
-    @RequirePermission(NoticePermissions.UPDATE)
+    @RequirePermission(Permissions.NOTICE_UPDATE)
     public NoticeResponse update(@NotNull UUID noticeId, @Valid NoticeUpdateRequest request) {
         //1. 조회 및 접근 제어
         NoticeEntity notice = findNoticeOrThrow(noticeId);
@@ -172,7 +172,7 @@ public class NoticeService {
     }
 
     /** 작성 중(DRAFT)인 공지만 삭제한다. 게시한 적이 없어 읽음 기록은 없고, 변경 이력은 함께 삭제한다. */
-    @RequirePermission(NoticePermissions.DELETE)
+    @RequirePermission(Permissions.NOTICE_DELETE)
     public void delete(@NotNull UUID noticeId) {
         //1. 조회 및 접근 제어
         NoticeEntity notice = findNoticeOrThrow(noticeId);
@@ -194,7 +194,7 @@ public class NoticeService {
         }
     }
 
-    @RequirePermission(NoticePermissions.PUBLISH)
+    @RequirePermission(Permissions.NOTICE_PUBLISH)
     public void publish(@NotNull UUID noticeId) {
         //1. 조회 및 접근 제어
         NoticeEntity notice = findNoticeOrThrow(noticeId);
@@ -219,7 +219,7 @@ public class NoticeService {
     }
 
     /** 삭제하지 않으며 읽음 기록도 그대로 둔다. 보관은 종료 상태이다. */
-    @RequirePermission(NoticePermissions.ARCHIVE)
+    @RequirePermission(Permissions.NOTICE_ARCHIVE)
     public void archive(@NotNull UUID noticeId) {
         //1. 조회 및 접근 제어
         NoticeEntity notice = findNoticeOrThrow(noticeId);
@@ -250,7 +250,7 @@ public class NoticeService {
         return mapper.update(notice, from);
     }
 
-    @RequirePermission(NoticePermissions.READ)
+    @RequirePermission(Permissions.NOTICE_READ)
     @Transactional(readOnly = true)
     public PageResponse<NoticeHistoryResponse> searchHistories(@NotNull UUID noticeId, @Valid NoticeHistorySearchRequest request) {
         //1. 조회 및 접근 제어

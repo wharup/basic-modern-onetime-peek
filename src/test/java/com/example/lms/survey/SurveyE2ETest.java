@@ -29,12 +29,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-import com.example.lms.classes.common.ClassPermissions;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
-import com.example.lms.survey.common.SurveyPermissions;
-import com.example.lms.survey.common.SurveyResponsePermissions;
 import com.jayway.jsonpath.JsonPath;
 
 /**
@@ -45,16 +43,16 @@ import com.jayway.jsonpath.JsonPath;
 @AutoConfigureMockMvc
 class SurveyE2ETest {
 
-    private static final Set<String> LEARNER_PERMISSIONS = Set.of(ClassPermissions.READ, SurveyPermissions.READ,
-            SurveyResponsePermissions.CREATE);
-    private static final Set<String> OPERATOR_PERMISSIONS = Set.of(ClassPermissions.READ, SurveyPermissions.READ,
-            SurveyPermissions.CREATE, SurveyPermissions.UPDATE, SurveyPermissions.DELETE,
-            SurveyResponsePermissions.READ, SurveyResponsePermissions.EXPORT);
+    private static final Set<String> LEARNER_PERMISSIONS = Set.of(Permissions.CLASS_READ, Permissions.SURVEY_READ,
+            Permissions.SURVEY_RESPONSE_CREATE);
+    private static final Set<String> OPERATOR_PERMISSIONS = Set.of(Permissions.CLASS_READ, Permissions.SURVEY_READ,
+            Permissions.SURVEY_CREATE, Permissions.SURVEY_UPDATE, Permissions.SURVEY_DELETE,
+            Permissions.SURVEY_RESPONSE_READ, Permissions.SURVEY_RESPONSE_EXPORT);
 
     /** 설문 관리자에게는 차수 조회 권한이 없다. */
-    private static final Set<String> MANAGER_PERMISSIONS = Set.of(SurveyPermissions.READ, SurveyPermissions.CREATE,
-            SurveyPermissions.UPDATE, SurveyPermissions.DELETE, SurveyResponsePermissions.READ,
-            SurveyResponsePermissions.EXPORT);
+    private static final Set<String> MANAGER_PERMISSIONS = Set.of(Permissions.SURVEY_READ, Permissions.SURVEY_CREATE,
+            Permissions.SURVEY_UPDATE, Permissions.SURVEY_DELETE, Permissions.SURVEY_RESPONSE_READ,
+            Permissions.SURVEY_RESPONSE_EXPORT);
 
     @Autowired
     private MockMvc mvc;

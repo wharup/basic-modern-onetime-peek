@@ -22,9 +22,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-import com.example.lms.notice.common.NoticePermissions;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 import com.jayway.jsonpath.JsonPath;
 
@@ -47,8 +47,8 @@ class PublishedNoticeE2ETest {
 
     @BeforeEach
     void login() {
-        manager = login(Roles.NOTICE_MANAGER, Set.of(NoticePermissions.CREATE, NoticePermissions.PUBLISH));
-        learner = login(Roles.LEARNER, Set.of(NoticePermissions.READ, NoticePermissions.MARK_READ));
+        manager = login(Roles.NOTICE_MANAGER, Set.of(Permissions.NOTICE_CREATE, Permissions.NOTICE_PUBLISH));
+        learner = login(Roles.LEARNER, Set.of(Permissions.NOTICE_READ, Permissions.NOTICE_READ_CREATE));
     }
 
     @Test

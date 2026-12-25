@@ -17,7 +17,6 @@ import org.springframework.validation.annotation.Validated;
 
 import com.example.lms.classes.common.ClassCreatedEvent;
 import com.example.lms.classes.common.ClassExceptions;
-import com.example.lms.classes.common.ClassPermissions;
 import com.example.lms.classes.repository.ClassMapper;
 import com.example.lms.classes.repository.EnrollmentMapper;
 import com.example.lms.classes.repository.LessonMapper;
@@ -54,6 +53,7 @@ import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseLessonResponse;
 import com.example.lms.course.service.dto.CourseResponse;
 import com.example.lms.identity.service.UserChecker;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.Roles;
 import com.example.lms.security.UserContextUtil;
@@ -86,7 +86,7 @@ public class ClassService {
     private final ApplicationEventPublisher eventPublisher;
 
     /** 과정 총괄 관리자는 모든 차수를, 그 밖의 사용자는 준비 상태가 아닌 차수와 담당하는 차수를 조회한다. */
-    @RequirePermission(ClassPermissions.READ)
+    @RequirePermission(Permissions.CLASS_READ)
     @Transactional(readOnly = true)
     public PageResponse<ClassResponse> search(@Valid ClassSearchRequest request) {
         //1. 조회 및 접근 제어
@@ -131,7 +131,7 @@ public class ClassService {
     }
 
     /** 과정 총괄 관리자는 모든 차수를, 그 밖의 사용자는 담당하는 차수만 생성 일시의 최신순으로 추출한다. */
-    @RequirePermission(ClassPermissions.EXPORT)
+    @RequirePermission(Permissions.CLASS_EXPORT)
     @Transactional(readOnly = true)
     public ExportFile export(@Valid ClassExportRequest request) {
         //1. 조회 및 접근 제어
@@ -169,7 +169,7 @@ public class ClassService {
                 courseClass.getInstructorNames());
     }
 
-    @RequirePermission(ClassPermissions.READ)
+    @RequirePermission(Permissions.CLASS_READ)
     @Transactional(readOnly = true)
     public ClassResponse get(@NotNull UUID classId) {
         //1. 조회 및 접근 제어
@@ -186,7 +186,7 @@ public class ClassService {
      * 과정의 현재 버전으로 준비 상태의 차수를 개설하고 과정의 커리큘럼을 복제한다. 복제한 뒤 차수의 커리큘럼은 과정과 독립이다. 차시는
      * 여기서 복제하고, 과제와 시험, 설문은 그 데이터를 가진 모듈이 이벤트를 받아 같은 트랜잭션에서 복제한다.
      */
-    @RequirePermission(ClassPermissions.CREATE)
+    @RequirePermission(Permissions.CLASS_CREATE)
     public ClassResponse create(@Valid ClassCreateRequest request) {
         //1. 접근 제어
         if (!accessChecker.canCreate()) {
@@ -264,7 +264,7 @@ public class ClassService {
     }
 
     /** 준비 상태이면 모든 필드를, 모집 중이면 과정명, 설명, 신청 종료 일시, 정원, 학습 종료일만 변경할 수 있다. */
-    @RequirePermission(ClassPermissions.UPDATE)
+    @RequirePermission(Permissions.CLASS_UPDATE)
     public ClassResponse update(@NotNull UUID classId, @Valid ClassUpdateRequest request) {
         //1. 조회 및 접근 제어
         ClassEntity courseClass = findClassOrThrow(classId);
@@ -338,7 +338,7 @@ public class ClassService {
     }
 
     /** 차시가 있고 신청 기간이 끝나지 않은 준비 상태의 차수만 오픈할 수 있다. 강사가 없으면 경고를 응답한다. */
-    @RequirePermission(ClassPermissions.OPEN)
+    @RequirePermission(Permissions.CLASS_OPEN)
     public ClassStatusResponse open(@NotNull UUID classId) {
         //1. 조회 및 접근 제어
         ClassEntity courseClass = findClassOrThrow(classId);
@@ -370,7 +370,7 @@ public class ClassService {
     }
 
     /** 신규 신청만 막는다. 수강 중인 학습은 학습 종료일까지 유지되고, 남은 신청과 대기는 운영자가 계속 처리한다. */
-    @RequirePermission(ClassPermissions.CLOSE)
+    @RequirePermission(Permissions.CLASS_CLOSE)
     public ClassStatusResponse close(@NotNull UUID classId) {
         //1. 조회 및 접근 제어
         ClassEntity courseClass = findClassOrThrow(classId);
@@ -409,7 +409,7 @@ public class ClassService {
     }
 
     /** 전체 교체이다. 빈 목록이면 그 자리의 담당자를 모두 해제한다. 이미 지정된 담당자는 지정 일시와 지정한 사용자를 유지한다. */
-    @RequirePermission(ClassPermissions.ASSIGN)
+    @RequirePermission(Permissions.CLASS_ASSIGN)
     public ClassAssigneesResponse assign(@NotNull UUID classId, @Valid ClassAssignRequest request) {
         //1. 조회 및 접근 제어
         ClassEntity courseClass = findClassOrThrow(classId);

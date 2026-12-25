@@ -58,9 +58,6 @@ import com.example.lms.common.file.ImportResult.RowError;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.UuidV7;
-import com.example.lms.identity.common.RolePermissions;
-import com.example.lms.identity.common.UserPermissions;
-import com.example.lms.identity.common.UserRolePermissions;
 import com.example.lms.identity.repository.RoleMapper;
 import com.example.lms.identity.repository.UserMapper;
 import com.example.lms.identity.repository.dto.RoleEntity;
@@ -83,6 +80,7 @@ import com.example.lms.identity.service.dto.UserSort;
 import com.example.lms.identity.service.dto.UserUpdateRequest;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 
 import jakarta.validation.ConstraintViolationException;
@@ -119,9 +117,9 @@ class UserServiceTest {
     private static final Instant CREATED_AT = Instant.parse("2026-03-01T00:00:00Z");
     private static final String PASSWORD = "initial-pw-1";
 
-    private static final Set<String> PERMISSIONS = Set.of(UserPermissions.READ, UserPermissions.CREATE,
-            UserPermissions.UPDATE, UserPermissions.EXPORT, UserPermissions.IMPORT, UserRolePermissions.READ,
-            UserRolePermissions.UPDATE, UserRolePermissions.DELETE, UserRolePermissions.EXPORT);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.USER_READ, Permissions.USER_CREATE,
+            Permissions.USER_UPDATE, Permissions.USER_EXPORT, Permissions.USER_IMPORT, Permissions.USER_ROLE_READ,
+            Permissions.USER_ROLE_UPDATE, Permissions.USER_ROLE_DELETE, Permissions.USER_ROLE_EXPORT);
 
     @Autowired
     private UserService userService;
@@ -294,10 +292,10 @@ class UserServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(UserPermissions.READ);
+            loginWithout(Permissions.USER_READ);
 
             //2. 목록을 조회하면 403인지 확인
-            assertForbidden(() -> userService.search(new UserSearchRequest()), UserPermissions.READ);
+            assertForbidden(() -> userService.search(new UserSearchRequest()), Permissions.USER_READ);
         }
 
         /** 목록을 조회하고 매퍼에 넘어간 조회 조건을 반환한다. 건수도 같은 조건으로 세는지 함께 확인한다. */
@@ -444,10 +442,10 @@ class UserServiceTest {
         @Test
         void 생성_권한이_없으면_입력_오류가_있어도_403이다() {
             //1. 생성 권한이 없는 사용자로 로그인
-            loginWithout(UserPermissions.CREATE);
+            loginWithout(Permissions.USER_CREATE);
 
             //2. 빈 요청으로 생성해도 입력 오류가 아니라 403인지 확인
-            assertForbidden(() -> userService.create(new UserCreateRequest()), UserPermissions.CREATE);
+            assertForbidden(() -> userService.create(new UserCreateRequest()), Permissions.USER_CREATE);
         }
     }
 
@@ -501,7 +499,7 @@ class UserServiceTest {
         @Test
         void 비활성으로_변경하면_권한_관리자가_남지_않는_사용자는_비활성으로_변경할_수_없다() {
             //1. 역할을 수정하는 권한과 사용자의 역할을 수정하는 권한 가운데 하나라도 가진 활성 사용자가 없으면 오류를 반환하는지 확인
-            for (String permission : List.of(RolePermissions.UPDATE, UserRolePermissions.UPDATE)) {
+            for (String permission : List.of(Permissions.ROLE_UPDATE, Permissions.USER_ROLE_UPDATE)) {
                 UserEntity user = existingUser(UserStatus.ACTIVE);
                 noActiveUserHas(permission);
 
@@ -544,11 +542,11 @@ class UserServiceTest {
         void 수정_권한이_없으면_403이다() {
             //1. 수정 권한이 없는 사용자로 로그인
             UserEntity user = existingUser(UserStatus.ACTIVE);
-            loginWithout(UserPermissions.UPDATE);
+            loginWithout(Permissions.USER_UPDATE);
 
             //2. 수정하면 403인지 확인
             assertForbidden(() -> userService.update(user.getId(), updateRequest(UserStatus.ACTIVE)),
-                    UserPermissions.UPDATE);
+                    Permissions.USER_UPDATE);
         }
     }
 
@@ -632,10 +630,10 @@ class UserServiceTest {
         @Test
         void 추출_권한이_없으면_403이다() {
             //1. 추출 권한이 없는 사용자로 로그인
-            loginWithout(UserPermissions.EXPORT);
+            loginWithout(Permissions.USER_EXPORT);
 
             //2. 추출하면 403인지 확인
-            assertForbidden(() -> userService.export(new UserExportRequest()), UserPermissions.EXPORT);
+            assertForbidden(() -> userService.export(new UserExportRequest()), Permissions.USER_EXPORT);
         }
 
         private static UserExportEntity exportUser(String email, String name, String roleCodes) {
@@ -833,10 +831,10 @@ class UserServiceTest {
         @Test
         void 가져오기_권한이_없으면_403이다() {
             //1. 가져오기 권한이 없는 사용자로 로그인
-            loginWithout(UserPermissions.IMPORT);
+            loginWithout(Permissions.USER_IMPORT);
 
             //2. 등록하면 403인지 확인
-            assertForbidden(() -> userService.importFile(new UserImportRequest()), UserPermissions.IMPORT);
+            assertForbidden(() -> userService.importFile(new UserImportRequest()), Permissions.USER_IMPORT);
         }
 
         private static String[] rows(int count) {
@@ -903,10 +901,10 @@ class UserServiceTest {
         void 조회_권한이_없으면_403이다() {
             //1. 사용자 역할의 조회 권한이 없는 사용자로 로그인
             UUID userId = existingUser(UserStatus.ACTIVE).getId();
-            loginWithout(UserRolePermissions.READ);
+            loginWithout(Permissions.USER_ROLE_READ);
 
             //2. 조회하면 403인지 확인
-            assertForbidden(() -> userService.searchRoles(userId), UserRolePermissions.READ);
+            assertForbidden(() -> userService.searchRoles(userId), Permissions.USER_ROLE_READ);
         }
     }
 
@@ -1009,7 +1007,7 @@ class UserServiceTest {
         void 권한_관리자가_남지_않으면_교체할_수_없다() {
             //1. 역할을 수정하는 권한과 사용자의 역할을 수정하는 권한 가운데 하나라도 가진 활성 사용자가 없으면 오류를 반환하는지 확인
             RoleEntity admin = role(Roles.SYSTEM_ADMIN);
-            for (String permission : List.of(RolePermissions.UPDATE, UserRolePermissions.UPDATE)) {
+            for (String permission : List.of(Permissions.ROLE_UPDATE, Permissions.USER_ROLE_UPDATE)) {
                 UUID userId = existingUser(UserStatus.ACTIVE).getId();
                 when(userMapper.selectRolesByUserId(userId)).thenReturn(List.of(userRole(userId, admin, null)));
                 noActiveUserHas(permission);
@@ -1035,11 +1033,11 @@ class UserServiceTest {
         void 수정_권한이_없으면_403이다() {
             //1. 사용자 역할의 수정 권한이 없는 사용자로 로그인
             UUID userId = existingUser(UserStatus.ACTIVE).getId();
-            loginWithout(UserRolePermissions.UPDATE);
+            loginWithout(Permissions.USER_ROLE_UPDATE);
 
             //2. 교체하면 403인지 확인
             assertForbidden(() -> userService.replaceRoles(userId, replaceRequest(List.of())),
-                    UserRolePermissions.UPDATE);
+                    Permissions.USER_ROLE_UPDATE);
         }
 
         private static List<UUID> randomIds(int count) {
@@ -1066,7 +1064,7 @@ class UserServiceTest {
         void 권한_관리자가_남지_않으면_회수할_수_없다() {
             //1. 역할을 수정하는 권한과 사용자의 역할을 수정하는 권한 가운데 하나라도 가진 활성 사용자가 없으면 오류를 반환하는지 확인
             UUID roleId = UUID.randomUUID();
-            for (String permission : List.of(RolePermissions.UPDATE, UserRolePermissions.UPDATE)) {
+            for (String permission : List.of(Permissions.ROLE_UPDATE, Permissions.USER_ROLE_UPDATE)) {
                 UUID userId = existingUser(UserStatus.ACTIVE).getId();
                 noActiveUserHas(permission);
 
@@ -1102,10 +1100,10 @@ class UserServiceTest {
         void 삭제_권한이_없으면_403이다() {
             //1. 사용자 역할의 삭제 권한이 없는 사용자로 로그인
             UUID userId = existingUser(UserStatus.ACTIVE).getId();
-            loginWithout(UserRolePermissions.DELETE);
+            loginWithout(Permissions.USER_ROLE_DELETE);
 
             //2. 회수하면 403인지 확인
-            assertForbidden(() -> userService.revokeRole(userId, UUID.randomUUID()), UserRolePermissions.DELETE);
+            assertForbidden(() -> userService.revokeRole(userId, UUID.randomUUID()), Permissions.USER_ROLE_DELETE);
         }
     }
 
@@ -1155,10 +1153,10 @@ class UserServiceTest {
         @Test
         void 추출_권한이_없으면_403이다() {
             //1. 사용자 역할의 추출 권한이 없는 사용자로 로그인
-            loginWithout(UserRolePermissions.EXPORT);
+            loginWithout(Permissions.USER_ROLE_EXPORT);
 
             //2. 추출하면 403인지 확인
-            assertForbidden(() -> userService.exportRoles(new UserRoleExportRequest()), UserRolePermissions.EXPORT);
+            assertForbidden(() -> userService.exportRoles(new UserRoleExportRequest()), Permissions.USER_ROLE_EXPORT);
         }
 
         private static UserRoleExportEntity exportRole(String roleCode, String roleName, UUID grantedBy) {

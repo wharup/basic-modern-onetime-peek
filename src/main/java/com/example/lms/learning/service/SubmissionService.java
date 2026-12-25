@@ -21,7 +21,6 @@ import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.UuidV7;
 import com.example.lms.learning.common.AssignmentExceptions;
 import com.example.lms.learning.common.SubmissionExceptions;
-import com.example.lms.learning.common.SubmissionPermissions;
 import com.example.lms.learning.repository.AssignmentMapper;
 import com.example.lms.learning.repository.SubmissionMapper;
 import com.example.lms.learning.repository.dto.AssignmentEntity;
@@ -41,6 +40,7 @@ import com.example.lms.learning.service.dto.SubmissionResponse;
 import com.example.lms.learning.service.dto.SubmissionSearchRequest;
 import com.example.lms.learning.service.dto.SubmissionSort;
 import com.example.lms.learning.service.dto.SubmissionUpdateRequest;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.UserContextUtil;
 
@@ -70,7 +70,7 @@ public class SubmissionService {
     private final SubmissionFileStorage fileStorage;
     private final ApplicationEventPublisher eventPublisher;
 
-    @RequirePermission(SubmissionPermissions.READ)
+    @RequirePermission(Permissions.SUBMISSION_READ)
     @Transactional(readOnly = true)
     public PageResponse<SubmissionResponse> search(@NotNull UUID assignmentId,
             @Valid SubmissionSearchRequest request) {
@@ -115,7 +115,7 @@ public class SubmissionService {
     }
 
     /** 제출 목록과 같은 조건의 제출물 전체를 최근에 제출한 순서로 추출한다. */
-    @RequirePermission(SubmissionPermissions.EXPORT)
+    @RequirePermission(Permissions.SUBMISSION_EXPORT)
     @Transactional(readOnly = true)
     public ExportFile export(@NotNull UUID assignmentId, @Valid SubmissionExportRequest request) {
         //1. 조회 및 접근 제어
@@ -149,7 +149,7 @@ public class SubmissionService {
                 submission.getSubmittedAt(), submission.getGradedAt(), submission.getFileName());
     }
 
-    @RequirePermission(SubmissionPermissions.READ)
+    @RequirePermission(Permissions.SUBMISSION_READ)
     @Transactional(readOnly = true)
     public SubmissionResponse get(@NotNull UUID assignmentId, @NotNull UUID submissionId) {
         //1. 조회 및 접근 제어
@@ -163,7 +163,7 @@ public class SubmissionService {
     }
 
     /** 과제마다 한 번만 제출한다. 이후의 변경은 재제출로 한다. */
-    @RequirePermission(SubmissionPermissions.CREATE)
+    @RequirePermission(Permissions.SUBMISSION_CREATE)
     public SubmissionCreateResponse submit(@NotNull UUID assignmentId, @Valid SubmissionCreateRequest request) {
         //1. 조회 및 접근 제어
         UUID enrollmentId = request.getEnrollmentId();
@@ -221,7 +221,7 @@ public class SubmissionService {
      * 내용과 파일을 전체 교체한다. 채점 전의 제출물은 덮어쓰고 이력을 남기지 않는다. 채점되었거나 반려된 제출물은 이전 제출물을 이력에 남기고
      * 회차를 1 증가시켜 다시 제출 상태로 변경한다. 이전 첨부 파일은 삭제하지 않는다.
      */
-    @RequirePermission(SubmissionPermissions.UPDATE)
+    @RequirePermission(Permissions.SUBMISSION_UPDATE)
     public SubmissionResponse resubmit(@NotNull UUID assignmentId, @NotNull UUID submissionId,
             @Valid SubmissionUpdateRequest request) {
         //1. 조회 및 접근 제어
@@ -337,7 +337,7 @@ public class SubmissionService {
     }
 
     /** 재제출하기 전의 제출물을 최근 회차부터 조회한다. */
-    @RequirePermission(SubmissionPermissions.READ)
+    @RequirePermission(Permissions.SUBMISSION_READ)
     @Transactional(readOnly = true)
     public PageResponse<SubmissionHistoryResponse> searchHistories(@NotNull UUID assignmentId,
             @NotNull UUID submissionId, @Valid SubmissionHistorySearchRequest request) {
@@ -374,7 +374,7 @@ public class SubmissionService {
     }
 
     /** 점수를 부여하거나 반려한다. 이미 채점되었거나 반려된 제출물도 요청한 값으로 덮어쓰며 이력은 남기지 않는다. */
-    @RequirePermission(SubmissionPermissions.GRADE)
+    @RequirePermission(Permissions.SUBMISSION_GRADE)
     public SubmissionGradeResponse grade(@NotNull UUID assignmentId, @NotNull UUID submissionId,
             @Valid SubmissionGradeRequest request) {
         //1. 조회 및 접근 제어

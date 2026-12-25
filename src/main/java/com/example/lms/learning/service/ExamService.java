@@ -13,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import com.example.lms.classes.common.ClassExceptions;
-import com.example.lms.classes.common.ClassPermissions;
 import com.example.lms.classes.service.ClassService;
 import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.classes.service.dto.ClassResponse;
@@ -27,7 +26,6 @@ import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseExamQuestionResponse;
 import com.example.lms.course.service.dto.CourseExamResponse;
 import com.example.lms.learning.common.ExamExceptions;
-import com.example.lms.learning.common.ExamPermissions;
 import com.example.lms.learning.repository.ExamAttemptMapper;
 import com.example.lms.learning.repository.ExamMapper;
 import com.example.lms.learning.repository.ExamQuestionMapper;
@@ -44,6 +42,7 @@ import com.example.lms.learning.service.dto.ExamQuestionResponse;
 import com.example.lms.learning.service.dto.ExamQuestionUpdateRequest;
 import com.example.lms.learning.service.dto.ExamResponse;
 import com.example.lms.learning.service.dto.ExamUpdateRequest;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.UserContextUtil;
 
@@ -73,7 +72,7 @@ public class ExamService {
     private final CourseService courseService;
 
     /** 담당자에게는 미채점 답안의 수를, 학습자에게는 자기 응시 현황을 함께 응답한다. 담당자이면서 수강생이면 담당자로 응답한다. */
-    @RequirePermission(ExamPermissions.READ)
+    @RequirePermission(Permissions.EXAM_READ)
     @Transactional(readOnly = true)
     public List<ExamResponse> search(@NotNull UUID classId) {
         //1. 접근 제어
@@ -127,7 +126,7 @@ public class ExamService {
         return response;
     }
 
-    @RequirePermission(ExamPermissions.CREATE)
+    @RequirePermission(Permissions.EXAM_CREATE)
     public ExamCreateResponse create(@NotNull UUID classId, @Valid ExamCreateRequest request) {
         //1. 접근 제어
         if (!accessChecker.canCreate(classId)) {
@@ -162,7 +161,7 @@ public class ExamService {
     }
 
     /** 응시 기록이 있으면 제목의 수정과 응시 종료 일시의 연장만 할 수 있다. 이미 시작한 응시의 종료 시각은 변경하지 않는다. */
-    @RequirePermission(ExamPermissions.UPDATE)
+    @RequirePermission(Permissions.EXAM_UPDATE)
     public ExamResponse update(@NotNull UUID examId, @Valid ExamUpdateRequest request) {
         //1. 조회 및 접근 제어
         ExamEntity exam = findExamOrThrow(examId);
@@ -205,7 +204,7 @@ public class ExamService {
     }
 
     /** 응시 기록이 없는 시험만 삭제한다. 문항도 함께 삭제한다. */
-    @RequirePermission(ExamPermissions.DELETE)
+    @RequirePermission(Permissions.EXAM_DELETE)
     public void delete(@NotNull UUID examId) {
         //1. 조회 및 접근 제어
         ExamEntity exam = findExamOrThrow(examId);
@@ -224,7 +223,7 @@ public class ExamService {
     }
 
     /** 정답을 포함하므로 담당자와 과정 총괄 관리자만 조회한다. 응시자는 응시 정보로 문항을 조회한다. */
-    @RequirePermission(ExamPermissions.READ)
+    @RequirePermission(Permissions.EXAM_READ)
     @Transactional(readOnly = true)
     public List<ExamQuestionResponse> searchQuestions(@NotNull UUID examId) {
         //1. 조회 및 접근 제어
@@ -237,7 +236,7 @@ public class ExamService {
         return questionMapper.selectListByExamId(examId).stream().map(ExamService::toQuestionResponse).toList();
     }
 
-    @RequirePermission(ExamPermissions.UPDATE)
+    @RequirePermission(Permissions.EXAM_UPDATE)
     public ExamQuestionCreateResponse createQuestion(@NotNull UUID examId,
             @Valid ExamQuestionCreateRequest request) {
         //1. 조회 및 접근 제어
@@ -286,7 +285,7 @@ public class ExamService {
         return question;
     }
 
-    @RequirePermission(ExamPermissions.UPDATE)
+    @RequirePermission(Permissions.EXAM_UPDATE)
     public ExamQuestionResponse updateQuestion(@NotNull UUID examId, @NotNull UUID examQuestionId,
             @Valid ExamQuestionUpdateRequest request) {
         //1. 조회 및 접근 제어
@@ -329,7 +328,7 @@ public class ExamService {
         questionMapper.update(question);
     }
 
-    @RequirePermission(ExamPermissions.UPDATE)
+    @RequirePermission(Permissions.EXAM_UPDATE)
     public void deleteQuestion(@NotNull UUID examId, @NotNull UUID examQuestionId) {
         //1. 조회 및 접근 제어
         ExamEntity exam = findExamOrThrow(examId);
@@ -351,7 +350,7 @@ public class ExamService {
      * 과정의 시험과 문항을 차수로 복제한다. 차수를 개설한 요청에서 이벤트로 실행되므로 차수 개설 권한을 확인한다. 응시 기간은 요청
      * 시간대로 차수 시작일의 0시부터 종료일의 23시 59분 59초까지이고, 운영자가 수정한다.
      */
-    @RequirePermission(ClassPermissions.CREATE)
+    @RequirePermission(Permissions.CLASS_CREATE)
     public void copyFromCourse(@NotNull UUID classId, @NotNull UUID courseId) {
         //1. 응시 기간 계산
         ClassResponse courseClass = classService.get(classId);

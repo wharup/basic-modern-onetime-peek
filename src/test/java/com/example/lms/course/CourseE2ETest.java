@@ -31,7 +31,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-import com.example.lms.course.common.CoursePermissions;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.course.service.CourseService;
@@ -40,6 +39,7 @@ import com.example.lms.course.service.dto.CoursePublishRequest;
 import com.example.lms.course.service.dto.CoursePublishResponse;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 
 /**
@@ -50,8 +50,8 @@ import com.example.lms.security.Roles;
 @AutoConfigureMockMvc
 class CourseE2ETest {
 
-    private static final Set<String> PERMISSIONS = Set.of(CoursePermissions.READ, CoursePermissions.UPDATE,
-            CoursePermissions.EXPORT, CoursePermissions.PUBLISH, CoursePermissions.DEPRECATE);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.COURSE_READ, Permissions.COURSE_UPDATE,
+            Permissions.COURSE_EXPORT, Permissions.COURSE_PUBLISH, Permissions.COURSE_DEPRECATE);
 
     @Autowired
     private MockMvc mvc;

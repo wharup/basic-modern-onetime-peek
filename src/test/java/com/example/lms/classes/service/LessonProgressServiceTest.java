@@ -36,7 +36,6 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.example.lms.ServiceTestConfig;
 import com.example.lms.classes.common.EnrollmentErrorCode;
 import com.example.lms.classes.common.LearningActivityEvent;
-import com.example.lms.classes.common.LessonProgressPermissions;
 import com.example.lms.classes.repository.ClassMapper;
 import com.example.lms.classes.repository.EnrollmentMapper;
 import com.example.lms.classes.repository.LessonMapper;
@@ -62,6 +61,7 @@ import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.util.UuidV7;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 
 import jakarta.validation.ConstraintViolationException;
@@ -79,8 +79,8 @@ class LessonProgressServiceTest {
     private static final UUID CURRENT_USER_ID = UUID.fromString("019b0000-0000-7000-8000-000000000001");
     private static final UUID KIM = UUID.fromString("019b0000-0000-7000-8000-000000000002");
 
-    private static final Set<String> PERMISSIONS = Set.of(LessonProgressPermissions.READ,
-            LessonProgressPermissions.UPDATE, LessonProgressPermissions.EXPORT);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.PROGRESS_READ,
+            Permissions.PROGRESS_UPDATE, Permissions.PROGRESS_EXPORT);
 
     @Autowired
     private LessonProgressService lessonProgressService;
@@ -173,10 +173,10 @@ class LessonProgressServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(LessonProgressPermissions.READ);
+            loginWithout(Permissions.PROGRESS_READ);
 
             //2. 조회하면 403인지 확인
-            assertForbidden(() -> lessonProgressService.search(UUID.randomUUID()), LessonProgressPermissions.READ);
+            assertForbidden(() -> lessonProgressService.search(UUID.randomUUID()), Permissions.PROGRESS_READ);
         }
     }
 
@@ -396,10 +396,10 @@ class LessonProgressServiceTest {
         @Test
         void 저장_권한이_없으면_403이다() {
             //1. 저장 권한이 없는 사용자로 로그인
-            loginWithout(LessonProgressPermissions.UPDATE);
+            loginWithout(Permissions.PROGRESS_UPDATE);
 
             //2. 저장하면 403인지 확인
-            assertForbidden(() -> update(new LessonProgressUpdateRequest()), LessonProgressPermissions.UPDATE);
+            assertForbidden(() -> update(new LessonProgressUpdateRequest()), Permissions.PROGRESS_UPDATE);
         }
 
         private LessonProgressUpdateResponse update(LessonProgressUpdateRequest request) {
@@ -513,11 +513,11 @@ class LessonProgressServiceTest {
         @Test
         void 추출_권한이_없으면_403이다() {
             //1. 추출 권한이 없는 사용자로 로그인
-            loginWithout(LessonProgressPermissions.EXPORT);
+            loginWithout(Permissions.PROGRESS_EXPORT);
 
             //2. 추출하면 403인지 확인
             assertForbidden(() -> lessonProgressService.exportByClass(UUID.randomUUID(),
-                    new LessonProgressExportRequest()), LessonProgressPermissions.EXPORT);
+                    new LessonProgressExportRequest()), Permissions.PROGRESS_EXPORT);
         }
 
         private UUID courseClass() {

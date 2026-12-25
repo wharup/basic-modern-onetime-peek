@@ -39,7 +39,6 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
 import com.example.lms.classes.common.EnrollmentErrorCode;
-import com.example.lms.classes.common.EnrollmentPermissions;
 import com.example.lms.classes.repository.ClassMapper;
 import com.example.lms.classes.repository.EnrollmentMapper;
 import com.example.lms.classes.repository.dto.CanceledBy;
@@ -70,6 +69,7 @@ import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.UuidV7;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 import com.example.lms.security.SystemContextUtil;
 
@@ -91,9 +91,9 @@ class EnrollmentServiceTest {
     private static final Instant APPLIED_AT = Instant.parse("2026-01-01T00:00:00Z");
     private static final Instant APPROVED_AT = Instant.parse("2026-01-02T00:00:00Z");
 
-    private static final Set<String> PERMISSIONS = Set.of(EnrollmentPermissions.READ, EnrollmentPermissions.CREATE,
-            EnrollmentPermissions.DELETE, EnrollmentPermissions.EXPORT, EnrollmentPermissions.APPROVE,
-            EnrollmentPermissions.REJECT, EnrollmentPermissions.CANCEL);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.ENROLLMENT_READ, Permissions.ENROLLMENT_CREATE,
+            Permissions.ENROLLMENT_DELETE, Permissions.ENROLLMENT_EXPORT, Permissions.ENROLLMENT_APPROVE,
+            Permissions.ENROLLMENT_REJECT, Permissions.ENROLLMENT_CANCEL);
 
     @Autowired
     private EnrollmentService enrollmentService;
@@ -276,10 +276,10 @@ class EnrollmentServiceTest {
         @Test
         void 신청_권한이_없으면_403이다() {
             //1. 신청 권한이 없는 사용자로 로그인
-            loginWithout(EnrollmentPermissions.CREATE);
+            loginWithout(Permissions.ENROLLMENT_CREATE);
 
             //2. 신청하면 403인지 확인
-            assertForbidden(() -> enrollmentService.apply(UUID.randomUUID()), EnrollmentPermissions.CREATE);
+            assertForbidden(() -> enrollmentService.apply(UUID.randomUUID()), Permissions.ENROLLMENT_CREATE);
         }
 
         private void assertNotApplied() {
@@ -374,11 +374,11 @@ class EnrollmentServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(EnrollmentPermissions.READ);
+            loginWithout(Permissions.ENROLLMENT_READ);
 
             //2. 조회하면 403인지 확인
             assertForbidden(() -> enrollmentService.search(new EnrollmentSearchRequest()),
-                    EnrollmentPermissions.READ);
+                    Permissions.ENROLLMENT_READ);
         }
 
         private EnrollmentQueryCriteria search(EnrollmentSearchRequest request) {
@@ -421,10 +421,10 @@ class EnrollmentServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(EnrollmentPermissions.READ);
+            loginWithout(Permissions.ENROLLMENT_READ);
 
             //2. 조회하면 403인지 확인
-            assertForbidden(() -> enrollmentService.get(UUID.randomUUID()), EnrollmentPermissions.READ);
+            assertForbidden(() -> enrollmentService.get(UUID.randomUUID()), Permissions.ENROLLMENT_READ);
         }
     }
 
@@ -540,12 +540,12 @@ class EnrollmentServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(EnrollmentPermissions.READ);
+            loginWithout(Permissions.ENROLLMENT_READ);
 
             //2. 조회하면 403인지 확인
             assertForbidden(
                     () -> enrollmentService.searchByClass(UUID.randomUUID(), new ClassEnrollmentSearchRequest()),
-                    EnrollmentPermissions.READ);
+                    Permissions.ENROLLMENT_READ);
         }
 
         private EnrollmentQueryCriteria search(UUID classId, ClassEnrollmentSearchRequest request) {
@@ -647,12 +647,12 @@ class EnrollmentServiceTest {
         @Test
         void 추출_권한이_없으면_403이다() {
             //1. 추출 권한이 없는 사용자로 로그인
-            loginWithout(EnrollmentPermissions.EXPORT);
+            loginWithout(Permissions.ENROLLMENT_EXPORT);
 
             //2. 추출하면 403인지 확인
             assertForbidden(
                     () -> enrollmentService.exportByClass(UUID.randomUUID(), new ClassEnrollmentExportRequest()),
-                    EnrollmentPermissions.EXPORT);
+                    Permissions.ENROLLMENT_EXPORT);
         }
     }
 
@@ -739,10 +739,10 @@ class EnrollmentServiceTest {
         @Test
         void 취소_권한이_없으면_403이다() {
             //1. 취소 권한이 없는 사용자로 로그인
-            loginWithout(EnrollmentPermissions.DELETE);
+            loginWithout(Permissions.ENROLLMENT_DELETE);
 
             //2. 취소하면 403인지 확인
-            assertForbidden(() -> enrollmentService.cancel(UUID.randomUUID()), EnrollmentPermissions.DELETE);
+            assertForbidden(() -> enrollmentService.cancel(UUID.randomUUID()), Permissions.ENROLLMENT_DELETE);
         }
     }
 
@@ -816,10 +816,10 @@ class EnrollmentServiceTest {
         @Test
         void 승인_권한이_없으면_403이다() {
             //1. 승인 권한이 없는 사용자로 로그인
-            loginWithout(EnrollmentPermissions.APPROVE);
+            loginWithout(Permissions.ENROLLMENT_APPROVE);
 
             //2. 승인하면 403인지 확인
-            assertForbidden(() -> enrollmentService.approve(UUID.randomUUID()), EnrollmentPermissions.APPROVE);
+            assertForbidden(() -> enrollmentService.approve(UUID.randomUUID()), Permissions.ENROLLMENT_APPROVE);
         }
     }
 
@@ -896,11 +896,11 @@ class EnrollmentServiceTest {
         @Test
         void 반려_권한이_없으면_403이다() {
             //1. 반려 권한이 없는 사용자로 로그인
-            loginWithout(EnrollmentPermissions.REJECT);
+            loginWithout(Permissions.ENROLLMENT_REJECT);
 
             //2. 반려하면 403인지 확인
             assertForbidden(() -> enrollmentService.reject(UUID.randomUUID(), new EnrollmentRejectRequest()),
-                    EnrollmentPermissions.REJECT);
+                    Permissions.ENROLLMENT_REJECT);
         }
     }
 
@@ -977,12 +977,12 @@ class EnrollmentServiceTest {
         @Test
         void 강제_취소_권한이_없으면_403이다() {
             //1. 강제 취소 권한이 없는 사용자로 로그인
-            loginWithout(EnrollmentPermissions.CANCEL);
+            loginWithout(Permissions.ENROLLMENT_CANCEL);
 
             //2. 강제 취소하면 403인지 확인
             assertForbidden(
                     () -> enrollmentService.forceCancel(UUID.randomUUID(), new EnrollmentForceCancelRequest()),
-                    EnrollmentPermissions.CANCEL);
+                    Permissions.ENROLLMENT_CANCEL);
         }
     }
 

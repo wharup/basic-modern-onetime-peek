@@ -24,10 +24,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-import com.example.lms.classes.common.ClassPermissions;
-import com.example.lms.notice.common.NoticePermissions;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 import com.jayway.jsonpath.JsonPath;
 
@@ -39,9 +38,9 @@ import com.jayway.jsonpath.JsonPath;
 @AutoConfigureMockMvc
 class NoticeE2ETest {
 
-    private static final Set<String> PERMISSIONS = Set.of(NoticePermissions.READ, NoticePermissions.CREATE,
-            NoticePermissions.UPDATE, NoticePermissions.DELETE, NoticePermissions.PUBLISH, NoticePermissions.ARCHIVE,
-            ClassPermissions.READ);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.NOTICE_READ, Permissions.NOTICE_CREATE,
+            Permissions.NOTICE_UPDATE, Permissions.NOTICE_DELETE, Permissions.NOTICE_PUBLISH,
+            Permissions.NOTICE_ARCHIVE, Permissions.CLASS_READ);
 
     @Autowired
     private MockMvc mvc;

@@ -34,7 +34,6 @@ import com.example.lms.ServiceTestConfig;
 import com.example.lms.common.error.ApiException;
 import com.example.lms.common.error.CommonErrorCode;
 import com.example.lms.common.paging.PageResponse;
-import com.example.lms.notice.common.NoticePermissions;
 import com.example.lms.notice.repository.PublishedNoticeMapper;
 import com.example.lms.notice.repository.dto.PublishedNoticeEntity;
 import com.example.lms.notice.repository.dto.PublishedNoticeQueryCriteria;
@@ -43,6 +42,7 @@ import com.example.lms.notice.service.dto.PublishedNoticeSearchRequest;
 import com.example.lms.notice.service.dto.PublishedNoticeSort;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 
 import jakarta.validation.ConstraintViolationException;
@@ -67,7 +67,7 @@ class PublishedNoticeServiceTest {
 
     @BeforeEach
     void 공지를_보고_읽을_권한이_있다() {
-        login(NoticePermissions.READ, NoticePermissions.MARK_READ);
+        login(Permissions.NOTICE_READ, Permissions.NOTICE_READ_CREATE);
     }
 
     @AfterEach
@@ -241,10 +241,10 @@ class PublishedNoticeServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            login(NoticePermissions.MARK_READ);
+            login(Permissions.NOTICE_READ_CREATE);
 
             //2. 목록을 조회하면 403인지 확인
-            assertForbidden(() -> publishedNoticeService.search(new PublishedNoticeSearchRequest()), NoticePermissions.READ);
+            assertForbidden(() -> publishedNoticeService.search(new PublishedNoticeSearchRequest()), Permissions.NOTICE_READ);
         }
 
         /** 매퍼에 마지막으로 넘어간 조회 조건. 건수도 같은 조건으로 세는지 함께 확인한다. */
@@ -298,10 +298,10 @@ class PublishedNoticeServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            login(NoticePermissions.MARK_READ);
+            login(Permissions.NOTICE_READ_CREATE);
 
             //2. 조회하면 403인지 확인
-            assertForbidden(() -> publishedNoticeService.get(UUID.randomUUID()), NoticePermissions.READ);
+            assertForbidden(() -> publishedNoticeService.get(UUID.randomUUID()), Permissions.NOTICE_READ);
         }
     }
 
@@ -351,10 +351,10 @@ class PublishedNoticeServiceTest {
         @Test
         void 읽음_권한이_없으면_403이다() {
             //1. 조회 권한만 있는 사용자로 로그인
-            login(NoticePermissions.READ);
+            login(Permissions.NOTICE_READ);
 
             //2. 읽음 처리하면 403인지 확인
-            assertForbidden(() -> publishedNoticeService.markRead(UUID.randomUUID()), NoticePermissions.MARK_READ);
+            assertForbidden(() -> publishedNoticeService.markRead(UUID.randomUUID()), Permissions.NOTICE_READ_CREATE);
         }
     }
 

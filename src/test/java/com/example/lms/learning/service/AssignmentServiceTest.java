@@ -35,7 +35,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
-import com.example.lms.classes.common.ClassPermissions;
 import com.example.lms.classes.service.ClassChecker;
 import com.example.lms.classes.service.ClassService;
 import com.example.lms.classes.service.dto.ClassResponse;
@@ -44,7 +43,6 @@ import com.example.lms.common.error.CommonErrorCode;
 import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseAssignmentResponse;
 import com.example.lms.course.service.dto.CourseResponse;
-import com.example.lms.learning.common.AssignmentPermissions;
 import com.example.lms.learning.repository.AssignmentMapper;
 import com.example.lms.learning.repository.SubmissionMapper;
 import com.example.lms.learning.repository.dto.AssignmentEntity;
@@ -57,6 +55,7 @@ import com.example.lms.learning.service.dto.AssignmentUpdateRequest;
 import com.example.lms.learning.service.dto.MySubmissionResponse;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 
 import jakarta.validation.ConstraintViolationException;
@@ -72,8 +71,8 @@ class AssignmentServiceTest {
     private static final UUID CURRENT_USER_ID = UUID.fromString("019b0000-0000-7000-8000-000000000001");
     private static final Instant DUE_AT = Instant.parse("2099-03-31T14:59:59Z");
 
-    private static final Set<String> PERMISSIONS = Set.of(AssignmentPermissions.READ, AssignmentPermissions.CREATE,
-            AssignmentPermissions.UPDATE, AssignmentPermissions.DELETE, ClassPermissions.CREATE);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.ASSIGNMENT_READ, Permissions.ASSIGNMENT_CREATE,
+            Permissions.ASSIGNMENT_UPDATE, Permissions.ASSIGNMENT_DELETE, Permissions.CLASS_CREATE);
 
     @Autowired
     private AssignmentService assignmentService;
@@ -213,10 +212,10 @@ class AssignmentServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(AssignmentPermissions.READ);
+            loginWithout(Permissions.ASSIGNMENT_READ);
 
             //2. 403인지 확인
-            assertForbidden(() -> assignmentService.search(classId), AssignmentPermissions.READ);
+            assertForbidden(() -> assignmentService.search(classId), Permissions.ASSIGNMENT_READ);
         }
 
         /** 이 차수의 수강 건이 있는 학습자로 로그인한다. */
@@ -353,11 +352,11 @@ class AssignmentServiceTest {
         @Test
         void 등록_권한이_없으면_입력_오류가_있어도_403이다() {
             //1. 등록 권한이 없는 사용자로 로그인
-            loginWithout(AssignmentPermissions.CREATE);
+            loginWithout(Permissions.ASSIGNMENT_CREATE);
 
             //2. 요청이 올바르지 않아도 403인지 확인
             assertForbidden(() -> assignmentService.create(UUID.randomUUID(), new AssignmentCreateRequest()),
-                    AssignmentPermissions.CREATE);
+                    Permissions.ASSIGNMENT_CREATE);
         }
 
         private void create(Consumer<AssignmentCreateRequest> values) {
@@ -511,11 +510,11 @@ class AssignmentServiceTest {
         void 수정_권한이_없으면_403이다() {
             //1. 수정 권한이 없는 사용자로 로그인
             UUID assignmentId = assignment(UUID.randomUUID()).getId();
-            loginWithout(AssignmentPermissions.UPDATE);
+            loginWithout(Permissions.ASSIGNMENT_UPDATE);
 
             //2. 403인지 확인
             assertForbidden(() -> assignmentService.update(assignmentId, updateRequest()),
-                    AssignmentPermissions.UPDATE);
+                    Permissions.ASSIGNMENT_UPDATE);
         }
     }
 
@@ -558,10 +557,10 @@ class AssignmentServiceTest {
         void 삭제_권한이_없으면_403이다() {
             //1. 삭제 권한이 없는 사용자로 로그인
             UUID assignmentId = assignment(UUID.randomUUID()).getId();
-            loginWithout(AssignmentPermissions.DELETE);
+            loginWithout(Permissions.ASSIGNMENT_DELETE);
 
             //2. 403인지 확인
-            assertForbidden(() -> assignmentService.delete(assignmentId), AssignmentPermissions.DELETE);
+            assertForbidden(() -> assignmentService.delete(assignmentId), Permissions.ASSIGNMENT_DELETE);
         }
     }
 
@@ -643,10 +642,10 @@ class AssignmentServiceTest {
         @Test
         void 차수_개설_권한이_없으면_403이다() {
             //1. 차수 개설 권한이 없는 사용자로 로그인
-            loginWithout(ClassPermissions.CREATE);
+            loginWithout(Permissions.CLASS_CREATE);
 
             //2. 403인지 확인
-            assertForbidden(() -> assignmentService.copyFromCourse(classId, courseId), ClassPermissions.CREATE);
+            assertForbidden(() -> assignmentService.copyFromCourse(classId, courseId), Permissions.CLASS_CREATE);
         }
 
         /** 2026년 3월 31일에 끝나는 차수와 표준 과제가 있는 과정을 준비한다. */

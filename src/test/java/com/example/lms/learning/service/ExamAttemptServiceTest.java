@@ -49,8 +49,6 @@ import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.JsonUtil;
 import com.example.lms.course.repository.dto.QuestionType;
-import com.example.lms.learning.common.ExamAnswerPermissions;
-import com.example.lms.learning.common.ExamAttemptPermissions;
 import com.example.lms.learning.common.ExamErrorCode;
 import com.example.lms.learning.repository.ExamAnswerMapper;
 import com.example.lms.learning.repository.ExamAttemptMapper;
@@ -85,6 +83,7 @@ import com.example.lms.learning.service.dto.ExamResultAnswerResponse;
 import com.example.lms.learning.service.dto.ExamSavedAnswerResponse;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 import com.example.lms.security.SystemContextUtil;
 
@@ -103,9 +102,10 @@ class ExamAttemptServiceTest {
     private static final UUID CLASS_ID = UUID.fromString("019b0000-0000-7000-8000-000000000002");
     private static final UUID ENROLLMENT_ID = UUID.fromString("019b0000-0000-7000-8000-000000000003");
 
-    private static final Set<String> PERMISSIONS = Set.of(ExamAttemptPermissions.READ, ExamAttemptPermissions.CREATE,
-            ExamAttemptPermissions.UPDATE, ExamAttemptPermissions.EXPORT, ExamAttemptPermissions.SUBMIT,
-            ExamAnswerPermissions.READ, ExamAnswerPermissions.EXPORT, ExamAnswerPermissions.GRADE);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.EXAM_ATTEMPT_READ,
+            Permissions.EXAM_ATTEMPT_CREATE, Permissions.EXAM_ATTEMPT_UPDATE, Permissions.EXAM_ATTEMPT_EXPORT,
+            Permissions.EXAM_ATTEMPT_SUBMIT,
+            Permissions.EXAM_ANSWER_READ, Permissions.EXAM_ANSWER_EXPORT, Permissions.EXAM_ANSWER_GRADE);
 
     @Autowired
     private ExamAttemptService examAttemptService;
@@ -352,10 +352,10 @@ class ExamAttemptServiceTest {
         @Test
         void 응시_권한이_없으면_403이다() {
             //1. 응시 권한이 없는 사용자로 로그인
-            loginWithout(ExamAttemptPermissions.CREATE);
+            loginWithout(Permissions.EXAM_ATTEMPT_CREATE);
 
             //2. 시작하면 403인지 확인
-            assertForbidden(() -> start(exam()), ExamAttemptPermissions.CREATE);
+            assertForbidden(() -> start(exam()), Permissions.EXAM_ATTEMPT_CREATE);
         }
 
         private ExamAttemptResponse start(ExamEntity exam) {
@@ -446,10 +446,10 @@ class ExamAttemptServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(ExamAttemptPermissions.READ);
+            loginWithout(Permissions.EXAM_ATTEMPT_READ);
 
             //2. 조회하면 403인지 확인
-            assertForbidden(() -> examAttemptService.get(UUID.randomUUID()), ExamAttemptPermissions.READ);
+            assertForbidden(() -> examAttemptService.get(UUID.randomUUID()), Permissions.EXAM_ATTEMPT_READ);
         }
     }
 
@@ -628,11 +628,11 @@ class ExamAttemptServiceTest {
         @Test
         void 저장_권한이_없으면_403이다() {
             //1. 저장 권한이 없는 사용자로 로그인
-            loginWithout(ExamAttemptPermissions.UPDATE);
+            loginWithout(Permissions.EXAM_ATTEMPT_UPDATE);
 
             //2. 저장하면 403인지 확인
             assertForbidden(() -> examAttemptService.saveAnswer(UUID.randomUUID(), UUID.randomUUID(),
-                    saveRequest("1")), ExamAttemptPermissions.UPDATE);
+                    saveRequest("1")), Permissions.EXAM_ATTEMPT_UPDATE);
         }
 
         private void assertNotSaved() {
@@ -844,10 +844,10 @@ class ExamAttemptServiceTest {
         @Test
         void 제출_권한이_없으면_403이다() {
             //1. 제출 권한이 없는 사용자로 로그인
-            loginWithout(ExamAttemptPermissions.SUBMIT);
+            loginWithout(Permissions.EXAM_ATTEMPT_SUBMIT);
 
             //2. 제출하면 403인지 확인
-            assertForbidden(() -> examAttemptService.submit(UUID.randomUUID()), ExamAttemptPermissions.SUBMIT);
+            assertForbidden(() -> examAttemptService.submit(UUID.randomUUID()), Permissions.EXAM_ATTEMPT_SUBMIT);
         }
     }
 
@@ -1045,10 +1045,10 @@ class ExamAttemptServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(ExamAttemptPermissions.READ);
+            loginWithout(Permissions.EXAM_ATTEMPT_READ);
 
             //2. 조회하면 403인지 확인
-            assertForbidden(() -> examAttemptService.getResult(UUID.randomUUID()), ExamAttemptPermissions.READ);
+            assertForbidden(() -> examAttemptService.getResult(UUID.randomUUID()), Permissions.EXAM_ATTEMPT_READ);
         }
 
         private void grade(ExamAnswerEntity answer, Boolean correct, int score, String feedback) {
@@ -1155,11 +1155,11 @@ class ExamAttemptServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(ExamAttemptPermissions.READ);
+            loginWithout(Permissions.EXAM_ATTEMPT_READ);
 
             //2. 조회하면 403인지 확인
             assertForbidden(() -> examAttemptService.search(UUID.randomUUID(), new ExamAttemptSearchRequest()),
-                    ExamAttemptPermissions.READ);
+                    Permissions.EXAM_ATTEMPT_READ);
         }
 
         /** 목록을 조회하고 매퍼에 넘어간 조회 조건을 반환한다. 건수도 같은 조건으로 세는지 함께 확인한다. */
@@ -1258,11 +1258,11 @@ class ExamAttemptServiceTest {
         @Test
         void 추출_권한이_없으면_403이다() {
             //1. 조회 권한은 있고 추출 권한만 없는 사용자로 로그인
-            loginWithout(ExamAttemptPermissions.EXPORT);
+            loginWithout(Permissions.EXAM_ATTEMPT_EXPORT);
 
             //2. 추출하면 403인지 확인
             assertForbidden(() -> examAttemptService.export(UUID.randomUUID(), new ExamAttemptExportRequest()),
-                    ExamAttemptPermissions.EXPORT);
+                    Permissions.EXAM_ATTEMPT_EXPORT);
         }
     }
 
@@ -1350,11 +1350,11 @@ class ExamAttemptServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 답안 조회 권한이 없는 사용자로 로그인
-            loginWithout(ExamAnswerPermissions.READ);
+            loginWithout(Permissions.EXAM_ANSWER_READ);
 
             //2. 조회하면 403인지 확인
             assertForbidden(() -> examAttemptService.searchAnswers(UUID.randomUUID(), new ExamAnswerSearchRequest()),
-                    ExamAnswerPermissions.READ);
+                    Permissions.EXAM_ANSWER_READ);
         }
 
         /** 목록을 조회하고 매퍼에 넘어간 조회 조건을 반환한다. 건수도 같은 조건으로 세는지 함께 확인한다. */
@@ -1442,11 +1442,11 @@ class ExamAttemptServiceTest {
         @Test
         void 추출_권한이_없으면_403이다() {
             //1. 답안 조회 권한은 있고 추출 권한만 없는 사용자로 로그인
-            loginWithout(ExamAnswerPermissions.EXPORT);
+            loginWithout(Permissions.EXAM_ANSWER_EXPORT);
 
             //2. 추출하면 403인지 확인
             assertForbidden(() -> examAttemptService.exportAnswers(UUID.randomUUID(), new ExamAnswerExportRequest()),
-                    ExamAnswerPermissions.EXPORT);
+                    Permissions.EXAM_ANSWER_EXPORT);
         }
 
         private ExamAnswerExportEntity exportEntity(int questionOrder, QuestionType type) {
@@ -1657,11 +1657,11 @@ class ExamAttemptServiceTest {
         @Test
         void 채점_권한이_없으면_403이다() {
             //1. 채점 권한이 없는 사용자로 로그인
-            loginWithout(ExamAnswerPermissions.GRADE);
+            loginWithout(Permissions.EXAM_ANSWER_GRADE);
 
             //2. 채점하면 403인지 확인
             assertForbidden(() -> examAttemptService.gradeAnswer(essayAnswer.getId(), gradeRequest(10)),
-                    ExamAnswerPermissions.GRADE);
+                    Permissions.EXAM_ANSWER_GRADE);
         }
 
         private void assertNotSaved() {

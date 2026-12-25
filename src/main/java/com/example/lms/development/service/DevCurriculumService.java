@@ -31,7 +31,6 @@ import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.development.common.CourseDevProjectExceptions;
 import com.example.lms.development.common.DevCurriculumExceptions;
-import com.example.lms.development.common.DevCurriculumPermissions;
 import com.example.lms.development.repository.CourseDevProjectMapper;
 import com.example.lms.development.repository.DevCurriculumMapper;
 import com.example.lms.development.repository.dto.CourseDevProjectEntity;
@@ -67,6 +66,7 @@ import com.example.lms.development.service.dto.DevSurveyQuestionRequest;
 import com.example.lms.development.service.dto.DevSurveyQuestionResponse;
 import com.example.lms.development.service.dto.DevSurveyResponse;
 import com.example.lms.development.service.dto.DevSurveyUpdateRequest;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 
 import jakarta.validation.Valid;
@@ -99,7 +99,7 @@ public class DevCurriculumService {
     private final ErrorMessages errorMessages;
 
     /** 정답을 포함한 전체를 정렬 순서대로 조회한다. */
-    @RequirePermission(DevCurriculumPermissions.READ)
+    @RequirePermission(Permissions.DEV_CURRICULUM_READ)
     @Transactional(readOnly = true)
     public DevCurriculumResponse get(@NotNull UUID courseDevProjectId) {
         //1. 조회 및 접근 제어
@@ -124,7 +124,7 @@ public class DevCurriculumService {
 
     // ---------- 차시 ----------
 
-    @RequirePermission(DevCurriculumPermissions.CREATE)
+    @RequirePermission(Permissions.DEV_CURRICULUM_CREATE)
     public DevLessonIdResponse createLesson(@NotNull UUID courseDevProjectId, @Valid DevLessonCreateRequest request) {
         //1. 조회 및 접근 제어
         CourseDevProjectEntity project = findProjectOrThrow(courseDevProjectId);
@@ -157,7 +157,7 @@ public class DevCurriculumService {
     }
 
     /** 전체 교체이다. */
-    @RequirePermission(DevCurriculumPermissions.UPDATE)
+    @RequirePermission(Permissions.DEV_CURRICULUM_UPDATE)
     public DevLessonResponse updateLesson(@NotNull UUID courseDevProjectId, @NotNull UUID devLessonId,
             @Valid DevLessonUpdateRequest request) {
         //1. 조회 및 접근 제어
@@ -198,7 +198,7 @@ public class DevCurriculumService {
         curriculumMapper.updateLesson(lesson);
     }
 
-    @RequirePermission(DevCurriculumPermissions.DELETE)
+    @RequirePermission(Permissions.DEV_CURRICULUM_DELETE)
     public void deleteLesson(@NotNull UUID courseDevProjectId, @NotNull UUID devLessonId) {
         //1. 조회 및 접근 제어
         CourseDevProjectEntity project = findProjectOrThrow(courseDevProjectId);
@@ -234,7 +234,7 @@ public class DevCurriculumService {
      * 파일의 차시를 등록한다. 열은 title, sortOrder, durationSec, contentUrl이다.
      * {@code validate}는 행별 오류를 반환하고 저장하지 않으며, {@code commit}은 모든 행이 유효할 때만 저장한다.
      */
-    @RequirePermission(DevCurriculumPermissions.IMPORT)
+    @RequirePermission(Permissions.DEV_CURRICULUM_IMPORT)
     public ImportResult importLessons(@NotNull UUID courseDevProjectId, @Valid DevCurriculumImportRequest request) {
         //1. 조회 및 접근 제어
         CourseDevProjectEntity project = findProjectOrThrow(courseDevProjectId);
@@ -322,7 +322,7 @@ public class DevCurriculumService {
 
     // ---------- 과제 ----------
 
-    @RequirePermission(DevCurriculumPermissions.CREATE)
+    @RequirePermission(Permissions.DEV_CURRICULUM_CREATE)
     public DevAssignmentIdResponse createAssignment(@NotNull UUID courseDevProjectId,
             @Valid DevAssignmentCreateRequest request) {
         //1. 조회 및 접근 제어
@@ -367,7 +367,7 @@ public class DevCurriculumService {
     }
 
     /** 전체 교체이다. */
-    @RequirePermission(DevCurriculumPermissions.UPDATE)
+    @RequirePermission(Permissions.DEV_CURRICULUM_UPDATE)
     public DevAssignmentResponse updateAssignment(@NotNull UUID courseDevProjectId, @NotNull UUID devAssignmentId,
             @Valid DevAssignmentUpdateRequest request) {
         //1. 조회 및 접근 제어
@@ -404,7 +404,7 @@ public class DevCurriculumService {
         curriculumMapper.updateAssignment(assignment);
     }
 
-    @RequirePermission(DevCurriculumPermissions.DELETE)
+    @RequirePermission(Permissions.DEV_CURRICULUM_DELETE)
     public void deleteAssignment(@NotNull UUID courseDevProjectId, @NotNull UUID devAssignmentId) {
         //1. 조회 및 접근 제어
         CourseDevProjectEntity project = findProjectOrThrow(courseDevProjectId);
@@ -438,7 +438,7 @@ public class DevCurriculumService {
 
     // ---------- 시험 ----------
 
-    @RequirePermission(DevCurriculumPermissions.CREATE)
+    @RequirePermission(Permissions.DEV_CURRICULUM_CREATE)
     public DevExamIdResponse createExam(@NotNull UUID courseDevProjectId, @Valid DevExamCreateRequest request) {
         //1. 조회 및 접근 제어
         CourseDevProjectEntity project = findProjectOrThrow(courseDevProjectId);
@@ -483,7 +483,7 @@ public class DevCurriculumService {
     }
 
     /** 전체 교체이다. 문항은 변경하지 않는다. */
-    @RequirePermission(DevCurriculumPermissions.UPDATE)
+    @RequirePermission(Permissions.DEV_CURRICULUM_UPDATE)
     public DevExamResponse updateExam(@NotNull UUID courseDevProjectId, @NotNull UUID devExamId,
             @Valid DevExamUpdateRequest request) {
         //1. 조회 및 접근 제어
@@ -522,7 +522,7 @@ public class DevCurriculumService {
     }
 
     /** 소속된 문항을 함께 삭제한다. */
-    @RequirePermission(DevCurriculumPermissions.DELETE)
+    @RequirePermission(Permissions.DEV_CURRICULUM_DELETE)
     public void deleteExam(@NotNull UUID courseDevProjectId, @NotNull UUID devExamId) {
         //1. 조회 및 접근 제어
         CourseDevProjectEntity project = findProjectOrThrow(courseDevProjectId);
@@ -549,7 +549,7 @@ public class DevCurriculumService {
 
     // ---------- 시험 문항 ----------
 
-    @RequirePermission(DevCurriculumPermissions.CREATE)
+    @RequirePermission(Permissions.DEV_CURRICULUM_CREATE)
     public DevExamQuestionIdResponse createExamQuestion(@NotNull UUID courseDevProjectId, @NotNull UUID devExamId,
             @Valid DevExamQuestionCreateRequest request) {
         //1. 조회 및 접근 제어
@@ -590,7 +590,7 @@ public class DevCurriculumService {
     }
 
     /** 전체 교체이다. */
-    @RequirePermission(DevCurriculumPermissions.UPDATE)
+    @RequirePermission(Permissions.DEV_CURRICULUM_UPDATE)
     public DevExamQuestionResponse updateExamQuestion(@NotNull UUID courseDevProjectId, @NotNull UUID devExamId,
             @NotNull UUID devExamQuestionId, @Valid DevExamQuestionUpdateRequest request) {
         //1. 조회 및 접근 제어
@@ -639,7 +639,7 @@ public class DevCurriculumService {
         curriculumMapper.updateExamQuestion(question);
     }
 
-    @RequirePermission(DevCurriculumPermissions.DELETE)
+    @RequirePermission(Permissions.DEV_CURRICULUM_DELETE)
     public void deleteExamQuestion(@NotNull UUID courseDevProjectId, @NotNull UUID devExamId,
             @NotNull UUID devExamQuestionId) {
         //1. 조회 및 접근 제어
@@ -677,7 +677,7 @@ public class DevCurriculumService {
      * 파일의 시험 문항을 등록한다. 열은 type, question, choices(`|`로 구분), answer, points, sortOrder이다.
      * {@code validate}는 행별 오류를 반환하고 저장하지 않으며, {@code commit}은 모든 행이 유효할 때만 저장한다.
      */
-    @RequirePermission(DevCurriculumPermissions.IMPORT)
+    @RequirePermission(Permissions.DEV_CURRICULUM_IMPORT)
     public ImportResult importExamQuestions(@NotNull UUID courseDevProjectId, @NotNull UUID devExamId,
             @Valid DevCurriculumImportRequest request) {
         //1. 조회 및 접근 제어
@@ -792,7 +792,7 @@ public class DevCurriculumService {
     // ---------- 설문 ----------
 
     /** 문항을 함께 등록한다. */
-    @RequirePermission(DevCurriculumPermissions.CREATE)
+    @RequirePermission(Permissions.DEV_CURRICULUM_CREATE)
     public DevSurveyIdResponse createSurvey(@NotNull UUID courseDevProjectId, @Valid DevSurveyCreateRequest request) {
         //1. 조회 및 접근 제어
         CourseDevProjectEntity project = findProjectOrThrow(courseDevProjectId);
@@ -841,7 +841,7 @@ public class DevCurriculumService {
     }
 
     /** 전체 교체이다. 문항도 모두 삭제하고 다시 등록하므로 문항의 ID가 변경된다. */
-    @RequirePermission(DevCurriculumPermissions.UPDATE)
+    @RequirePermission(Permissions.DEV_CURRICULUM_UPDATE)
     public DevSurveyResponse updateSurvey(@NotNull UUID courseDevProjectId, @NotNull UUID devSurveyId,
             @Valid DevSurveyUpdateRequest request) {
         //1. 조회 및 접근 제어
@@ -930,7 +930,7 @@ public class DevCurriculumService {
     }
 
     /** 소속된 문항을 함께 삭제한다. */
-    @RequirePermission(DevCurriculumPermissions.DELETE)
+    @RequirePermission(Permissions.DEV_CURRICULUM_DELETE)
     public void deleteSurvey(@NotNull UUID courseDevProjectId, @NotNull UUID devSurveyId) {
         //1. 조회 및 접근 제어
         CourseDevProjectEntity project = findProjectOrThrow(courseDevProjectId);
@@ -967,7 +967,7 @@ public class DevCurriculumService {
     // ---------- 추출 ----------
 
     /** 모든 항목을 파일 하나에 추출한다. 항목마다 한 행이고 시험과 설문의 문항은 그 시험과 설문의 바로 다음에 온다. */
-    @RequirePermission(DevCurriculumPermissions.EXPORT)
+    @RequirePermission(Permissions.DEV_CURRICULUM_EXPORT)
     @Transactional(readOnly = true)
     public ExportFile export(@NotNull UUID courseDevProjectId, @Valid DevCurriculumExportRequest request) {
         //1. 조회 및 접근 제어

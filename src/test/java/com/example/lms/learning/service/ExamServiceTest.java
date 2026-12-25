@@ -39,7 +39,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
-import com.example.lms.classes.common.ClassPermissions;
 import com.example.lms.classes.service.ClassChecker;
 import com.example.lms.classes.service.ClassService;
 import com.example.lms.classes.service.EnrollmentChecker;
@@ -52,7 +51,6 @@ import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseExamQuestionResponse;
 import com.example.lms.course.service.dto.CourseExamResponse;
 import com.example.lms.course.service.dto.CourseResponse;
-import com.example.lms.learning.common.ExamPermissions;
 import com.example.lms.learning.repository.ExamAttemptMapper;
 import com.example.lms.learning.repository.ExamMapper;
 import com.example.lms.learning.repository.ExamQuestionMapper;
@@ -70,6 +68,7 @@ import com.example.lms.learning.service.dto.ExamResponse;
 import com.example.lms.learning.service.dto.ExamUpdateRequest;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 
 import jakarta.validation.ConstraintViolationException;
@@ -87,8 +86,8 @@ class ExamServiceTest {
     private static final Instant OPEN_AT = Instant.parse("2026-03-01T00:00:00Z");
     private static final Instant CLOSE_AT = Instant.parse("2026-03-31T00:00:00Z");
 
-    private static final Set<String> PERMISSIONS = Set.of(ExamPermissions.READ, ExamPermissions.CREATE,
-            ExamPermissions.UPDATE, ExamPermissions.DELETE, ClassPermissions.CREATE);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.EXAM_READ, Permissions.EXAM_CREATE,
+            Permissions.EXAM_UPDATE, Permissions.EXAM_DELETE, Permissions.CLASS_CREATE);
 
     @Autowired
     private ExamService examService;
@@ -311,10 +310,10 @@ class ExamServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(ExamPermissions.READ);
+            loginWithout(Permissions.EXAM_READ);
 
             //2. 조회하면 403인지 확인
-            assertForbidden(() -> examService.search(CLASS_ID), ExamPermissions.READ);
+            assertForbidden(() -> examService.search(CLASS_ID), Permissions.EXAM_READ);
         }
 
         /** 이 응시 기록이 있을 때 응시할 수 있다고 응답하는가 */
@@ -467,10 +466,10 @@ class ExamServiceTest {
         @Test
         void 등록_권한이_없으면_입력_오류가_있어도_403이다() {
             //1. 등록 권한이 없는 사용자로 로그인
-            loginWithout(ExamPermissions.CREATE);
+            loginWithout(Permissions.EXAM_CREATE);
 
             //2. 필수 항목이 없는 요청이어도 403인지 확인
-            assertForbidden(() -> examService.create(CLASS_ID, new ExamCreateRequest()), ExamPermissions.CREATE);
+            assertForbidden(() -> examService.create(CLASS_ID, new ExamCreateRequest()), Permissions.EXAM_CREATE);
         }
 
         private void assertInvalidWhen(Consumer<ExamCreateRequest> values, String field) {
@@ -602,10 +601,10 @@ class ExamServiceTest {
         @Test
         void 수정_권한이_없으면_403이다() {
             //1. 수정 권한이 없는 사용자로 로그인
-            loginWithout(ExamPermissions.UPDATE);
+            loginWithout(Permissions.EXAM_UPDATE);
 
             //2. 수정하면 403인지 확인
-            assertForbidden(() -> examService.update(exam().getId(), updateRequest()), ExamPermissions.UPDATE);
+            assertForbidden(() -> examService.update(exam().getId(), updateRequest()), Permissions.EXAM_UPDATE);
         }
 
         private void assertInvalidWhen(UUID examId, Consumer<ExamUpdateRequest> values, String field) {
@@ -661,10 +660,10 @@ class ExamServiceTest {
         @Test
         void 삭제_권한이_없으면_403이다() {
             //1. 삭제 권한이 없는 사용자로 로그인
-            loginWithout(ExamPermissions.DELETE);
+            loginWithout(Permissions.EXAM_DELETE);
 
             //2. 삭제하면 403인지 확인
-            assertForbidden(() -> examService.delete(exam().getId()), ExamPermissions.DELETE);
+            assertForbidden(() -> examService.delete(exam().getId()), Permissions.EXAM_DELETE);
         }
 
         private void assertNotDeleted() {
@@ -743,10 +742,10 @@ class ExamServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(ExamPermissions.READ);
+            loginWithout(Permissions.EXAM_READ);
 
             //2. 조회하면 403인지 확인
-            assertForbidden(() -> examService.searchQuestions(exam().getId()), ExamPermissions.READ);
+            assertForbidden(() -> examService.searchQuestions(exam().getId()), Permissions.EXAM_READ);
         }
     }
 
@@ -907,11 +906,11 @@ class ExamServiceTest {
         @Test
         void 시험_수정_권한이_없으면_403이다() {
             //1. 시험 수정 권한이 없는 사용자로 로그인
-            loginWithout(ExamPermissions.UPDATE);
+            loginWithout(Permissions.EXAM_UPDATE);
 
             //2. 등록하면 403인지 확인
             assertForbidden(() -> examService.createQuestion(exam().getId(), essayRequest()),
-                    ExamPermissions.UPDATE);
+                    Permissions.EXAM_UPDATE);
         }
 
         private void assertInvalidWhen(UUID examId, Consumer<ExamQuestionCreateRequest> values, String field) {
@@ -1036,11 +1035,11 @@ class ExamServiceTest {
         @Test
         void 시험_수정_권한이_없으면_403이다() {
             //1. 시험 수정 권한이 없는 사용자로 로그인
-            loginWithout(ExamPermissions.UPDATE);
+            loginWithout(Permissions.EXAM_UPDATE);
 
             //2. 수정하면 403인지 확인
             assertForbidden(() -> examService.updateQuestion(UUID.randomUUID(), UUID.randomUUID(),
-                    questionUpdateRequest()), ExamPermissions.UPDATE);
+                    questionUpdateRequest()), Permissions.EXAM_UPDATE);
         }
     }
 
@@ -1087,11 +1086,11 @@ class ExamServiceTest {
         @Test
         void 시험_수정_권한이_없으면_403이다() {
             //1. 시험 삭제 권한은 있고 수정 권한만 없는 사용자로 로그인
-            loginWithout(ExamPermissions.UPDATE);
+            loginWithout(Permissions.EXAM_UPDATE);
 
             //2. 삭제하면 403인지 확인
             assertForbidden(() -> examService.deleteQuestion(UUID.randomUUID(), UUID.randomUUID()),
-                    ExamPermissions.UPDATE);
+                    Permissions.EXAM_UPDATE);
         }
     }
 
@@ -1192,7 +1191,7 @@ class ExamServiceTest {
         @Test
         void 시험_등록_권한이_없어도_차수_개설_권한이_있으면_복제된다() {
             //1. 차수 개설 권한만 있는 사용자로 로그인
-            login(Roles.COURSE_MANAGER, Set.of(ClassPermissions.CREATE));
+            login(Roles.COURSE_MANAGER, Set.of(Permissions.CLASS_CREATE));
 
             //2. 복제되는지 확인
             course(courseExam("중간 시험"));
@@ -1203,10 +1202,10 @@ class ExamServiceTest {
         @Test
         void 차수_개설_권한이_없으면_403이다() {
             //1. 시험 등록 권한은 있고 차수 개설 권한만 없는 사용자로 로그인
-            loginWithout(ClassPermissions.CREATE);
+            loginWithout(Permissions.CLASS_CREATE);
 
             //2. 복제하면 403인지 확인
-            assertForbidden(() -> examService.copyFromCourse(CLASS_ID, courseId), ClassPermissions.CREATE);
+            assertForbidden(() -> examService.copyFromCourse(CLASS_ID, courseId), Permissions.CLASS_CREATE);
         }
 
         private void course(CourseExamResponse... exams) {

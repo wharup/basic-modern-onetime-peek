@@ -41,7 +41,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
-import com.example.lms.classes.common.ClassPermissions;
 import com.example.lms.classes.service.ClassChecker;
 import com.example.lms.classes.service.ClassService;
 import com.example.lms.classes.service.dto.ClassResponse;
@@ -55,8 +54,8 @@ import com.example.lms.course.service.dto.CourseSurveyQuestionResponse;
 import com.example.lms.course.service.dto.CourseSurveyResponse;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
-import com.example.lms.survey.common.SurveyPermissions;
 import com.example.lms.survey.repository.SurveyMapper;
 import com.example.lms.survey.repository.SurveyResponseMapper;
 import com.example.lms.survey.repository.dto.SurveyEntity;
@@ -83,8 +82,8 @@ class SurveyServiceTest {
     private static final Instant CLOSE_AT = Instant.parse("2026-03-31T09:00:00Z");
     private static final Instant UPDATED_AT = Instant.parse("2026-03-01T00:00:00Z");
 
-    private static final Set<String> PERMISSIONS = Set.of(SurveyPermissions.READ, SurveyPermissions.CREATE,
-            SurveyPermissions.UPDATE, SurveyPermissions.DELETE);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.SURVEY_READ, Permissions.SURVEY_CREATE,
+            Permissions.SURVEY_UPDATE, Permissions.SURVEY_DELETE);
 
     @Autowired
     private SurveyService surveyService;
@@ -223,10 +222,10 @@ class SurveyServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(SurveyPermissions.READ);
+            loginWithout(Permissions.SURVEY_READ);
 
             //2. 목록을 조회하면 403인지 확인
-            assertForbidden(() -> surveyService.search(UUID.randomUUID()), SurveyPermissions.READ);
+            assertForbidden(() -> surveyService.search(UUID.randomUUID()), Permissions.SURVEY_READ);
         }
     }
 
@@ -319,10 +318,10 @@ class SurveyServiceTest {
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
             UUID surveyId = survey(UUID.randomUUID()).getId();
-            loginWithout(SurveyPermissions.READ);
+            loginWithout(Permissions.SURVEY_READ);
 
             //2. 문항을 조회하면 403인지 확인
-            assertForbidden(() -> surveyService.searchQuestions(surveyId), SurveyPermissions.READ);
+            assertForbidden(() -> surveyService.searchQuestions(surveyId), Permissions.SURVEY_READ);
         }
     }
 
@@ -553,11 +552,11 @@ class SurveyServiceTest {
         @Test
         void 등록_권한이_없으면_입력_오류가_있어도_403이다() {
             //1. 등록 권한이 없는 사용자로 로그인
-            loginWithout(SurveyPermissions.CREATE);
+            loginWithout(Permissions.SURVEY_CREATE);
 
             //2. 빈 요청으로 등록해도 403인지 확인
             assertForbidden(() -> surveyService.create(UUID.randomUUID(), new SurveyCreateRequest()),
-                    SurveyPermissions.CREATE);
+                    Permissions.SURVEY_CREATE);
         }
 
         private void assertRejected(SurveyCreateRequest request, String... fields) {
@@ -812,10 +811,10 @@ class SurveyServiceTest {
         void 수정_권한이_없으면_403이다() {
             //1. 수정 권한이 없는 사용자로 로그인
             UUID surveyId = survey(UUID.randomUUID()).getId();
-            loginWithout(SurveyPermissions.UPDATE);
+            loginWithout(Permissions.SURVEY_UPDATE);
 
             //2. 수정하면 403인지 확인
-            assertForbidden(() -> surveyService.update(surveyId, updateRequest()), SurveyPermissions.UPDATE);
+            assertForbidden(() -> surveyService.update(surveyId, updateRequest()), Permissions.SURVEY_UPDATE);
         }
 
         /** 응답이 있고 문항이 {@link #storedQuestions()}와 같은 설문 */
@@ -916,10 +915,10 @@ class SurveyServiceTest {
         void 삭제_권한이_없으면_403이다() {
             //1. 삭제 권한이 없는 사용자로 로그인
             UUID surveyId = survey(UUID.randomUUID()).getId();
-            loginWithout(SurveyPermissions.DELETE);
+            loginWithout(Permissions.SURVEY_DELETE);
 
             //2. 삭제하면 403인지 확인
-            assertForbidden(() -> surveyService.delete(surveyId), SurveyPermissions.DELETE);
+            assertForbidden(() -> surveyService.delete(surveyId), Permissions.SURVEY_DELETE);
         }
 
         private void assertNothingDeleted() {
@@ -939,7 +938,7 @@ class SurveyServiceTest {
         @BeforeEach
         void 차수를_개설할_권한이_있고_학습_기간은_3월_16일부터_4월_30일까지이다() {
             LocaleContextHolder.setDefaultTimeZone(TimeZone.getTimeZone("Asia/Seoul"));
-            login(Roles.COURSE_MANAGER, Set.of(ClassPermissions.CREATE));
+            login(Roles.COURSE_MANAGER, Set.of(Permissions.CLASS_CREATE));
             ClassResponse courseClass = new ClassResponse();
             courseClass.setId(classId);
             courseClass.setStartDate(LocalDate.of(2026, 3, 16));
@@ -1037,7 +1036,7 @@ class SurveyServiceTest {
             login(Roles.SURVEY_MANAGER);
 
             //2. 복제하면 403인지 확인
-            assertForbidden(() -> surveyService.copyFromCourse(classId, courseId), ClassPermissions.CREATE);
+            assertForbidden(() -> surveyService.copyFromCourse(classId, courseId), Permissions.CLASS_CREATE);
         }
 
         private void courseWith(CourseSurveyResponse... surveys) {

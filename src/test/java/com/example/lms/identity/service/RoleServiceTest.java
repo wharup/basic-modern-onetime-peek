@@ -44,8 +44,6 @@ import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.UuidV7;
 import com.example.lms.identity.common.PermissionCatalog;
-import com.example.lms.identity.common.RolePermissions;
-import com.example.lms.identity.common.UserRolePermissions;
 import com.example.lms.identity.repository.RoleMapper;
 import com.example.lms.identity.repository.UserMapper;
 import com.example.lms.identity.repository.dto.PermissionEntity;
@@ -61,6 +59,7 @@ import com.example.lms.identity.service.dto.RoleSort;
 import com.example.lms.identity.service.dto.RoleUpdateRequest;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 
 import jakarta.validation.ConstraintViolationException;
@@ -76,8 +75,8 @@ class RoleServiceTest {
     private static final UUID CURRENT_USER_ID = UUID.fromString("019b0000-0000-7000-8000-000000000001");
     private static final Instant CREATED_AT = Instant.parse("2026-03-01T00:00:00Z");
 
-    private static final Set<String> PERMISSIONS = Set.of(RolePermissions.READ, RolePermissions.CREATE,
-            RolePermissions.UPDATE, RolePermissions.DELETE);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.ROLE_READ, Permissions.ROLE_CREATE,
+            Permissions.ROLE_UPDATE, Permissions.ROLE_DELETE);
 
     @Autowired
     private RoleService roleService;
@@ -89,7 +88,7 @@ class RoleServiceTest {
     private UserMapper userMapper;
 
     /** 저장되어 있는 권한 전체 */
-    private final List<PermissionEntity> allPermissions = PermissionCatalog.PERMISSIONS.stream()
+    private final List<PermissionEntity> allPermissions = Permissions.ALL.stream()
             .map(RoleServiceTest::permission)
             .toList();
 
@@ -136,10 +135,10 @@ class RoleServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(RolePermissions.READ);
+            loginWithout(Permissions.ROLE_READ);
 
             //2. 권한 목록을 조회하면 403인지 확인
-            assertForbidden(() -> roleService.searchPermissions(), RolePermissions.READ);
+            assertForbidden(() -> roleService.searchPermissions(), Permissions.ROLE_READ);
         }
     }
 
@@ -250,10 +249,10 @@ class RoleServiceTest {
         @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(RolePermissions.READ);
+            loginWithout(Permissions.ROLE_READ);
 
             //2. 목록을 조회하면 403인지 확인
-            assertForbidden(() -> roleService.search(new RoleSearchRequest()), RolePermissions.READ);
+            assertForbidden(() -> roleService.search(new RoleSearchRequest()), Permissions.ROLE_READ);
         }
 
         /** 목록을 조회하고 매퍼에 넘어간 조회 조건을 반환한다. 건수도 같은 조건으로 세는지 함께 확인한다. */
@@ -312,10 +311,10 @@ class RoleServiceTest {
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
             UUID roleId = existingRole("CONTENT_VIEWER", false).getId();
-            loginWithout(RolePermissions.READ);
+            loginWithout(Permissions.ROLE_READ);
 
             //2. 상세를 조회하면 403인지 확인
-            assertForbidden(() -> roleService.get(roleId), RolePermissions.READ);
+            assertForbidden(() -> roleService.get(roleId), Permissions.ROLE_READ);
         }
     }
 
@@ -448,10 +447,10 @@ class RoleServiceTest {
         @Test
         void 생성_권한이_없으면_입력_오류가_있어도_403이다() {
             //1. 생성 권한이 없는 사용자로 로그인
-            loginWithout(RolePermissions.CREATE);
+            loginWithout(Permissions.ROLE_CREATE);
 
             //2. 빈 요청으로 생성해도 입력 오류가 아니라 403인지 확인
-            assertForbidden(() -> roleService.create(new RoleCreateRequest()), RolePermissions.CREATE);
+            assertForbidden(() -> roleService.create(new RoleCreateRequest()), Permissions.ROLE_CREATE);
         }
     }
 
@@ -562,7 +561,7 @@ class RoleServiceTest {
         @Test
         void 권한_관리자가_남지_않으면_수정할_수_없다() {
             //1. 역할을 수정하는 권한과 사용자의 역할을 수정하는 권한 가운데 하나라도 가진 활성 사용자가 없으면 오류를 반환하는지 확인
-            for (String permission : List.of(RolePermissions.UPDATE, UserRolePermissions.UPDATE)) {
+            for (String permission : List.of(Permissions.ROLE_UPDATE, Permissions.USER_ROLE_UPDATE)) {
                 RoleEntity role = existingRole("ROLE_MANAGER", false, permission);
                 when(userMapper.existsActiveByPermission(any())).thenReturn(true);
                 when(userMapper.existsActiveByPermission(permission)).thenReturn(false);
@@ -622,10 +621,10 @@ class RoleServiceTest {
         void 수정_권한이_없으면_403이다() {
             //1. 수정 권한이 없는 사용자로 로그인
             UUID roleId = existingRole("CONTENT_VIEWER", false).getId();
-            loginWithout(RolePermissions.UPDATE);
+            loginWithout(Permissions.ROLE_UPDATE);
 
             //2. 수정하면 403인지 확인
-            assertForbidden(() -> roleService.update(roleId, updateRequest(List.of())), RolePermissions.UPDATE);
+            assertForbidden(() -> roleService.update(roleId, updateRequest(List.of())), Permissions.ROLE_UPDATE);
         }
 
         private RoleEntity systemAdminRole() {
@@ -685,10 +684,10 @@ class RoleServiceTest {
         void 삭제_권한이_없으면_403이다() {
             //1. 삭제 권한이 없는 사용자로 로그인
             UUID roleId = existingRole("CONTENT_VIEWER", false).getId();
-            loginWithout(RolePermissions.DELETE);
+            loginWithout(Permissions.ROLE_DELETE);
 
             //2. 삭제하면 403인지 확인
-            assertForbidden(() -> roleService.delete(roleId), RolePermissions.DELETE);
+            assertForbidden(() -> roleService.delete(roleId), Permissions.ROLE_DELETE);
         }
     }
 

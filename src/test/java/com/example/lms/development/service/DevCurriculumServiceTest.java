@@ -57,7 +57,6 @@ import com.example.lms.common.file.ImportResult.RowError;
 import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
-import com.example.lms.development.common.DevCurriculumPermissions;
 import com.example.lms.development.repository.CourseDevProjectMapper;
 import com.example.lms.development.repository.DevCurriculumMapper;
 import com.example.lms.development.repository.dto.CourseDevProjectEntity;
@@ -90,6 +89,7 @@ import com.example.lms.development.service.dto.DevSurveyResponse;
 import com.example.lms.development.service.dto.DevSurveyUpdateRequest;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 
 import jakarta.validation.ConstraintViolationException;
@@ -124,9 +124,9 @@ class DevCurriculumServiceTest {
     private static final List<DevProjectStatus> LOCKED = List.of(DevProjectStatus.REVIEWING,
             DevProjectStatus.APPROVED);
 
-    private static final Set<String> PERMISSIONS = Set.of(DevCurriculumPermissions.READ,
-            DevCurriculumPermissions.CREATE, DevCurriculumPermissions.UPDATE, DevCurriculumPermissions.DELETE,
-            DevCurriculumPermissions.EXPORT, DevCurriculumPermissions.IMPORT);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.DEV_CURRICULUM_READ,
+            Permissions.DEV_CURRICULUM_CREATE, Permissions.DEV_CURRICULUM_UPDATE, Permissions.DEV_CURRICULUM_DELETE,
+            Permissions.DEV_CURRICULUM_EXPORT, Permissions.DEV_CURRICULUM_IMPORT);
 
     @Autowired
     private DevCurriculumService devCurriculumService;
@@ -332,10 +332,10 @@ class DevCurriculumServiceTest {
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
             UUID projectId = project(DevProjectStatus.DRAFT).getId();
-            loginWithout(DevCurriculumPermissions.READ);
+            loginWithout(Permissions.DEV_CURRICULUM_READ);
 
             //2. 조회하면 403인지 확인
-            assertForbidden(() -> devCurriculumService.get(projectId), DevCurriculumPermissions.READ);
+            assertForbidden(() -> devCurriculumService.get(projectId), Permissions.DEV_CURRICULUM_READ);
         }
     }
 
@@ -480,7 +480,7 @@ class DevCurriculumServiceTest {
         void 두_역할을_함께_가진_사용자는_담당하지_않는_프로젝트의_항목도_변경할_수_있다() {
             //1. 변경 권한은 과정 개발자 역할에만 있고 전체 범위인 역할을 함께 가진 사용자로 로그인
             login(Map.of(Roles.COURSE_DEVELOPER, PERMISSIONS,
-                    Roles.COURSE_DEV_MANAGER, Set.of(DevCurriculumPermissions.READ)));
+                    Roles.COURSE_DEV_MANAGER, Set.of(Permissions.DEV_CURRICULUM_READ)));
 
             //2. 다른 사용자가 과정 개발자인 프로젝트에 모든 기능을 실행하면 오류가 없는지 확인
             CourseDevProjectEntity project = project(DevProjectStatus.DEVELOPING);
@@ -507,9 +507,9 @@ class DevCurriculumServiceTest {
             UUID examId = exam.getId();
             UUID questionId = question(exam, QuestionType.SHORT, null, "자바").getId();
             UUID surveyId = survey(itemOwner).getId();
-            String create = DevCurriculumPermissions.CREATE;
-            String update = DevCurriculumPermissions.UPDATE;
-            String delete = DevCurriculumPermissions.DELETE;
+            String create = Permissions.DEV_CURRICULUM_CREATE;
+            String update = Permissions.DEV_CURRICULUM_UPDATE;
+            String delete = Permissions.DEV_CURRICULUM_DELETE;
             return List.of(
                     new Operation("차시 등록", create, null, null,
                             () -> devCurriculumService.createLesson(projectId, lessonCreate())),
@@ -1617,8 +1617,8 @@ class DevCurriculumServiceTest {
         void 가져오기_권한이_없으면_403이다() {
             //1. 가져오기 권한이 없는 사용자로 로그인하면 403인지 확인
             CourseDevProjectEntity project = project(DevProjectStatus.DRAFT);
-            loginWithout(DevCurriculumPermissions.IMPORT);
-            assertForbidden(() -> importLessons(project, "validate", "1강,1,600,"), DevCurriculumPermissions.IMPORT);
+            loginWithout(Permissions.DEV_CURRICULUM_IMPORT);
+            assertForbidden(() -> importLessons(project, "validate", "1강,1,600,"), Permissions.DEV_CURRICULUM_IMPORT);
         }
 
         /** 열 이름 다음에 주어진 행이 있는 csv 파일을 가져온다. */
@@ -1793,9 +1793,9 @@ class DevCurriculumServiceTest {
             //1. 가져오기 권한이 없는 사용자로 로그인하면 403인지 확인
             CourseDevProjectEntity project = project(DevProjectStatus.DRAFT);
             DevExamEntity exam = exam(project);
-            loginWithout(DevCurriculumPermissions.IMPORT);
+            loginWithout(Permissions.DEV_CURRICULUM_IMPORT);
             assertForbidden(() -> importQuestions(project, exam, "validate", "ESSAY,문제,,,10,1"),
-                    DevCurriculumPermissions.IMPORT);
+                    Permissions.DEV_CURRICULUM_IMPORT);
         }
 
         /** 열 이름 다음에 주어진 행이 있는 csv 파일을 그 시험의 문항으로 가져온다. */
@@ -1879,9 +1879,9 @@ class DevCurriculumServiceTest {
         void 추출_권한이_없으면_403이다() {
             //1. 조회 권한은 있고 추출 권한만 없는 사용자로 로그인하면 403인지 확인
             UUID projectId = project(DevProjectStatus.DEVELOPING).getId();
-            loginWithout(DevCurriculumPermissions.EXPORT);
+            loginWithout(Permissions.DEV_CURRICULUM_EXPORT);
             assertForbidden(() -> devCurriculumService.export(projectId, new DevCurriculumExportRequest()),
-                    DevCurriculumPermissions.EXPORT);
+                    Permissions.DEV_CURRICULUM_EXPORT);
         }
 
         /** 파일의 줄. 첫 글자인 BOM은 제외한다. */

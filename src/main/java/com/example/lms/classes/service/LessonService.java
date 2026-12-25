@@ -16,7 +16,6 @@ import org.springframework.validation.annotation.Validated;
 
 import com.example.lms.classes.common.ClassExceptions;
 import com.example.lms.classes.common.LessonExceptions;
-import com.example.lms.classes.common.LessonPermissions;
 import com.example.lms.classes.repository.ClassMapper;
 import com.example.lms.classes.repository.LessonMapper;
 import com.example.lms.classes.repository.LessonProgressMapper;
@@ -34,6 +33,7 @@ import com.example.lms.common.file.ImportMode;
 import com.example.lms.common.file.ImportResult;
 import com.example.lms.common.file.ImportResult.RowError;
 import com.example.lms.common.util.UuidV7;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 
 import jakarta.validation.Valid;
@@ -58,7 +58,7 @@ public class LessonService {
     private final ErrorMessages errorMessages;
 
     /** 정렬 순서대로 모든 차시를 조회한다. 콘텐츠 경로는 그 차수의 수강생과 담당자에게만 응답한다. */
-    @RequirePermission(LessonPermissions.READ)
+    @RequirePermission(Permissions.LESSON_READ)
     @Transactional(readOnly = true)
     public List<LessonResponse> search(@NotNull UUID classId) {
         //1. 조회 및 접근 제어
@@ -78,7 +78,7 @@ public class LessonService {
         return responses;
     }
 
-    @RequirePermission(LessonPermissions.CREATE)
+    @RequirePermission(Permissions.LESSON_CREATE)
     public LessonCreateResponse create(@NotNull UUID classId, @Valid LessonCreateRequest request) {
         //1. 조회 및 접근 제어
         ClassEntity courseClass = findClassOrThrow(classId);
@@ -104,7 +104,7 @@ public class LessonService {
     }
 
     /** 진도 기록이 있는 차시는 재생 시간을 변경할 수 없다. 이미 저장된 시청 시간과 완료 여부가 재생 시간을 기준으로 정해졌기 때문이다. */
-    @RequirePermission(LessonPermissions.UPDATE)
+    @RequirePermission(Permissions.LESSON_UPDATE)
     public LessonResponse update(@NotNull UUID classId, @NotNull UUID lessonId, @Valid LessonUpdateRequest request) {
         //1. 조회 및 접근 제어
         ClassEntity courseClass = findClassOrThrow(classId);
@@ -143,7 +143,7 @@ public class LessonService {
         return lessonMapper.update(lesson);
     }
 
-    @RequirePermission(LessonPermissions.DELETE)
+    @RequirePermission(Permissions.LESSON_DELETE)
     public void delete(@NotNull UUID classId, @NotNull UUID lessonId) {
         //1. 조회 및 접근 제어
         ClassEntity courseClass = findClassOrThrow(classId);
@@ -170,7 +170,7 @@ public class LessonService {
      * 준비 상태의 차수에 파일의 행마다 차시를 등록한다. 검증(validate)은 행별 오류를 응답하고 저장하지 않는다. 저장(commit)은 오류
      * 행이 하나라도 있으면 한 건도 저장하지 않고 오류를 반환한다.
      */
-    @RequirePermission(LessonPermissions.IMPORT)
+    @RequirePermission(Permissions.LESSON_IMPORT)
     public ImportResult importFile(@NotNull UUID classId, @Valid LessonImportRequest request) {
         //1. 조회 및 접근 제어
         ClassEntity courseClass = findClassOrThrow(classId);

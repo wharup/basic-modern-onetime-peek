@@ -52,9 +52,9 @@ import com.example.lms.common.file.ExportFile;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
+import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
 import com.example.lms.survey.common.SurveyErrorCode;
-import com.example.lms.survey.common.SurveyResponsePermissions;
 import com.example.lms.survey.repository.SurveyMapper;
 import com.example.lms.survey.repository.SurveyResponseMapper;
 import com.example.lms.survey.repository.dto.SurveyAnswerCountEntity;
@@ -83,8 +83,8 @@ class SurveyResponseServiceTest {
 
     private static final UUID CURRENT_USER_ID = UUID.fromString("019b0000-0000-7000-8000-000000000001");
 
-    private static final Set<String> PERMISSIONS = Set.of(SurveyResponsePermissions.READ,
-            SurveyResponsePermissions.CREATE, SurveyResponsePermissions.EXPORT);
+    private static final Set<String> PERMISSIONS = Set.of(Permissions.SURVEY_RESPONSE_READ,
+            Permissions.SURVEY_RESPONSE_CREATE, Permissions.SURVEY_RESPONSE_EXPORT);
 
     @Autowired
     private SurveyResponseService surveyResponseService;
@@ -409,11 +409,11 @@ class SurveyResponseServiceTest {
         @Test
         void 응답_권한이_없으면_입력_오류가_있어도_403이다() {
             //1. 응답 권한이 없는 학습자로 로그인
-            loginWithout(Roles.LEARNER, SurveyResponsePermissions.CREATE);
+            loginWithout(Roles.LEARNER, Permissions.SURVEY_RESPONSE_CREATE);
 
             //2. 빈 요청으로 제출해도 403인지 확인
             assertForbidden(() -> surveyResponseService.create(survey.getId(), new SurveyResponseCreateRequest()),
-                    SurveyResponsePermissions.CREATE);
+                    Permissions.SURVEY_RESPONSE_CREATE);
         }
 
         /** 세 문항에 모두 올바르게 답한 요청 */
@@ -610,10 +610,10 @@ class SurveyResponseServiceTest {
         void 집계_조회_권한이_없으면_403이다() {
             //1. 추출 권한은 있고 조회 권한만 없는 사용자로 로그인
             UUID surveyId = survey(UUID.randomUUID()).getId();
-            loginWithout(Roles.SURVEY_MANAGER, SurveyResponsePermissions.READ);
+            loginWithout(Roles.SURVEY_MANAGER, Permissions.SURVEY_RESPONSE_READ);
 
             //2. 집계를 조회하면 403인지 확인
-            assertForbidden(() -> surveyResponseService.getSummary(surveyId), SurveyResponsePermissions.READ);
+            assertForbidden(() -> surveyResponseService.getSummary(surveyId), Permissions.SURVEY_RESPONSE_READ);
         }
 
         /** 평점과 그 건수로 집계한 평균 */
@@ -708,11 +708,11 @@ class SurveyResponseServiceTest {
         void 추출_권한이_없으면_403이다() {
             //1. 조회 권한은 있고 추출 권한만 없는 사용자로 로그인
             UUID surveyId = survey(UUID.randomUUID()).getId();
-            loginWithout(Roles.SURVEY_MANAGER, SurveyResponsePermissions.EXPORT);
+            loginWithout(Roles.SURVEY_MANAGER, Permissions.SURVEY_RESPONSE_EXPORT);
 
             //2. 추출하면 403인지 확인
             assertForbidden(() -> surveyResponseService.exportSummary(surveyId, new SurveySummaryExportRequest()),
-                    SurveyResponsePermissions.EXPORT);
+                    Permissions.SURVEY_RESPONSE_EXPORT);
         }
 
         /** 파일의 줄. 첫 글자인 BOM은 제외한다. */
