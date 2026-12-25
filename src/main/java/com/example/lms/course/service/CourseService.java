@@ -193,13 +193,6 @@ public class CourseService {
         return toResponse(course);
     }
 
-    private int updateStatus(CourseEntity course, CourseStatus to) {
-        CourseStatus from = course.getStatus();
-        course.setStatus(to);
-        course.setUpdatedAt(Instant.now());
-        return mapper.update(course, from);
-    }
-
     /**
      * 승인된 개발 프로젝트의 내용으로 과정을 등록하고 표준 구성을 새 ID로 저장한다. 신규이면 버전 1, 개정이면 같은 코드의 가장 큰 버전
      * 다음 번호이다. 프로젝트가 승인되었는지는 부르는 쪽(development)이 확인한다.
@@ -361,6 +354,13 @@ public class CourseService {
         response.setPublishedAt(course.getPublishedAt());
         response.setCounts(counts);
         return response;
+    }
+
+    private int updateStatus(CourseEntity course, CourseStatus to) {
+        CourseStatus from = course.getStatus();
+        course.setStatus(to);
+        course.setUpdatedAt(Instant.now());
+        return mapper.update(course, from);
     }
 
     private CourseEntity findCourseOrThrow(UUID courseId) {

@@ -156,21 +156,6 @@ public class DevCurriculumService {
         return response;
     }
 
-    private DevLessonEntity insertLesson(UUID devCourseId, DevLessonCreateRequest request) {
-        Instant now = Instant.now();
-        DevLessonEntity lesson = new DevLessonEntity();
-        lesson.setId(UuidV7.next());
-        lesson.setDevCourseId(devCourseId);
-        lesson.setTitle(request.getTitle().trim());
-        lesson.setSortOrder(request.getSortOrder());
-        lesson.setDurationSec(request.getDurationSec());
-        lesson.setContentUrl(request.getContentUrl());
-        lesson.setCreatedAt(now);
-        lesson.setUpdatedAt(now);
-        curriculumMapper.insertLesson(lesson);
-        return lesson;
-    }
-
     /** 전체 교체이다. */
     @RequirePermission(DevCurriculumPermissions.UPDATE)
     public DevLessonResponse updateLesson(@NotNull UUID courseDevProjectId, @NotNull UUID devLessonId,
@@ -318,6 +303,21 @@ public class DevCurriculumService {
             }
         }
         return violationsByRow;
+    }
+
+    private DevLessonEntity insertLesson(UUID devCourseId, DevLessonCreateRequest request) {
+        Instant now = Instant.now();
+        DevLessonEntity lesson = new DevLessonEntity();
+        lesson.setId(UuidV7.next());
+        lesson.setDevCourseId(devCourseId);
+        lesson.setTitle(request.getTitle().trim());
+        lesson.setSortOrder(request.getSortOrder());
+        lesson.setDurationSec(request.getDurationSec());
+        lesson.setContentUrl(request.getContentUrl());
+        lesson.setCreatedAt(now);
+        lesson.setUpdatedAt(now);
+        curriculumMapper.insertLesson(lesson);
+        return lesson;
     }
 
     // ---------- 과제 ----------
@@ -547,15 +547,6 @@ public class DevCurriculumService {
         curriculumMapper.deleteExam(devExamId);
     }
 
-    /** 시험이 없거나 이 프로젝트의 시험이 아니면 예외를 던진다. */
-    private DevExamEntity findExamOrThrow(CourseDevProjectEntity project, UUID devExamId) {
-        DevExamEntity exam = curriculumMapper.selectExamById(devExamId);
-        if (exam == null || !exam.getDevCourseId().equals(project.getDevCourseId())) {
-            throw DevCurriculumExceptions.examNotFound(devExamId);
-        }
-        return exam;
-    }
-
     // ---------- 시험 문항 ----------
 
     @RequirePermission(DevCurriculumPermissions.CREATE)
@@ -596,21 +587,6 @@ public class DevCurriculumService {
         DevExamQuestionIdResponse response = new DevExamQuestionIdResponse();
         response.setDevExamQuestionId(question.getId());
         return response;
-    }
-
-    private DevExamQuestionEntity insertExamQuestion(UUID devExamId, DevExamQuestionCreateRequest request) {
-        DevExamQuestionEntity question = new DevExamQuestionEntity();
-        question.setId(UuidV7.next());
-        question.setDevExamId(devExamId);
-        question.setType(request.getType());
-        question.setQuestion(request.getQuestion());
-        question.setChoicesJson(toChoicesJson(request.getType(), request.getChoices()));
-        question.setAnswer(toAnswer(request.getType(), request.getAnswer()));
-        question.setPoints(request.getPoints());
-        question.setSortOrder(request.getSortOrder());
-        question.setCreatedAt(Instant.now());
-        curriculumMapper.insertExamQuestion(question);
-        return question;
     }
 
     /** 전체 교체이다. */
@@ -789,6 +765,30 @@ public class DevCurriculumService {
         return violationsByRow;
     }
 
+    private DevExamQuestionEntity insertExamQuestion(UUID devExamId, DevExamQuestionCreateRequest request) {
+        DevExamQuestionEntity question = new DevExamQuestionEntity();
+        question.setId(UuidV7.next());
+        question.setDevExamId(devExamId);
+        question.setType(request.getType());
+        question.setQuestion(request.getQuestion());
+        question.setChoicesJson(toChoicesJson(request.getType(), request.getChoices()));
+        question.setAnswer(toAnswer(request.getType(), request.getAnswer()));
+        question.setPoints(request.getPoints());
+        question.setSortOrder(request.getSortOrder());
+        question.setCreatedAt(Instant.now());
+        curriculumMapper.insertExamQuestion(question);
+        return question;
+    }
+
+    /** 시험이 없거나 이 프로젝트의 시험이 아니면 예외를 던진다. */
+    private DevExamEntity findExamOrThrow(CourseDevProjectEntity project, UUID devExamId) {
+        DevExamEntity exam = curriculumMapper.selectExamById(devExamId);
+        if (exam == null || !exam.getDevCourseId().equals(project.getDevCourseId())) {
+            throw DevCurriculumExceptions.examNotFound(devExamId);
+        }
+        return exam;
+    }
+
     // ---------- 설문 ----------
 
     /** 문항을 함께 등록한다. */
@@ -825,28 +825,6 @@ public class DevCurriculumService {
         return response;
     }
 
-    /** 문항마다 선택지가 유형에 맞는지, 순서가 설문 안에서 중복되지 않는지 확인한다. 위반의 필드는 {@code questions[n]}으로 시작한다. */
-    private static List<FieldViolation> checkSurveyQuestions(List<DevSurveyQuestionRequest> questions) {
-        List<FieldViolation> violations = new ArrayList<>();
-        Set<Integer> sortOrders = new HashSet<>();
-        for (int i = 0; i < questions.size(); i++) {
-            DevSurveyQuestionRequest question = questions.get(i);
-            if (question == null) {
-                violations.add(new FieldViolation("questions[" + i + "]", null, CommonErrorCode.COMMON_REQUIRED,
-                        Map.of()));
-                continue;
-            }
-            String fieldPrefix = "questions[" + i + "].";
-            QuestionValidator.checkSurveyQuestion(question.getType(), question.getChoices()).forEach(v -> violations
-                    .add(new FieldViolation(fieldPrefix + v.field(), v.value(), v.reason(), v.params())));
-            if (!sortOrders.add(question.getSortOrder())) {
-                violations.add(new FieldViolation(fieldPrefix + "sortOrder", question.getSortOrder(),
-                        CommonErrorCode.COMMON_DUPLICATE_VALUE, Map.of()));
-            }
-        }
-        return violations;
-    }
-
     private DevSurveyEntity insertSurvey(UUID devCourseId, DevSurveyCreateRequest request) {
         Instant now = Instant.now();
         DevSurveyEntity survey = new DevSurveyEntity();
@@ -860,28 +838,6 @@ public class DevCurriculumService {
         curriculumMapper.insertSurvey(survey);
         insertSurveyQuestions(survey.getId(), request.getQuestions());
         return survey;
-    }
-
-    /** 저장한 문항을 정렬 순서대로 반환한다. */
-    private List<DevSurveyQuestionEntity> insertSurveyQuestions(UUID devSurveyId,
-            List<DevSurveyQuestionRequest> requests) {
-        return requests.stream()
-                .sorted(Comparator.comparing(DevSurveyQuestionRequest::getSortOrder))
-                .map(request -> insertSurveyQuestion(devSurveyId, request))
-                .toList();
-    }
-
-    private DevSurveyQuestionEntity insertSurveyQuestion(UUID devSurveyId, DevSurveyQuestionRequest request) {
-        DevSurveyQuestionEntity question = new DevSurveyQuestionEntity();
-        question.setId(UuidV7.next());
-        question.setDevSurveyId(devSurveyId);
-        question.setType(request.getType());
-        question.setQuestion(request.getQuestion());
-        question.setChoicesJson(toChoicesJson(request.getType(), request.getChoices()));
-        question.setSortOrder(request.getSortOrder());
-        question.setCreatedAt(Instant.now());
-        curriculumMapper.insertSurveyQuestion(question);
-        return question;
     }
 
     /** 전체 교체이다. 문항도 모두 삭제하고 다시 등록하므로 문항의 ID가 변경된다. */
@@ -927,6 +883,50 @@ public class DevCurriculumService {
         survey.setSortOrder(request.getSortOrder());
         survey.setUpdatedAt(Instant.now());
         curriculumMapper.updateSurvey(survey);
+    }
+
+    /** 문항마다 선택지가 유형에 맞는지, 순서가 설문 안에서 중복되지 않는지 확인한다. 위반의 필드는 {@code questions[n]}으로 시작한다. */
+    private static List<FieldViolation> checkSurveyQuestions(List<DevSurveyQuestionRequest> questions) {
+        List<FieldViolation> violations = new ArrayList<>();
+        Set<Integer> sortOrders = new HashSet<>();
+        for (int i = 0; i < questions.size(); i++) {
+            DevSurveyQuestionRequest question = questions.get(i);
+            if (question == null) {
+                violations.add(new FieldViolation("questions[" + i + "]", null, CommonErrorCode.COMMON_REQUIRED,
+                        Map.of()));
+                continue;
+            }
+            String fieldPrefix = "questions[" + i + "].";
+            QuestionValidator.checkSurveyQuestion(question.getType(), question.getChoices()).forEach(v -> violations
+                    .add(new FieldViolation(fieldPrefix + v.field(), v.value(), v.reason(), v.params())));
+            if (!sortOrders.add(question.getSortOrder())) {
+                violations.add(new FieldViolation(fieldPrefix + "sortOrder", question.getSortOrder(),
+                        CommonErrorCode.COMMON_DUPLICATE_VALUE, Map.of()));
+            }
+        }
+        return violations;
+    }
+
+    /** 저장한 문항을 정렬 순서대로 반환한다. */
+    private List<DevSurveyQuestionEntity> insertSurveyQuestions(UUID devSurveyId,
+            List<DevSurveyQuestionRequest> requests) {
+        return requests.stream()
+                .sorted(Comparator.comparing(DevSurveyQuestionRequest::getSortOrder))
+                .map(request -> insertSurveyQuestion(devSurveyId, request))
+                .toList();
+    }
+
+    private DevSurveyQuestionEntity insertSurveyQuestion(UUID devSurveyId, DevSurveyQuestionRequest request) {
+        DevSurveyQuestionEntity question = new DevSurveyQuestionEntity();
+        question.setId(UuidV7.next());
+        question.setDevSurveyId(devSurveyId);
+        question.setType(request.getType());
+        question.setQuestion(request.getQuestion());
+        question.setChoicesJson(toChoicesJson(request.getType(), request.getChoices()));
+        question.setSortOrder(request.getSortOrder());
+        question.setCreatedAt(Instant.now());
+        curriculumMapper.insertSurveyQuestion(question);
+        return question;
     }
 
     /** 소속된 문항을 함께 삭제한다. */
