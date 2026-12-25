@@ -223,7 +223,7 @@ class CourseDevProjectE2ETest {
                 """);
         mvc.perform(multipart(PROJECT + "/dev-lessons/import", projectId).file(lessons).with(developer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.mode").value("VALIDATE"))
+                .andExpect(jsonPath("$.mode").value("validate"))
                 .andExpect(jsonPath("$.validRows").value(2));
         mvc.perform(multipart(PROJECT + "/dev-lessons/import", projectId).file(lessons).param("mode", "commit")
                         .with(developer))

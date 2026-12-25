@@ -85,10 +85,10 @@ public final class CsvUtil {
 
     /** 요청의 mode를 변환한다. 없으면 VALIDATE이고 validate, commit이 아니면 400이다. */
     public static ImportMode toImportMode(String mode) {
-        if (mode == null || mode.equalsIgnoreCase(ImportMode.VALIDATE.name())) {
+        if (mode == null || mode.equalsIgnoreCase(ImportMode.VALIDATE.getValue())) {
             return ImportMode.VALIDATE;
         }
-        if (mode.equalsIgnoreCase(ImportMode.COMMIT.name())) {
+        if (mode.equalsIgnoreCase(ImportMode.COMMIT.getValue())) {
             return ImportMode.COMMIT;
         }
         throw ApiException.validation("mode", mode, CommonErrorCode.COMMON_NOT_ALLOWED_VALUE);
