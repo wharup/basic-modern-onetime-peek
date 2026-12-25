@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import com.example.lms.classes.service.dto.LessonCreateRequest;
 import com.example.lms.common.error.ApiException.FieldViolation;
 import com.example.lms.common.error.CommonErrorCode;
+import com.example.lms.common.validation.ConstraintViolationUtil;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
@@ -43,8 +44,8 @@ public class LessonImportValidator {
     }
 
     /**
-     * 위반이 없으면 빈 목록이다. 사유 코드는 API 요청의 검증과 같이 제약의 이름에서 정한다(@NotBlank는 COMMON_NOT_BLANK). 값이
-     * 있는데 정수로 변환하지 못했으면 COMMON_TYPE_MISMATCH이다.
+     * 위반이 없으면 빈 목록이다. 사유 코드는 API 요청의 검증과 같다({@link ConstraintViolationUtil}). 값이 있는데 정수로 변환하지
+     * 못했으면 COMMON_TYPE_MISMATCH이다.
      *
      * @param row     파일의 행
      * @param request 그 행을 {@link #toCreateRequest}로 변환한 값
@@ -67,9 +68,6 @@ public class LessonImportValidator {
         if (violation.getInvalidValue() == null && row.get(field) != null) {
             return new FieldViolation(field, row.get(field), CommonErrorCode.COMMON_TYPE_MISMATCH, Map.of());
         }
-        String constraint = violation.getConstraintDescriptor().getAnnotation().annotationType().getSimpleName();
-        String code = "COMMON_" + constraint.replaceAll("(?<=[a-z])(?=[A-Z])", "_").toUpperCase();
-        return new FieldViolation(field, violation.getInvalidValue(), CommonErrorCode.valueOf(code),
-                violation.getConstraintDescriptor().getAttributes());
+        return ConstraintViolationUtil.toFieldViolation(field, violation.getInvalidValue(), violation);
     }
 }
