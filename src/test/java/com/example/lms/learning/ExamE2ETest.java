@@ -398,7 +398,7 @@ class ExamE2ETest {
         UUID classId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO CLASS (ID, COURSE_ID, COHORT_NAME, TITLE, STATUS, APPLY_START_AT, APPLY_END_AT, CAPACITY, START_DATE, END_DATE)
-                VALUES (?, ?, '1기', '스프링 기초', 'IN_PROGRESS', '2026-01-01 00:00:00+00', '2026-01-31 00:00:00+00', 10, '2026-02-01', '2099-03-31')
+                VALUES (?, ?, '1기', '스프링 기초', 'OPEN', '2026-01-01 00:00:00+00', '2026-01-31 00:00:00+00', 10, '2026-02-01', '2099-03-31')
                 """, classId, courseId);
         jdbc.update("INSERT INTO CLASS_STAFF (CLASS_ID, USER_ID, STAFF_ROLE) VALUES (?, ?, 'OPERATOR')", classId,
                 operatorId);

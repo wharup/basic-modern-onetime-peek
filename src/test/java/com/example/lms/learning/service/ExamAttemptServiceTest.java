@@ -309,6 +309,19 @@ class ExamAttemptServiceTest {
         }
 
         @Test
+        void 종료_시각이_지난_응시의_자동_제출로_수료했으면_시작할_수_없다() {
+            //1. 처음에는 수강 중이었으나 자동 제출한 뒤에는 수강 중이 아닌 상황 준비
+            ExamEntity exam = exam();
+            attempts(exam, expiredAttempt(exam));
+            when(enrollmentService.isOwnEnrolled(ENROLLMENT_ID, CURRENT_USER_ID, CLASS_ID)).thenReturn(true, false);
+
+            //2. 시작하면 오류를 반환하고 새 응시를 저장하지 않는지 확인
+            assertRejected(() -> start(exam), EnrollmentErrorCode.ENROLLMENT_NOT_ENROLLED,
+                    Map.of("enrollmentId", ENROLLMENT_ID));
+            assertNotStarted();
+        }
+
+        @Test
         void 수강_건_ID가_누락된_경우_오류를_반환한다() {
             //1. enrollmentId가 없는 요청
             assertInvalid(() -> examAttemptService.start(exam().getId(), new ExamAttemptStartRequest()),

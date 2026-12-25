@@ -132,7 +132,11 @@ public class ExamAttemptService {
                 submitAndGrade(attempt, now);
             }
         }
-        //2.3 응시 횟수
+        //2.3 자동 제출로 합격해 수료했으면 새로 응시할 수 없다. 이때 자동 제출과 수료도 롤백되고 배치가 처리한다
+        if (!enrollmentService.isOwnEnrolled(enrollmentId, currentUserId, exam.getClassId())) {
+            throw EnrollmentExceptions.notEnrolled(enrollmentId);
+        }
+        //2.4 응시 횟수
         if (attempts.size() >= exam.getMaxAttempts()) {
             throw ExamExceptions.attemptLimitExceeded(exam);
         }
