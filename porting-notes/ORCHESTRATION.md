@@ -133,3 +133,16 @@ Ultracode on (워크플로 사용, 워크플로 하나는 에이전트 10개 미
 - 원본 무변경 확인(14:17): basic 5a6436f status 0, v2 f1e3d3b status 0. 설계 문서 저장소의 미추적 파일 1개는 사용자가 열어 둔 엑셀의 잠금 파일(`~$테스트 목록_261223.xlsx`)이다. 남아 있는 java 프로세스 2개는 사용자의 Eclipse이다(내 것이 아님).
 - 재개 방법: `Workflow({scriptPath: ...peek-w2-development-classes-wf_a8799a0f-e47.js, resumeFromRunId: 'wf_a8799a0f-e47'})` → 끝난 에이전트 3개는 캐시에서 반환되고 test:classes만 다시 실행된다(프롬프트가 "중단된 작업의 파일을 확인하고 이어서 한다"를 포함). 그 뒤 w2-classes 병합 → 전체 테스트 → W3(learning-a ∥ learning-b ∥ survey) → W4(completion + 모듈 간 E2E) → 전체 범위 표(새 파일 `test-summary-exp-full.html`) → 보고. 나머지 모듈의 코드 리뷰는 하지 않는다.
 - 사용량 실측: W2(에이전트 약 3.7개분) ≈ 5시간 창의 9~10%p → Opus high 에이전트 1개 ≈ 2.5%p. 남은 일 ≈ 에이전트 8.5개 ≈ 21%p + 내 진행 약 5%p.
+
+## 14:20 이후 (사용자: "90%에 도달했다면 멈추지 말고 나머지 작업 계속 해줘")
+
+- 90%에서 멈추는 지시는 해제됨. 다만 5시간 한도 100%는 물리적 한계(16:50 KST 재설정, 추가 사용량 꺼짐). 14:20에 91%.
+- 14:21: w2-classes의 main 코드 커밋(fe8c898)만 NEW main에 병합(1f6da84), 전체 테스트 647개 통과. 차수의 테스트(WIP 0a0f550)는 아직 병합 전.
+- 14:25: **W3 main 워크플로 시작**: Task `w8n9tmgco`, Run `wf_394c3967-52e`, 스크립트 `...\workflows\scripts\peek-w3-main-learning-survey-wf_394c3967-52e.js`. learning-a(과제·제출, w3-learning-a, wt/learning-a) ∥ learning-b(시험·응시·배치, w3-learning-b) ∥ survey(w3-survey). main 코드만. Opus high. 작업자 메모 `W2-NOTES.md` 추가. 두 learning 작업자가 `learning/event/ClassCreatedEventListener.java`를 각자 작성한다 → **병합할 때 내가 하나로 합친다**(add/add 충돌).
+- 백그라운드 대기 `bckftwuuw`(16:53에 끝남 → 나를 다시 깨움). keep-awake(session_idle) 요청함.
+- **재설정 뒤(16:53~) 할 일**:
+  1. (재설정 전에 못 했으면) W3 main 세 브랜치를 main에 병합(리스너 합치기) → 전체 테스트. main 보고를 `NOTES/reports/main-<key>.json`으로 저장.
+  2. 동시에 시작: (a) W2 재개 `resumeFromRunId: wf_a8799a0f-e47`(test:classes만 다시 실행), (b) 새 워크플로: test:learning-a, test:learning-b, test:survey(testlist-50/60/70) + main:completion(worktree wt/completion, 브랜치 w4-completion, main에서 분기, dossier-crosscut.md 참고, testlist-80).
+  3. 모두 끝나면 브랜치들을 main에 병합 → 전체 테스트 → test:completion(모듈 간 E2E 포함: 차수 개설의 복제, 수료 판정)을 병합된 main 기준 worktree에서 실행 → 병합 → `./gradlew cleanTest build`.
+  4. 전체 범위 표를 새 파일 `build/test-list/test-summary-exp-full.html`로 생성(기존 notice-test-summary-exp.html은 그대로 둔다). testlist-*.txt를 `NEW/scripts/test-list/`에 복사.
+  5. NEW CLAUDE.md 갱신, porting-notes 갱신, 원본 무변경 확인, 서버 기동 확인(가능하면), 보고. 나머지 모듈의 코드 리뷰는 하지 않는다.
