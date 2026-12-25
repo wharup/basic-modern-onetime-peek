@@ -16,3 +16,11 @@
 - 오류: 404의 details는 찾지 못한 대상의 ID이다. 수강 상태, 마감, 중복 제출 오류의 details에 enrollmentId나 assignmentId를 담는다(정의서는 "-").
 - 옮기지 않음: v2의 MultipartBindingAdvice, 명세에만 있는 xlsx 추출, 감사 로그, 알림, MIME 검사, 첨부 내려받기.
 - 병합: ClassCreatedEventListener는 시험 쪽도 작성한다. 두 호출을 한 클래스에 합쳐야 한다. 병합 뒤에는 차수 개설 응답의 copied.assignments가 과정의 과제 수가 된다.
+
+## 테스트에서 정한 것
+
+- 첨부 파일의 규칙(확장자, 크기 경계, 이름, 경로)은 `SubmissionFileStorageTest`(순수 단위)가 확인하고 Service 테스트는 파일 저장을 목으로 대체한다.
+- API 문서 테스트는 두지 않는다. 허용 정렬과 파일 형식이 문서에 들어가는 것은 공통 처리이고 identity의 테스트가 확인한다.
+- `SubmissionE2ETest`는 첨부 파일을 `build/test-uploads`에 저장한다(`app.upload-dir`을 변경). 개발용 폴더(`data/uploads`)에 쓰지 않으려는 것이다.
+- 신청, 대기, 수료, 만료, 취소 가운데 어느 상태가 수강 중이 아닌지는 classes의 판단이므로 여기서는 `isOwnEnrolled`가 false인 경우 하나로 확인한다.
+- 수정하지 않은 것: 채점 전의 재제출은 회차를 변경하지 않으므로, 강사의 채점이 조회한 뒤 저장하기 전에 학습자가 재제출하면 채점이 저장된다. 명세가 정하지 않은 경합이라 그대로 둔다.

@@ -34,7 +34,10 @@ com.example.lms
 ├─ identity    로그인, 사용자, 역할, 권한 목록, 기본 데이터(seed)
 ├─ course      과정의 등록, 조회, 수정, 사용 중단, 문항의 유형과 검사
 ├─ development 개발 프로젝트, 개발 커리큘럼, 과정 등록 API
-├─ classes     차수 (공지가 참조하는 부분과 이벤트만)
+├─ classes     차수, 담당자, 차시, 수강, 차시 진도, 수강 만료 배치(job), 이벤트 클래스
+├─ learning    과제, 제출, 시험, 문항, 응시, 답안, 채점, 시험 만료 배치(job), 차수 개설 이벤트의 처리(event)
+├─ survey      설문, 문항, 응답, 집계, 차수 개설 이벤트의 처리(event)
+├─ completion  수료 판정(service), 학습 활동 이벤트의 처리(event)
 └─ notice
     ├─ common          오류 코드, 권한 상수, 예외
     ├─ rest            Controller
@@ -44,7 +47,7 @@ com.example.lms
         └─ dto         엔티티, 조회 결과, 조회 조건, enum
 ```
 
-`identity`, `course`, `development`의 안은 `notice`와 같은 구조이다. 차수(`classes` 전체), 학습(`learning`), 설문(`survey`), 수료(`completion`)는 아직 main에 없다.
+`identity`, `course`, `development`, `classes`, `learning`, `survey`의 안은 `notice`와 같은 구조이다. 배치는 `{모듈}.job`, 이벤트를 받는 리스너는 `{모듈}.event`에 둔다. `completion`은 API가 없어 `service`와 `event`만 있다.
 
 `common` 바로 아래에는 클래스를 두지 않는다. 요청 DTO에 붙이는 검증 애너테이션과 그 검사 클래스는 정렬에 관한 것(`SortOptions`)도 `validation`에 둔다. 정렬 값을 검사해 enum으로 변환하는 `SortValidator`는 애너테이션의 검사 클래스가 아니므로 `paging`에 둔다.
 
@@ -179,7 +182,7 @@ Service가 주입받는 것은 자기 모듈의 매퍼, 다른 모듈의 Service
 - 공통 동작: 모든 API에 걸친 것이다. 일시의 형식과 시간대 헤더(`TimeFormatTest`), 검증 실패와 권한 없음의 오류 응답(`ValidationErrorResponseTest`)은 특정 기능에 의존하지 않도록 테스트용 API를 두고 `common.web`에서 확인한다. 공지의 오류 응답과 API 문서는 Service를 `@MockitoBean`으로 대체하고 MockMvc로 확인한다(`NoticeErrorResponseTest`, `NoticeApiDocsTest`).
 - 테스트 클래스는 자기 기능만 확인한다. `PublishedNotice~Test`는 공지 관리(`Notice`)의 기능을 검증하지 않는다.
 - 테스트 메서드의 이름은 한글 문장으로 쓰고(`보관된_공지는_수정할_수_없다`), 본문은 단계 주석(`//1.`, `//2.`)으로 나눈다.
-- 유스케이스, API, 기능과 테스트의 대응은 `build/test-list/notice-test-summary-exp.html`에 표로 정리한다(git에는 넣지 않는다). `python scripts/test-list/test_table.py . build/test-list/notice-test-summary-exp.html scripts/test-list/testlist-*.txt`로 생성한다. `./gradlew clean`은 `build/test-list`를 삭제하므로 그 뒤에는 다시 생성한다.
+- 유스케이스, API, 기능과 테스트의 대응은 `build/test-list/`에 표로 정리한다(git에는 넣지 않는다). 전체 범위의 표는 `test-summary-exp-full.html`이고 `python scripts/test-list/test_table.py . build/test-list/test-summary-exp-full.html scripts/test-list/testlist-*.txt`로 생성한다. `notice-test-summary-exp.html`은 공지, 사용자와 역할, 과정까지 이식한 시점의 표이다(`testlist-00`, `10`, `20`만 입력으로 준다). 테스트를 추가하면 그 모듈의 `testlist-*.txt`에 줄을 추가하고 `--check`로 검사한다. `./gradlew clean`은 `build/test-list`를 삭제하므로 그 뒤에는 다시 생성한다.
 
 ## 작업 방식
 
@@ -196,7 +199,10 @@ basic-modern에는 없고 이식하면서 새로 정한 것이다. 기준의 규
 - 모듈의 의존은 한 방향이다. `identity ← course ← development`, `identity, course ← classes ← learning, survey, notice`, `classes, learning, survey ← completion`. `security`만 `identity`를 부른다(토큰을 확인한 뒤 `AuthService.loadCurrentUser`).
 - 권한 선언은 셋 가운데 하나를 Service의 모든 공개 메서드에 붙인다. `@RequirePermission`(현재 사용자의 권한), `@PublicApi`(확인하는 것이 없는 표시. 로그인, 인증에 쓰는 조회, 다른 모듈이 묻는 `UserService.isAssignable`), `@RequireSystem`(SYSTEM 주체만. 배치와 수료 판정이 사용한다).
 - SYSTEM 주체로 실행할 코드는 `SystemContextUtil.runAsSystem`, `callAsSystem`으로 감싼다. 실행하는 동안에는 현재 사용자가 없고, 끝나면 원래의 인증 정보로 되돌아간다.
-- 모듈의 의존 방향과 반대인 호출은 이벤트로 한다. 이벤트 클래스는 `classes.common`에 둔다(`ClassCreatedEvent`, `LearningActivityEvent`). 아직 발행하는 곳과 받는 곳은 없다.
+- 모듈의 의존 방향과 반대인 호출은 이벤트로 한다. 이벤트 클래스는 `classes.common`에 둔다. `ClassCreatedEvent`는 `ClassService.create`가 발행하고, 학습과 설문의 `ClassCreatedEventListener`가 받아 과정의 과제, 시험, 설문을 차수로 복제한다(`copyFromCourse`). `LearningActivityEvent`는 진도 저장, 과제의 제출과 채점, 시험의 응시 확정과 서술형 채점, 필수 설문의 응답 저장이 발행하고, `completion`의 `LearningActivityEventListener`가 받아 SYSTEM 주체로 수료 판정을 부른다. 리스너는 이벤트를 발행한 요청의 트랜잭션 안에서 실행되므로 리스너가 실패하면 그 요청의 저장도 롤백된다.
+- 수료 판정은 `CompletionService.judge(enrollmentId)`(`@RequireSystem`)가 한다. 네 조건(진도, 필수 과제의 제출, 필수 시험의 합격, 필수 설문의 응답)을 각 모듈의 Service에 묻고(`EnrollmentService.isProgressSatisfied`, `AssignmentService.isRequiredAllSubmitted`, `ExamService.isRequiredAllPassed`, `SurveyService.isRequiredAllSubmitted`) 모두 참이면 `EnrollmentService.complete`를 부른다. 수료한 뒤에는 과제가 반려되거나 시험이 다시 채점되어도 되돌리지 않는다.
+- 배치는 `@Scheduled`를 붙인 컴포넌트가 `SystemContextUtil.runAsSystem` 안에서 Service를 부른다(`classes.job.EnrollmentExpiryJob`, `learning.job.ExamExpiryJob`). 실행 시각과 간격은 `application.yml`의 `app.job`에 있다.
+- 학습과 설문의 조회에서 학습자의 범위(그 차수를 수강 중이거나 수료했는지)는 SQL이 `ENROLLMENT`를 직접 읽어 판단한다. "판단에 쓰는 값은 그 모듈의 Service에 묻는다"는 규칙과 어긋나며 `CODE-REVIEW.md` 2.2와 같은 문제이다.
 - 파일 추출과 가져오기는 `common.file`이 맡는다. 형식은 csv만 지원한다(`CsvUtil.toExportFile`, `read`). 추출은 50,000건, 가져오기는 1,000행까지이다. Controller는 `FileResponseUtil.attachment`로 응답을 생성한다.
 - 사유 코드 10개를 추가했다(`COMMON_EMAIL`, `COMMON_PATTERN`, `COMMON_NOT_EMPTY`, `COMMON_POSITIVE`, `COMMON_DECIMAL_MIN`, `COMMON_DECIMAL_MAX`, `COMMON_DUPLICATE_VALUE`, `COMMON_INVALID_REFERENCE`, `COMMON_NOT_ALLOWED_VALUE`, `COMMON_LIMIT_EXCEEDED`). API 정의서 1.3의 표에는 없다. 설계 문서는 이 프로젝트에서 수정하지 않는다.
 - 기본 데이터는 `identity.seed.DataSeeder`가 시작할 때 저장한다(`app.seed.enabled`). 권한 89개, 기본 역할 9개, 개발용 계정 10개이다. 권한과 기본 역할의 목록은 `identity.common.PermissionCatalog`에 있다.
@@ -207,16 +213,26 @@ basic-modern에는 없고 이식하면서 새로 정한 것이다. 기준의 규
 
 ## 아직 구현하지 않은 것
 
-- 차수, 학습, 설문, 수료 모듈은 아직 main에 없다. 차수는 브랜치 `w2-classes`에 main 코드와 작성 중에 중단된 테스트가 있다(테스트의 통과 여부를 확인하지 않았다). 학습, 설문, 수료는 시작하지 않았다.
+- 개발, 차수, 학습, 설문, 수료 모듈의 코드는 리뷰하지 않았다. `CODE-REVIEW.md`의 대상은 공지, 공통, 보안, 과정, 사용자와 역할이다.
 - 파일 형식은 csv만 지원한다(xlsx 없음). 감사 로그, 권한 캐시 무효화, 사용자 역할의 변경 이력 추출은 API 정의서에 있으나 구현하지 않았다.
 - PostgreSQL에서는 실행해 보지 않았다. 새 SQL은 H2의 PostgreSQL 모드에서만 확인했다.
 - 모든 공개 메서드에 권한 선언이 있는지 검사하는 수단(ArchUnit 등)이 없다. grep으로만 확인했다.
-- `ClassService`는 공지가 담당을 묻는 메서드(`isOperator`)만 있다. 차수를 조회하는 API와 Controller, 차수의 엔티티와 응답이 없다. 차수 상세 조회를 구현할 때는 과정 관리자이거나 그 차수의 운영자, 강사인지를 본문에서 확인한다(API 정의서 ②, 6.2).
-- 차수 담당자를 지정하는 API(API 정의서 ⑦)가 없다. `class_staff`는 읽기만 한다.
 - `schema.sql`, `schema-h2.sql`은 원래 `lms-api-v2`의 `scripts/gen_persistence.py`가 엔티티 정의서에서 생성한 것인데, 차수 담당자(`class_staff`)는 이 프로젝트에서 직접 수정했다.
-- 이벤트 발송은 자리만 표시해 두었다.
-- `classes`, `identity`는 공지가 참조하는 부분만 있다.
 - 공지 관리자가 없는 차수를 대상으로 공지를 작성하면 DB의 외래키 오류(400 `COMMON_CONSTRAINT_VIOLATION`)로 끝난다. `canCreate`가 공지 관리자면 차수를 확인하지 않고 true를 반환하기 때문이다.
+
+## 명세와 다르거나 막지 않은 곳
+
+이식하면서 작업자가 정했거나 발견하고 수정하지 않은 것이다. 근거는 `porting-notes/decisions-*.md`에 있다.
+
+- 추출의 `format`을 생략하면 csv이다(API 정의서의 기본값은 xlsx). 사용자 역할의 추출(6장 ⑯)은 변경 이력이 아니라 지금 부여된 역할을 추출한다.
+- 차수 목록에서 운영자와 강사에게 담당하지 않는 차수도 모집 중이거나 마감되었으면 조회된다. API 정의서 3장 ①은 담당 차수만 적는다.
+- 과제는 그 차수의 강사만 채점한다. 설문의 접근 범위에는 강사가 없다.
+- 서술형을 채점할 때마다 `LearningActivityEvent`를 발행한다. 채점하지 않은 서술형이 남아 있어도 발행한다(판정은 합격 여부로 한다).
+- 채점 전의 재제출과 채점이 겹치면 채점이 그대로 저장된다.
+- 서로 다른 두 수료 조건을 마지막으로 충족하는 요청이 동시에 처리되면 수료로 변경되지 않을 수 있다. 최소 진도율을 낮추거나 필수 항목을 삭제해 조건이 충족된 경우에는 다음 학습 활동이 있을 때까지 판정하지 않는다.
+- 서로 다른 두 차시가 동시에 완료되면 진도율이 한 차시만큼 적게 저장될 수 있다.
+- 시험의 `openAt`, 차수의 `applyStartAt`을 마이크로초보다 정밀한 값으로 저장한 뒤 같은 값으로 다시 요청하면 변경으로 판단한다.
+- API 정의서 7장의 actor 기록(감사 로그)은 저장할 구조가 없어 남기지 않는다.
 
 ## 이야기만 하고 정하지 않은 것
 

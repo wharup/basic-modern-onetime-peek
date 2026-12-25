@@ -28,3 +28,5 @@
 - 다른 모듈이 묻는 EnrollmentService의 판단(isEnrolled, isOwnEnrolled, isOwner)은 @PublicApi, 수료와 만료(isProgressSatisfied, complete, expire)는 @RequireSystem이다.
 - Controller는 자원별로 나눈다(차수, 차시, 수강, 차시 진도).
 - 구현하지 않은 것: xlsx, 감사 로그, 캐시 무효화, 승인과 승급의 알림.
+- 접근: API 정의서 3장 ① 처리 1은 운영자와 강사의 목록을 담당 차수로만 적지만, 역할이 아니라 권한으로 판단하는 6.2의 원칙에 따라 다른 차수의 모집 중, 마감 차수도 조회된다(위 첫 항목). 추출(⑳)은 담당하는 차수만이다.
+- 테스트: 겹친 신청과 취소는 EnrollmentE2ETest가 H2에서 확인한다. 이벤트를 받는 모듈이 없으므로 개설 응답의 copied는 차시의 수만 E2E로 확인한다.

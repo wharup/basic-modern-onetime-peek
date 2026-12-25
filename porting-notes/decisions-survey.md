@@ -22,3 +22,10 @@
 - 필수 설문이 없는 차수의 `isRequiredAllSubmitted`는 true이다.
 - 이벤트 리스너의 클래스 이름이 다른 모듈(learning)과 같아 빈 이름을 `surveyClassCreatedEventListener`로 정했다. 다른 모듈은 기본 이름을 써도 충돌하지 않지만, 그런 모듈이 둘이면 둘 가운데 하나는 이름을 따로 정해야 한다.
 - 문항과 답변의 검사는 static 클래스 `SurveyRequestValidator`에 모았다.
+
+## 테스트에서 정한 것
+
+- 응답 기간의 경계(시작 일시 포함, 종료 일시 제외)는 Service가 현재 시각을 직접 읽어 고정할 수 없으므로 `SurveyEntityTest`(순수 단위)가 확인한다.
+- `SurveyMapperTest`의 응답은 `jdbc`가 아니라 `SurveyResponseMapper`로 저장한다. 같은 트랜잭션에서 같은 조회를 반복하면 MyBatis의 1차 캐시가 남아 `jdbc`로 넣은 행이 보이지 않는다.
+- API 문서 테스트는 두지 않았다. 설문에는 페이지와 정렬이 없어 모듈 고유로 확인할 항목이 없다. 오류 응답은 `SurveyErrorResponseTest`가 고유 오류 코드의 메시지(한국어, 영어)만 확인한다.
+- 이벤트를 받아 복제하는 흐름과 차수 개설 응답의 `copied`는 설문의 테스트 목록에 넣지 않았다. completion의 E2E와 classes가 확인한다.

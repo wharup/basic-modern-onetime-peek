@@ -1,0 +1,296 @@
+#UC-L03 과제 목록 조회|GET /classes/{classId}/assignments|학습/AssignmentService
+=차수의 과제를 조회한다
+>정상|차수의 과제가 마감 일시 순으로 조회된다
+과제의 제목, 설명, 마감 일시, 만점, 수료 필수 여부가 조회된다|다른 차수의 과제는 제외된다|AssignmentServiceTest.Search.학습자에게_과제와_내_제출의_상태와_점수가_조회된다;AssignmentMapperTest.selectListByClassId는_저장한_모든_필드를_제출_건수와_그_수강_건의_제출물과_함께_읽는다;AssignmentMapperTest.selectListByClassId는_그_차수의_과제만_마감_일시가_빠른_순서로_조회한다
+마감 일시가 빠른 과제부터 조회된다||AssignmentMapperTest.selectListByClassId는_그_차수의_과제만_마감_일시가_빠른_순서로_조회한다;AssignmentE2ETest.운영자가_과제를_등록하고_수정하고_삭제하면_학습자의_과제_목록에_반영된다
+과제별 제출 건수가 함께 조회된다|담당자와 과정 총괄 관리자에게는 모든 수강생의 건수, 학습자에게는 본인의 건수(0 또는 1)이다|AssignmentServiceTest.Search.학습자에게는_본인의_제출_건수만_응답한다;AssignmentServiceTest.Search.담당자와_과정_총괄_관리자에게는_모든_수강생의_제출_건수와_함께_조회된다;AssignmentMapperTest.selectListByClassId는_과제마다_제출물을_세고_그_수강_건이_제출하지_않았으면_제출물이_null이다
+>정상|학습자에게는 내 제출 상태와 점수가 함께 조회된다
+제출한 과제는 내 제출물의 ID, 상태, 점수가 조회된다|채점 전이면 점수는 null이다|AssignmentServiceTest.Search.학습자에게_과제와_내_제출의_상태와_점수가_조회된다;AssignmentMapperTest.selectListByClassId는_저장한_모든_필드를_제출_건수와_그_수강_건의_제출물과_함께_읽는다;SubmissionE2ETest.강사가_채점할_제출물을_찾아_채점하고_성적을_추출한다
+제출하지 않은 과제의 내 제출은 null이다|다른 수강생의 제출물은 내 제출로 조회되지 않는다|AssignmentServiceTest.Search.학습자에게_과제와_내_제출의_상태와_점수가_조회된다;AssignmentMapperTest.selectListByClassId는_과제마다_제출물을_세고_그_수강_건이_제출하지_않았으면_제출물이_null이다
+수강 건이 여러 개이면 수강 중이거나 수료한 가장 최근 수강 건이 기준이다|취소되었거나 만료된 수강 건은 제외된다|AssignmentMapperTest.selectLearningEnrollmentId는_그_사용자가_그_차수에_가장_최근에_신청한_것을_조회한다;AssignmentMapperTest.selectLearningEnrollmentId는_수강_중이거나_수료한_수강_건만_조회한다
+>정상|담당자와 과정 총괄 관리자에게도 조회된다
+운영자나 강사로 지정된 차수의 과제가 조회된다|수강 건이 없으면 내 제출은 null이다|AssignmentServiceTest.Search.담당자와_과정_총괄_관리자에게는_모든_수강생의_제출_건수와_함께_조회된다;AssignmentE2ETest.운영자가_과제를_등록하고_수정하고_삭제하면_학습자의_과제_목록에_반영된다
+과정 총괄 관리자에게는 모든 차수의 과제가 조회된다||AssignmentServiceTest.Search.담당자와_과정_총괄_관리자에게는_모든_수강생의_제출_건수와_함께_조회된다
+>대안|과제가 없으면 빈 목록이 조회된다
+오류 없이 빈 목록이 조회된다||AssignmentServiceTest.Search.과제가_없으면_빈_목록이다
+=조회할 수 없는 요청에는 오류를 반환한다
+>예외|차수 ID가 누락된 경우 오류를 반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||AssignmentServiceTest.ID가_null이면_입력_오류를_반환한다
+>예외|조회 권한이 없으면 오류를 반환한다
+조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(assignment:read)을 응답에 포함한다|AssignmentServiceTest.Search.조회_권한이_없으면_403이다
+>예외|담당하지도 수강하지도 않는 차수는 없는 차수와 동일하게 찾을 수 없다
+수강 중이거나 수료한 수강 건이 없는 학습자는 차수를 찾을 수 없다(404)|신청, 대기, 취소, 만료 상태의 수강 건만 있는 경우 포함|AssignmentServiceTest.Search.담당자도_아니고_수강_중이거나_수료한_수강_건도_없으면_차수의_404이다;AssignmentMapperTest.selectLearningEnrollmentId는_수강_중이거나_수료한_수강_건만_조회한다
+담당하지 않는 차수와 없는 차수는 찾을 수 없다(404)|찾으려던 차수 ID를 응답에 포함한다|AssignmentServiceTest.Search.담당자도_아니고_수강_중이거나_수료한_수강_건도_없으면_차수의_404이다
+
+#UC-M01 과제 등록, 수정, 삭제|POST /classes/{classId}/assignments|학습/AssignmentService
+=과제를 등록한다
+>정상|담당 차수에 과제를 등록한다
+제목, 설명, 마감 일시, 만점, 수료 필수 여부가 저장된다|제목의 앞뒤 공백은 제거한다. 등록한 과제의 ID를 응답에 포함한다|AssignmentServiceTest.Create.운영자는_운영하는_차수에_과제를_등록한다;AssignmentMapperTest.selectById와_selectByIdAndEnrollmentId는_insert로_저장한_모든_필드를_그대로_읽는다;AssignmentE2ETest.운영자가_과제를_등록하고_수정하고_삭제하면_학습자의_과제_목록에_반영된다
+>정상|과정 총괄 관리자는 모든 차수에 과제를 등록한다
+운영자로 지정되지 않은 차수에도 등록된다|등록 권한이 있는 경우이다|AssignmentServiceTest.Create.과정_총괄_관리자는_운영하지_않는_차수에도_등록한다
+=입력이 올바르지 않으면 오류를 반환한다
+>예외|필수 항목이 누락된 경우 오류를 반환한다
+제목, 설명, 마감 일시, 만점이 누락된 경우 오류를 반환한다(400)|제목과 설명은 공백뿐인 경우 포함|AssignmentServiceTest.Create.필수_항목이_누락된_경우_등록할_수_없다
+차수 ID가 누락된 경우 오류를 반환한다(400)|다른 모듈이 null을 넘긴 경우이다|AssignmentServiceTest.ID가_null이면_입력_오류를_반환한다
+>예외|입력값이 허용 범위를 벗어나면 오류를 반환한다
+제목이 200자, 설명이 10,000자를 초과하면 오류를 반환한다(400)|201자, 10,001자. 200자와 10,000자는 등록된다|AssignmentServiceTest.Create.제목이나_설명이_길이_제한을_초과하면_등록할_수_없다
+만점이 1~1000을 벗어나면 오류를 반환한다(400)|0, 1001. 1과 1000은 등록된다|AssignmentServiceTest.Create.만점이_1에서_1000을_벗어나면_등록할_수_없다
+마감 일시가 현재 이후가 아니면 오류를 반환한다(400)|이미 지난 일시|AssignmentServiceTest.Create.마감_일시가_현재_이후가_아니면_등록할_수_없다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|등록 권한이 없으면 오류를 반환한다
+등록 권한이 없으면 오류를 반환한다(403)|필요한 권한(assignment:create)을 응답에 포함한다. 입력 오류보다 먼저 확인한다|AssignmentServiceTest.Create.등록_권한이_없으면_입력_오류가_있어도_403이다
+>예외|운영자로 지정되지 않은 차수는 없는 차수와 동일하게 찾을 수 없다
+다른 운영자가 담당하는 차수와 없는 차수는 찾을 수 없다(404)||AssignmentServiceTest.Create.운영자로_지정되지_않은_차수는_404이다
+강사로만 지정된 차수는 찾을 수 없다(404)||AssignmentServiceTest.Create.운영자로_지정되지_않은_차수는_404이다
+
+#UC-M01 과제 등록, 수정, 삭제|PUT /assignments/{assignmentId}|학습/AssignmentService
+=과제를 수정한다
+>정상|과제의 모든 항목을 교체한다
+제목, 설명, 마감 일시, 만점, 수료 필수 여부가 요청한 값으로 변경된다|변경된 과제를 응답에 포함한다. 차수는 변경되지 않는다|AssignmentServiceTest.Update.운영자는_운영하는_차수의_과제의_모든_항목을_교체한다;AssignmentMapperTest.update는_차수와_생성_일시를_제외한_모든_값을_저장한다;AssignmentMapperTest.update는_다른_과제를_변경하지_않고_없는_과제면_0이다;AssignmentE2ETest.운영자가_과제를_등록하고_수정하고_삭제하면_학습자의_과제_목록에_반영된다
+>대안|제출물이 있는 과제는 마감 일시를 연장할 수 있다
+만점이 같고 마감 일시가 같거나 뒤이면 수정된다||AssignmentServiceTest.Update.제출물이_있는_과제는_만점을_그대로_두고_마감_일시를_연장한다;AssignmentServiceTest.Update.제출물이_있어도_마감_일시가_그대로이면_다른_항목을_수정한다
+>대안|마감 일시가 지난 과제도 수정할 수 있다
+마감 일시를 그대로 두고 제목과 설명을 수정할 수 있다|마감 일시가 현재 이후인지는 등록할 때만 확인한다|AssignmentServiceTest.Update.마감_일시가_지난_과제의_제목과_설명을_수정한다
+=입력이 올바르지 않으면 오류를 반환한다
+>예외|입력값이 허용 범위를 벗어나면 오류를 반환한다
+필수 항목이 누락되었거나 제목, 설명, 만점이 등록과 같은 범위를 벗어나면 오류를 반환한다(400)||AssignmentServiceTest.Update.입력값이_허용_범위를_벗어나면_수정할_수_없다
+과제 ID가 누락된 경우 오류를 반환한다(400)|다른 모듈이 null을 넘긴 경우이다|AssignmentServiceTest.ID가_null이면_입력_오류를_반환한다
+=수정할 수 없는 상태이면 오류를 반환한다
+>예외|제출물이 있는 과제의 만점은 변경할 수 없다
+제출물이 있는 과제의 만점을 변경하면 오류를 반환한다(400 COMMON_INVALID_STATE)|높이거나 낮추는 경우 모두. 제출물이 없으면 변경된다|AssignmentServiceTest.Update.제출물이_있는_과제의_만점은_변경할_수_없다;AssignmentServiceTest.Update.운영자는_운영하는_차수의_과제의_모든_항목을_교체한다;SubmissionMapperTest.selectCountByAssignmentId는_그_과제의_제출물을_상태와_관계없이_센다
+>예외|제출물이 있는 과제의 마감 일시는 앞당길 수 없다
+제출물이 있는 과제의 마감 일시를 앞당기면 오류를 반환한다(400 COMMON_INVALID_STATE)|제출물이 없으면 변경된다|AssignmentServiceTest.Update.제출물이_있는_과제의_마감_일시는_앞당길_수_없다;AssignmentServiceTest.Update.운영자는_운영하는_차수의_과제의_모든_항목을_교체한다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|수정 권한이 없으면 오류를 반환한다
+수정 권한이 없으면 오류를 반환한다(403)|필요한 권한(assignment:update)을 응답에 포함한다|AssignmentServiceTest.Update.수정_권한이_없으면_403이다
+>예외|운영자로 지정되지 않은 차수의 과제는 없는 과제와 동일하게 찾을 수 없다
+다른 운영자의 차수나 강사로만 지정된 차수의 과제, 없는 과제는 찾을 수 없다(404)|찾으려던 과제 ID를 응답에 포함한다|AssignmentServiceTest.Update.운영자로_지정되지_않은_차수의_과제는_없는_과제와_같은_404이다;AssignmentMapperTest.selectById는_없는_ID면_null이다
+조회한 뒤 다른 요청이 과제를 삭제한 경우 찾을 수 없다(404)||AssignmentServiceTest.Update.조회한_뒤_다른_요청이_과제를_삭제한_경우_404이다;AssignmentMapperTest.update는_다른_과제를_변경하지_않고_없는_과제면_0이다
+
+#UC-M01 과제 등록, 수정, 삭제|DELETE /assignments/{assignmentId}|학습/AssignmentService
+=과제를 삭제한다
+>정상|제출물이 없는 과제를 삭제한다
+과제가 삭제되어 과제 목록에 조회되지 않는다|다른 과제는 삭제되지 않는다|AssignmentServiceTest.Delete.운영자는_운영하는_차수의_제출물이_없는_과제를_삭제한다;AssignmentMapperTest.delete는_그_과제만_삭제하고_없는_과제면_0이다;AssignmentE2ETest.운영자가_과제를_등록하고_수정하고_삭제하면_학습자의_과제_목록에_반영된다
+=삭제할 수 없는 요청에는 오류를 반환한다
+>예외|제출물이 있는 과제는 삭제할 수 없다
+제출물이 있는 과제를 삭제하면 오류를 반환한다(400 COMMON_INVALID_STATE)|과제는 그대로 남는다|AssignmentServiceTest.Delete.제출물이_있는_과제는_삭제할_수_없다;SubmissionMapperTest.selectCountByAssignmentId는_그_과제의_제출물을_상태와_관계없이_센다
+>예외|과제 ID가 누락된 경우 오류를 반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||AssignmentServiceTest.ID가_null이면_입력_오류를_반환한다
+>예외|삭제 권한이 없으면 오류를 반환한다
+삭제 권한이 없으면 오류를 반환한다(403)|필요한 권한(assignment:delete)을 응답에 포함한다|AssignmentServiceTest.Delete.삭제_권한이_없으면_403이다
+>예외|운영자로 지정되지 않은 차수의 과제는 없는 과제와 동일하게 찾을 수 없다
+다른 운영자의 차수나 강사로만 지정된 차수의 과제, 없는 과제는 찾을 수 없다(404)||AssignmentServiceTest.Delete.운영자로_지정되지_않은_차수의_과제는_없는_과제와_같은_404이다
+조회한 뒤 다른 요청이 과제를 삭제한 경우 찾을 수 없다(404)||AssignmentServiceTest.Delete.조회한_뒤_다른_요청이_과제를_삭제한_경우_404이다;AssignmentMapperTest.delete는_그_과제만_삭제하고_없는_과제면_0이다
+
+#UC-E01 차수 개설|차수를 개설할 때 실행(API 없음)|학습/AssignmentService
+=과정의 표준 과제를 차수의 과제로 복제한다
+>정상|차수를 개설하면 과정의 과제가 복제된다
+제목, 설명, 만점, 수료 필수 여부가 복제된다||AssignmentServiceTest.CopyFromCourse.과정의_표준_과제를_학습_종료일에_마감하는_과제로_복제한다
+마감 일시는 학습 종료일의 23시 59분 59초이다|요청의 시간대를 기준으로 한다|AssignmentServiceTest.CopyFromCourse.과정의_표준_과제를_학습_종료일에_마감하는_과제로_복제한다;AssignmentServiceTest.CopyFromCourse.마감_일시는_요청의_시간대로_정한다
+>대안|표준 과제가 없는 과정이면 복제하지 않는다
+오류 없이 과제를 저장하지 않는다||AssignmentServiceTest.CopyFromCourse.표준_과제가_없는_과정은_복제하지_않는다
+=복제할 수 없는 요청에는 오류를 반환한다
+>예외|차수 ID나 과정 ID가 누락된 경우 오류를 반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||AssignmentServiceTest.ID가_null이면_입력_오류를_반환한다
+>예외|차수 개설 권한이 없으면 오류를 반환한다
+차수 개설 권한이 없으면 오류를 반환한다(403)|필요한 권한(class:create)을 응답에 포함한다|AssignmentServiceTest.CopyFromCourse.차수_개설_권한이_없으면_403이다
+>예외|운영자로 지정되지 않은 차수는 찾을 수 없다
+과정 총괄 관리자가 아니고 운영자로 지정되지도 않은 차수는 찾을 수 없다(404)||AssignmentServiceTest.CopyFromCourse.운영자로_지정되지_않은_차수는_404이다
+
+#UC-M13 수료 판정|시스템 처리(API 없음)|학습/AssignmentService
+=수료 조건 가운데 과제를 확인한다
+>정상|필수 과제를 모두 제출했는지 확인한다
+필수 과제를 모두 제출하면 충족한다|하나라도 남아 있으면 충족하지 않는다. 다른 수강 건의 제출은 제외된다|AssignmentServiceTest.IsRequiredAllSubmitted.제출하지_않은_필수_과제가_없어야_충족한다;AssignmentMapperTest.existsRequiredNotSubmitted는_필수_과제가_하나라도_남아_있으면_true이다
+제출과 채점 완료만 제출한 것으로 계산한다|반려된 제출은 제외된다|AssignmentMapperTest.existsRequiredNotSubmitted는_제출과_채점_완료만_제출한_것으로_계산한다
+>대안|필수 과제가 없으면 충족한다
+필수 과제가 없는 차수의 수강 건은 충족한다|필수가 아닌 과제와 다른 차수의 과제는 제외된다|AssignmentMapperTest.existsRequiredNotSubmitted는_필수_과제가_없으면_false이다
+=사용자의 호출과 올바르지 않은 입력에는 오류를 반환한다
+>예외|사용자는 호출할 수 없다
+시스템 처리가 아니면 오류를 반환한다(403)|과정 총괄 관리자 포함|AssignmentServiceTest.IsRequiredAllSubmitted.사용자는_호출할_수_없다
+>예외|수강 건 ID가 누락된 경우 오류를 반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||AssignmentServiceTest.ID가_null이면_입력_오류를_반환한다
+
+#UC-L04 과제 제출|POST /assignments/{assignmentId}/submissions|학습/SubmissionService
+=과제를 제출한다
+>정상|내용이나 파일로 과제를 제출한다
+내용만으로 제출한다|파일 경로와 파일 이름은 null로 저장된다|SubmissionServiceTest.Submit.내용만으로_제출하면_1회차의_제출_상태로_저장된다;SubmissionE2ETest.강사가_채점할_제출물을_찾아_채점하고_성적을_추출한다
+파일만으로 제출한다|공백뿐인 내용은 null로 저장된다|SubmissionServiceTest.Submit.파일만으로_제출하면_서버가_생성한_경로에_저장되고_원본_이름이_남는다
+내용과 파일을 함께 제출한다||SubmissionServiceTest.Submit.내용과_파일을_함께_제출한다;SubmissionE2ETest.파일로_제출한_과제를_반려하면_재제출하고_이전_제출물이_이력에_남는다
+제출물은 1회차의 제출 상태로 저장된다|제출물 ID, 상태, 제출 일시를 응답에 포함한다|SubmissionServiceTest.Submit.내용만으로_제출하면_1회차의_제출_상태로_저장된다;SubmissionMapperTest.selectById는_insert로_저장한_모든_필드를_차수와_제출자의_이름과_함께_읽는다
+첨부 파일은 서버가 생성한 경로에 저장되고 원본 파일 이름이 함께 저장된다|경로에 원본 파일 이름을 쓰지 않는다|SubmissionServiceTest.Submit.파일만으로_제출하면_서버가_생성한_경로에_저장되고_원본_이름이_남는다;SubmissionFileStorageTest.저장할_경로는_원본_이름과_무관하고_파일마다_다르다;SubmissionFileStorageTest.업로드_폴더_아래의_경로에_파일을_저장한다;SubmissionE2ETest.파일로_제출한_과제를_반려하면_재제출하고_이전_제출물이_이력에_남는다
+원본 파일 이름에서 폴더 경로는 제거하고 저장된다|255자를 초과하면 확장자가 남도록 앞부분을 제거한다|SubmissionFileStorageTest.원본_이름에서_폴더_경로를_제거하고_긴_이름은_확장자가_남도록_앞부분을_제거한다
+>정상|제출하면 수료 조건을 재검사한다
+제출이 저장된 뒤 그 수강 건의 수료 판정을 요청한다||SubmissionServiceTest.Submit.제출하면_그_수강_건의_수료_판정을_요청한다
+=입력이 올바르지 않으면 오류를 반환한다
+>예외|내용과 파일이 모두 없으면 오류를 반환한다
+내용과 파일이 모두 누락된 경우 오류를 반환한다(400)|내용이 공백뿐이고 파일이 비어 있는 경우 포함|SubmissionServiceTest.Submit.내용과_파일이_모두_없으면_제출할_수_없다
+>예외|파일이 올바르지 않으면 오류를 반환한다
+허용하지 않는 확장자의 파일이면 오류를 반환한다(400)|확장자가 없는 파일 포함. 대소문자는 구분하지 않는다|SubmissionServiceTest.Submit.허용하지_않는_확장자이거나_20MB를_초과하는_파일이면_제출할_수_없다;SubmissionFileStorageTest.허용하는_확장자는_대소문자를_구분하지_않는다
+파일이 20MB를 초과하면 오류를 반환한다(400)|20MB는 제출된다|SubmissionServiceTest.Submit.허용하지_않는_확장자이거나_20MB를_초과하는_파일이면_제출할_수_없다;SubmissionFileStorageTest.파일은_20MB까지_허용한다
+>예외|수강 건 ID가 누락되거나 내용이 10,000자를 초과하면 오류를 반환한다
+수강 건 ID가 누락된 경우 오류를 반환한다(400)||SubmissionServiceTest.Submit.수강_건_ID가_누락되거나_내용이_10000자를_초과하면_제출할_수_없다
+내용이 10,000자를 초과하면 오류를 반환한다(400)|10,001자. 10,000자는 제출된다|SubmissionServiceTest.Submit.수강_건_ID가_누락되거나_내용이_10000자를_초과하면_제출할_수_없다
+과제 ID가 누락된 경우 오류를 반환한다(400)|다른 모듈이 null을 넘긴 경우이다|SubmissionServiceTest.ID가_null이면_입력_오류를_반환한다
+=제출할 수 없는 상태이면 오류를 반환한다
+>예외|마감이 지난 과제는 제출할 수 없다
+마감 일시가 지났으면 오류를 반환한다(400 ASSIGNMENT_DUE_DATE_PASSED)|메시지와 과제 ID를 응답에 포함한다|SubmissionServiceTest.Submit.마감_일시가_지난_과제는_제출할_수_없다;AssignmentErrorResponseTest.제출할_수_없는_이유를_코드와_메시지와_과제_ID로_응답한다
+>예외|수강 중이 아니면 제출할 수 없다
+본인의 수강 건이지만 수강 중이 아니면 오류를 반환한다(400 ENROLLMENT_NOT_ENROLLED)||SubmissionServiceTest.Submit.수강_중이_아니면_제출할_수_없다
+>예외|이미 제출한 과제는 다시 제출할 수 없다
+같은 수강 건으로 이미 제출한 과제이면 오류를 반환한다(400 ASSIGNMENT_ALREADY_SUBMITTED)|저장된 제출물은 그대로 남고 파일을 저장하지 않는다|SubmissionServiceTest.Submit.이미_제출한_과제는_다시_제출할_수_없다;SubmissionMapperTest.insert는_같은_수강_건이_같은_과제를_이미_제출했으면_저장하지_않는다;AssignmentErrorResponseTest.제출할_수_없는_이유를_코드와_메시지와_과제_ID로_응답한다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|제출 권한이 없으면 오류를 반환한다
+제출 권한이 없으면 오류를 반환한다(403)|필요한 권한(submission:create)을 응답에 포함한다. 입력 오류보다 먼저 확인한다|SubmissionServiceTest.Submit.제출_권한이_없으면_입력_오류가_있어도_403이다
+>예외|다른 사용자의 수강 건으로는 제출할 수 없다
+다른 사용자의 수강 건은 없는 수강 건과 동일하게 찾을 수 없다(404)|과정 총괄 관리자도 동일하다|SubmissionServiceTest.Submit.다른_사용자의_수강_건은_수강_건의_404이다
+>예외|수강 건의 차수에 속하지 않는 과제는 없는 과제와 동일하게 찾을 수 없다
+다른 차수의 과제와 없는 과제는 찾을 수 없다(404)|수강 상태보다 먼저 확인한다|SubmissionServiceTest.Submit.수강_건의_차수에_속하지_않는_과제는_없는_과제와_같은_404이다;AssignmentMapperTest.selectByIdAndEnrollmentId는_수강_건의_차수에_속하지_않는_과제면_null이다;AssignmentMapperTest.selectById와_selectByIdAndEnrollmentId는_insert로_저장한_모든_필드를_그대로_읽는다
+
+#UC-L05 제출물 조회|GET /assignments/{assignmentId}/submissions/{submissionId}|학습/SubmissionService
+=제출물을 조회한다
+>정상|제출 내용, 점수, 피드백, 회차가 조회된다
+내용, 파일, 상태, 점수, 피드백, 회차, 제출 일시, 채점 일시가 조회된다||SubmissionServiceTest.Get.학습자는_본인의_제출물을_채점_결과와_함께_조회한다;SubmissionMapperTest.selectById는_insert로_저장한_모든_필드를_차수와_제출자의_이름과_함께_읽는다;SubmissionE2ETest.파일로_제출한_과제를_반려하면_재제출하고_이전_제출물이_이력에_남는다
+채점 전이면 점수, 피드백, 채점 일시는 null이다||SubmissionServiceTest.Get.채점_전이면_점수와_피드백과_채점_일시는_null이다
+>정상|학습자는 본인의 제출물을 조회한다
+본인의 수강 건으로 제출한 제출물이 조회된다|수강 중이 아니어도 조회된다|SubmissionServiceTest.Get.학습자는_본인의_제출물을_채점_결과와_함께_조회한다
+>정상|담당자와 과정 총괄 관리자는 범위 안의 제출물을 조회한다
+운영자나 강사로 지정된 차수의 제출물이 조회된다||SubmissionServiceTest.Get.담당자는_담당하는_차수의_제출물을_과정_총괄_관리자는_모든_제출물을_조회한다
+과정 총괄 관리자에게는 모든 차수의 제출물이 조회된다||SubmissionServiceTest.Get.담당자는_담당하는_차수의_제출물을_과정_총괄_관리자는_모든_제출물을_조회한다
+=조회할 수 없는 요청에는 오류를 반환한다
+>예외|과제 ID나 제출물 ID가 누락된 경우 오류를 반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||SubmissionServiceTest.ID가_null이면_입력_오류를_반환한다
+>예외|조회 권한이 없으면 오류를 반환한다
+조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(submission:read)을 응답에 포함한다|SubmissionServiceTest.Get.조회_권한이_없으면_403이다
+>예외|조회할 수 없는 제출물은 없는 제출물과 동일하게 찾을 수 없다
+다른 학습자의 제출물, 담당하지 않는 차수의 제출물, 없는 제출물은 찾을 수 없다(404)|찾으려던 제출물 ID를 응답에 포함한다|SubmissionServiceTest.Get.다른_사용자의_제출물과_담당하지_않는_차수의_제출물은_없는_제출물과_같은_404이다;SubmissionMapperTest.selectById는_없는_ID면_null이다
+경로의 과제에 속하지 않는 제출물은 찾을 수 없다(404)||SubmissionServiceTest.Get.경로의_과제에_속하지_않는_제출물은_404이다
+
+#UC-L06 과제 재제출|PUT /assignments/{assignmentId}/submissions/{submissionId}|학습/SubmissionService
+=제출물을 다시 제출한다
+>정상|채점 전의 제출물은 덮어쓴다
+내용과 파일이 요청한 값으로 교체된다|누락된 내용이나 파일은 제거된다|SubmissionServiceTest.Resubmit.채점_전의_제출물은_회차를_유지하고_이력_없이_덮어쓴다;SubmissionServiceTest.Resubmit.파일만으로_재제출하면_내용이_제거되고_새_경로에_저장된다;SubmissionMapperTest.update는_과제와_수강_건을_제외한_모든_값을_저장한다;SubmissionMapperTest.update와_updateGrade는_다른_제출물을_변경하지_않는다
+회차는 그대로이고 이력을 남기지 않으며 제출 일시가 갱신된다||SubmissionServiceTest.Resubmit.채점_전의_제출물은_회차를_유지하고_이력_없이_덮어쓴다
+>정상|채점되었거나 반려된 제출물은 이전 제출물을 이력에 남기고 다시 제출 상태가 된다
+이전 제출물의 회차, 내용, 파일, 채점 결과가 이력에 남는다|채점 완료와 반려 모두. 이전 첨부 파일도 그대로 남는다|SubmissionServiceTest.Resubmit.채점되었거나_반려된_제출물은_이전_제출물을_이력에_남기고_다음_회차의_제출_상태가_된다;SubmissionE2ETest.파일로_제출한_과제를_반려하면_재제출하고_이전_제출물이_이력에_남는다
+제출 상태가 되고 점수, 피드백, 채점 일시, 채점자가 비워지며 회차가 1 증가한다|변경된 제출물을 응답에 포함한다|SubmissionServiceTest.Resubmit.채점되었거나_반려된_제출물은_이전_제출물을_이력에_남기고_다음_회차의_제출_상태가_된다;SubmissionE2ETest.파일로_제출한_과제를_반려하면_재제출하고_이전_제출물이_이력에_남는다
+>정상|재제출하면 수료 조건을 재검사한다
+재제출이 저장된 뒤 그 수강 건의 수료 판정을 요청한다||SubmissionServiceTest.Resubmit.재제출하면_그_수강_건의_수료_판정을_요청한다
+=입력이 올바르지 않으면 오류를 반환한다
+>예외|내용이나 파일이 올바르지 않으면 오류를 반환한다
+내용과 파일이 모두 누락된 경우 오류를 반환한다(400)||SubmissionServiceTest.Resubmit.내용이나_파일이_올바르지_않으면_재제출할_수_없다
+내용이 10,000자를 초과하거나 허용하지 않는 확장자의 파일이면 오류를 반환한다(400)|10,001자|SubmissionServiceTest.Resubmit.내용이나_파일이_올바르지_않으면_재제출할_수_없다
+과제 ID나 제출물 ID가 누락된 경우 오류를 반환한다(400)|다른 모듈이 null을 넘긴 경우이다|SubmissionServiceTest.ID가_null이면_입력_오류를_반환한다
+=재제출할 수 없는 상태이면 오류를 반환한다
+>예외|마감이 지난 과제는 재제출할 수 없다
+마감 일시가 지났으면 오류를 반환한다(400 ASSIGNMENT_DUE_DATE_PASSED)||SubmissionServiceTest.Resubmit.마감_일시가_지난_과제는_재제출할_수_없다
+>예외|수강 중이 아니면 재제출할 수 없다
+수강 중이 아니면 오류를 반환한다(400 ENROLLMENT_NOT_ENROLLED)||SubmissionServiceTest.Resubmit.수강_중이_아니면_재제출할_수_없다
+>예외|조회한 뒤 다른 요청이 상태를 변경한 경우 오류를 반환한다
+조회한 뒤 다른 요청이 채점하거나 재제출하여 상태를 변경한 경우 오류를 반환한다(400 COMMON_INVALID_STATE)|이력과 파일을 남기지 않는다|SubmissionServiceTest.Resubmit.조회한_뒤_다른_요청이_상태를_변경한_경우_이력도_파일도_남기지_않고_400이다;SubmissionMapperTest.update는_지금의_상태가_expectedStatus와_다르면_변경하지_않는다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|재제출 권한이 없으면 오류를 반환한다
+재제출 권한이 없으면 오류를 반환한다(403)|필요한 권한(submission:update)을 응답에 포함한다|SubmissionServiceTest.Resubmit.재제출_권한이_없으면_403이다
+>예외|다른 사용자의 제출물은 없는 제출물과 동일하게 찾을 수 없다
+다른 사용자의 제출물, 없는 제출물, 경로의 과제에 속하지 않는 제출물은 찾을 수 없다(404)|그 차수의 담당자와 과정 총괄 관리자도 재제출할 수 없다|SubmissionServiceTest.Resubmit.다른_사용자의_제출물은_담당자와_과정_총괄_관리자에게도_404이다
+
+#UC-L07 제출 이력 조회|GET /assignments/{assignmentId}/submissions/{submissionId}/submission-histories|학습/SubmissionService
+=제출 이력을 조회한다
+>정상|이전 제출물이 최근 회차부터 조회된다
+회차, 내용, 파일, 점수, 피드백, 상태, 제출 일시, 채점 일시, 보관 일시가 조회된다|전체 건수가 함께 조회된다|SubmissionServiceTest.SearchHistories.이전_제출물이_채점_결과와_함께_조회된다;SubmissionMapperTest.selectHistoriesBySubmissionId는_저장한_모든_필드를_그대로_읽는다;SubmissionE2ETest.파일로_제출한_과제를_반려하면_재제출하고_이전_제출물이_이력에_남는다
+회차가 큰 것부터 조회된다|다른 제출물의 이력은 제외된다|SubmissionMapperTest.selectHistoriesBySubmissionId는_그_제출물의_이력을_최근_회차부터_페이지_단위로_조회한다
+>대안|이력이 없으면 빈 목록이 조회된다
+오류 없이 빈 목록과 0건이 조회된다||SubmissionServiceTest.SearchHistories.이력이_없으면_빈_목록이다
+>대안|페이지 단위로 선택하여 조회한다
+선택한 페이지의 이력만 조회된다|선택하지 않으면 첫 페이지에 20건이다. 전체 건수는 페이지와 무관하다|SubmissionServiceTest.SearchHistories.페이지_단위로_조회한다;SubmissionServiceTest.SearchHistories.이전_제출물이_채점_결과와_함께_조회된다;SubmissionMapperTest.selectHistoriesBySubmissionId는_그_제출물의_이력을_최근_회차부터_페이지_단위로_조회한다
+=조회할 수 없는 요청에는 오류를 반환한다
+>예외|입력이 올바르지 않으면 오류를 반환한다
+페이지 번호가 음수이거나 한 페이지의 건수가 1~100을 벗어나면 오류를 반환한다(400)|-1, 0건, 101건|SubmissionServiceTest.SearchHistories.페이지가_허용_범위_밖이면_오류를_반환한다
+과제 ID나 제출물 ID가 누락된 경우 오류를 반환한다(400)|다른 모듈이 null을 넘긴 경우이다|SubmissionServiceTest.ID가_null이면_입력_오류를_반환한다
+>예외|조회 권한이 없으면 오류를 반환한다
+조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(submission:read)을 응답에 포함한다|SubmissionServiceTest.SearchHistories.조회_권한이_없으면_403이다
+>예외|조회할 수 없는 제출물의 이력은 없는 제출물과 동일하게 찾을 수 없다
+다른 학습자의 제출물, 담당하지 않는 차수의 제출물의 이력은 찾을 수 없다(404)||SubmissionServiceTest.SearchHistories.조회할_수_없는_제출물의_이력은_없는_제출물과_같은_404이다
+
+#UC-M09 과제 제출 목록 조회|GET /assignments/{assignmentId}/submissions|학습/SubmissionService
+=과제의 제출물을 조회한다
+>정상|과제의 제출물이 제출자 이름과 함께 조회된다
+제출물 ID, 수강 건 ID, 제출자 이름, 상태, 점수, 회차, 제출 일시, 채점 일시가 조회된다|다른 과제의 제출물은 제외된다. 전체 건수가 함께 조회된다|SubmissionServiceTest.Search.과제의_제출물이_제출자의_이름과_함께_조회된다;SubmissionMapperTest.selectList는_저장한_모든_필드를_제출자의_이름과_함께_읽는다;SubmissionMapperTest.selectList는_그_과제의_제출물만_조회한다;SubmissionE2ETest.강사가_채점할_제출물을_찾아_채점하고_성적을_추출한다
+최근에 제출한 것부터 조회된다|선택하지 않으면 첫 페이지에 20건이다|SubmissionServiceTest.Search.조건을_선택하지_않으면_최근에_제출한_순서로_첫_페이지에_20건을_조회한다;SubmissionMapperTest.selectList는_정렬_값대로_조회한다
+>정상|담당자와 과정 총괄 관리자가 조회한다
+운영자나 강사로 지정된 차수의 과제의 제출물이 조회된다||SubmissionServiceTest.Search.담당자는_담당하는_차수의_과제의_제출물을_조회한다;SubmissionE2ETest.강사가_채점할_제출물을_찾아_채점하고_성적을_추출한다
+과정 총괄 관리자에게는 모든 차수의 과제의 제출물이 조회된다||SubmissionServiceTest.Search.과제의_제출물이_제출자의_이름과_함께_조회된다
+>대안|제출물이 없으면 빈 목록이 조회된다
+오류 없이 빈 목록과 0건이 조회된다||SubmissionServiceTest.Search.제출물이_없으면_빈_목록이다
+=검색하여 조회한다
+>대안|상태별 목록을 조회한다
+선택한 상태의 제출물만 조회된다|제출, 채점 완료, 반려|SubmissionServiceTest.Search.상태와_이름과_정렬과_페이지를_선택하여_조회한다;SubmissionMapperTest.selectList는_상태가_같은_제출물만_조회한다;SubmissionE2ETest.강사가_채점할_제출물을_찾아_채점하고_성적을_추출한다
+>대안|제출자 이름으로 검색한다
+이름에 검색어가 들어 있는 제출자의 제출물만 조회된다|앞뒤 공백과 대소문자는 무시한다. 공백뿐이면 검색 조건을 적용하지 않는다|SubmissionServiceTest.Search.상태와_이름과_정렬과_페이지를_선택하여_조회한다;SubmissionMapperTest.selectList는_앞뒤_공백과_대소문자를_무시하고_제출자의_이름의_일부로_찾는다
+>대안|여러 조건으로 조회한다
+상태와 이름에 모두 일치하는 제출물만 조회된다||SubmissionMapperTest.selectList는_상태와_이름에_모두_일치하는_제출물만_조회한다
+=정렬과 페이지를 선택하여 조회한다
+>대안|선택한 정렬로 조회한다
+선택한 순서대로 조회된다|제출 일시의 오름차순, 내림차순|SubmissionServiceTest.Search.상태와_이름과_정렬과_페이지를_선택하여_조회한다;SubmissionMapperTest.selectList는_정렬_값대로_조회한다;SubmissionMapperTest.selectList는_모든_정렬_값을_XML에서_처리한다
+>대안|페이지 단위로 선택하여 조회한다
+선택한 페이지의 제출물만 조회된다|전체 건수는 페이지와 무관하다|SubmissionServiceTest.Search.상태와_이름과_정렬과_페이지를_선택하여_조회한다;SubmissionMapperTest.selectList는_페이지만큼_건너뛰고_selectCount는_전체를_센다
+=조회할 수 없는 요청에는 오류를 반환한다
+>예외|입력이 올바르지 않으면 오류를 반환한다
+검색어가 50자를 초과하면 오류를 반환한다(400)|51자. 50자는 조회된다|SubmissionServiceTest.Search.검색어와_페이지와_정렬이_허용_범위_밖이면_오류를_반환한다
+페이지 번호가 음수이거나 한 페이지의 건수가 1~100을 벗어나면 오류를 반환한다(400)|-1, 0건, 101건|SubmissionServiceTest.Search.검색어와_페이지와_정렬이_허용_범위_밖이면_오류를_반환한다
+허용하지 않는 정렬이면 오류를 반환한다(400)|점수순|SubmissionServiceTest.Search.검색어와_페이지와_정렬이_허용_범위_밖이면_오류를_반환한다
+과제 ID가 누락된 경우 오류를 반환한다(400)|다른 모듈이 null을 넘긴 경우이다|SubmissionServiceTest.ID가_null이면_입력_오류를_반환한다
+>예외|조회 권한이 없으면 오류를 반환한다
+조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(submission:read)을 응답에 포함한다|SubmissionServiceTest.Search.조회_권한이_없으면_403이다
+>예외|담당하지 않는 차수의 과제는 없는 과제와 동일하게 찾을 수 없다
+다른 사용자가 담당하는 차수의 과제와 없는 과제는 찾을 수 없다(404)||SubmissionServiceTest.Search.담당하지_않는_차수의_과제는_없는_과제와_같은_404이다
+그 과제를 제출한 학습자도 과제를 찾을 수 없다(404)||SubmissionServiceTest.Search.그_과제를_제출한_학습자에게도_404이다
+
+#UC-M10 과제 채점, 반려|POST /assignments/{assignmentId}/submissions/{submissionId}/grade|학습/SubmissionService
+=제출물을 채점한다
+>정상|점수와 피드백으로 채점한다
+채점 완료 상태가 되고 점수, 피드백, 채점 일시, 채점자가 저장된다|상태가 누락된 경우 채점 완료로 처리한다. 제출물 ID, 상태, 점수, 채점 일시를 응답에 포함한다|SubmissionServiceTest.Grade.점수와_피드백으로_채점한다;SubmissionMapperTest.updateGrade는_채점한_값만_저장한다;SubmissionMapperTest.update와_updateGrade는_다른_제출물을_변경하지_않는다;SubmissionE2ETest.강사가_채점할_제출물을_찾아_채점하고_성적을_추출한다
+0점과 만점으로 채점할 수 있다||SubmissionServiceTest.Grade.점수가_0에서_만점을_벗어나면_채점할_수_없다
+>정상|제출물을 반려한다
+반려 상태가 되고 점수, 피드백, 채점 일시, 채점자가 저장된다||SubmissionServiceTest.Grade.제출물을_반려한다;SubmissionE2ETest.파일로_제출한_과제를_반려하면_재제출하고_이전_제출물이_이력에_남는다
+>정상|채점하거나 반려하면 수료 조건을 재검사한다
+저장된 뒤 그 수강 건의 수료 판정을 요청한다||SubmissionServiceTest.Grade.채점과_반려_모두_그_수강_건의_수료_판정을_요청한다
+>대안|다시 채점하면 값을 덮어쓴다
+점수, 피드백, 상태가 요청한 값으로 변경된다|채점 완료에서 반려로, 반려에서 채점 완료로. 피드백이 누락된 경우 제거되고 이력을 남기지 않는다|SubmissionServiceTest.Grade.다시_채점하면_이력_없이_요청한_값으로_덮어쓴다
+=채점할 수 없는 요청에는 오류를 반환한다
+>예외|점수가 올바르지 않으면 오류를 반환한다
+점수가 누락되었거나 음수이면 오류를 반환한다(400)|-1|SubmissionServiceTest.Grade.점수가_0에서_만점을_벗어나면_채점할_수_없다
+점수가 과제의 만점을 초과하면 오류를 반환한다(400)|만점 + 1. 만점을 사유에 포함한다|SubmissionServiceTest.Grade.점수가_0에서_만점을_벗어나면_채점할_수_없다;AssignmentErrorResponseTest.점수가_만점을_초과하면_만점을_사유에_포함하여_응답한다
+>예외|피드백이나 상태가 올바르지 않으면 오류를 반환한다
+피드백이 2,000자를 초과하면 오류를 반환한다(400)|2,001자. 2,000자는 저장된다|SubmissionServiceTest.Grade.피드백이_2000자를_초과하거나_상태가_제출이면_채점할_수_없다
+상태가 제출이면 오류를 반환한다(400)||SubmissionServiceTest.Grade.피드백이_2000자를_초과하거나_상태가_제출이면_채점할_수_없다
+>예외|과제 ID나 제출물 ID가 누락된 경우 오류를 반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||SubmissionServiceTest.ID가_null이면_입력_오류를_반환한다
+>예외|조회한 뒤 다른 요청이 재제출한 경우 오류를 반환한다
+조회한 뒤 다른 요청이 재제출하여 회차를 변경한 경우 오류를 반환한다(400 COMMON_INVALID_STATE)||SubmissionServiceTest.Grade.조회한_뒤_다른_요청이_재제출한_경우_400이다;SubmissionMapperTest.updateGrade는_지금의_회차가_다르면_변경하지_않는다
+=권한이 없거나 범위 밖이면 오류를 반환한다
+>예외|채점 권한이 없으면 오류를 반환한다
+채점 권한이 없으면 오류를 반환한다(403)|필요한 권한(submission:grade)을 응답에 포함한다. 강사로 지정된 경우 포함|SubmissionServiceTest.Grade.채점_권한이_없으면_403이다
+>예외|강사로 지정되지 않은 차수의 제출물은 찾을 수 없다
+다른 강사의 차수의 과제와 없는 과제는 찾을 수 없다(404)|찾으려던 과제 ID를 응답에 포함한다|SubmissionServiceTest.Grade.강사로_지정되지_않은_차수의_과제는_없는_과제와_같은_404이다
+운영자로만 지정된 차수의 과제는 찾을 수 없다(404)|과정 총괄 관리자도 강사로 지정되지 않았으면 동일하다|SubmissionServiceTest.Grade.강사로_지정되지_않은_차수의_과제는_없는_과제와_같은_404이다
+없는 제출물과 경로의 과제에 속하지 않는 제출물은 찾을 수 없다(404)||SubmissionServiceTest.Grade.없는_제출물과_경로의_과제에_속하지_않는_제출물은_404이다
+
+#UC-M24 현황, 성적 추출|GET /assignments/{assignmentId}/submissions/export|학습/SubmissionService
+=과제의 제출물과 점수를 파일로 추출한다
+>정상|과제의 제출물이 한 행씩 추출된다
+제출물 ID, 수강 건 ID, 제출자 이름, 상태, 점수, 회차, 제출 일시, 채점 일시, 파일 이름이 추출된다|첨부 파일(csv)로 응답한다|SubmissionServiceTest.Export.제출물이_한_행씩_점수와_파일_이름과_함께_추출된다;SubmissionE2ETest.강사가_채점할_제출물을_찾아_채점하고_성적을_추출한다
+>대안|제출 목록과 같은 조건으로 추출한다
+선택한 상태와 검색어에 일치하는 제출물만 추출된다|페이지를 나누지 않는다|SubmissionServiceTest.Export.목록과_같은_조건의_제출물을_페이지를_나누지_않고_최근에_제출한_순서로_추출한다
+>정상|담당자와 과정 총괄 관리자가 추출한다
+운영자나 강사로 지정된 차수의 제출물이 추출된다||SubmissionServiceTest.Export.담당자는_담당하는_차수의_제출물을_추출한다;SubmissionE2ETest.강사가_채점할_제출물을_찾아_채점하고_성적을_추출한다
+과정 총괄 관리자는 모든 차수의 제출물을 추출한다||SubmissionServiceTest.Export.제출물이_한_행씩_점수와_파일_이름과_함께_추출된다
+=추출할 수 없는 요청에는 오류를 반환한다
+>예외|입력이 올바르지 않으면 오류를 반환한다
+지원하지 않는 형식이면 오류를 반환한다(400)|xlsx|SubmissionServiceTest.Export.지원하지_않는_형식이거나_추출할_제출물이_상한을_초과하면_오류를_반환한다
+추출할 제출물이 50,000건을 초과하면 오류를 반환한다(400)|50,001건|SubmissionServiceTest.Export.지원하지_않는_형식이거나_추출할_제출물이_상한을_초과하면_오류를_반환한다
+검색어가 50자를 초과하면 오류를 반환한다(400)|51자|SubmissionServiceTest.Export.검색어가_50자를_초과하면_오류를_반환한다
+과제 ID가 누락된 경우 오류를 반환한다(400)|다른 모듈이 null을 넘긴 경우이다|SubmissionServiceTest.ID가_null이면_입력_오류를_반환한다
+>예외|추출 권한이 없으면 오류를 반환한다
+추출 권한이 없으면 오류를 반환한다(403)|필요한 권한(submission:export)을 응답에 포함한다|SubmissionServiceTest.Export.추출_권한이_없으면_403이다
+>예외|담당하지 않는 차수의 과제는 없는 과제와 동일하게 찾을 수 없다
+다른 사용자가 담당하는 차수의 과제와 없는 과제는 찾을 수 없다(404)||SubmissionServiceTest.Export.담당하지_않는_차수의_과제는_없는_과제와_같은_404이다

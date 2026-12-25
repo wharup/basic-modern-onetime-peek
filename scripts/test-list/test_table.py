@@ -73,6 +73,11 @@ if errors:
 
 unused = sorted(allt - used)
 print('unused', len(unused)); print(*('  ' + x for x in unused), sep='\n')
+# 같은 표의 기능이 입력에서 떨어져 있어도 한 표로 모은다. 표의 순서는 처음 나온 순서이고 표 안의 순서는 입력의 순서이다
+names = []
+for r, _ in data:
+    if r[5] not in names: names.append(r[5])
+data.sort(key=lambda d: names.index(d[0][5]))
 flat = [(r, i, o) for i, (r, outs) in enumerate(data) for o in outs]
 print('features', len(data), 'rows', len(flat), 'tests used', len(used))
 if check_only: sys.exit(0)

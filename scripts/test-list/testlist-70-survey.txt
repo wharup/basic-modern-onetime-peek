@@ -1,0 +1,264 @@
+#UC-L14 설문 목록, 문항 조회|GET /classes/{classId}/surveys|설문/SurveyService
+=차수의 설문 목록을 조회한다
+>정상|차수의 설문이 응답 시작 일시의 순서로 조회된다
+그 차수의 설문만 응답 시작 일시가 빠른 순서로 조회된다|다른 차수의 설문은 제외된다|SurveyMapperTest.selectListByClassId는_그_차수의_설문만_응답_시작_일시의_순서로_조회한다;SurveyServiceTest.Search.차수의_설문이_응답_수와_제출_여부와_함께_조회된다
+설문의 내용이 조회된다|제목, 필수 여부, 응답 시작 일시, 응답 종료 일시, 차수 ID. 문항은 포함하지 않는다|SurveyServiceTest.Search.차수의_설문이_응답_수와_제출_여부와_함께_조회된다;SurveyMapperTest.selectListByClassId와_selectOverviewById는_모든_필드를_응답_수와_제출_여부와_함께_읽는다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+>정상|설문별로 본인의 제출 여부가 함께 조회된다
+응답한 설문만 제출한 상태로 조회된다|다른 수강생만 응답한 설문은 제출하지 않은 상태이다|SurveyServiceTest.Search.차수의_설문이_응답_수와_제출_여부와_함께_조회된다;SurveyMapperTest.제출_여부는_현재_사용자가_응답한_설문만_true이다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+수강하지 않는 사용자에게는 제출하지 않은 상태로 조회된다|운영자, 설문 관리자|SurveyMapperTest.제출_여부는_현재_사용자가_응답한_설문만_true이다
+>정상|설문별로 전체 응답 수가 함께 조회된다
+모든 수강생의 응답을 센다|조회하는 사용자와 무관하다. 응답이 없으면 0이다|SurveyServiceTest.Search.차수의_설문이_응답_수와_제출_여부와_함께_조회된다;SurveyMapperTest.응답_수는_그_설문의_모든_응답을_센다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+>정상|설문이 없는 차수는 빈 목록이다
+오류 없이 빈 배열이 조회된다||SurveyServiceTest.Search.설문이_없는_차수는_빈_목록이다
+>대안|다시 수강하는 차수는 가장 최근의 수강 건으로 제출 여부를 조회한다
+예전 수강 건으로만 응답했으면 제출하지 않은 상태로 조회된다|새 수강 건으로 응답하면 제출한 상태가 된다|SurveyMapperTest.제출_여부는_가장_최근에_수강한_건을_기준으로_한다
+취소된 신청은 기준으로 삼지 않는다|수강 중이거나 수료한 수강 건만 확인한다|SurveyMapperTest.제출_여부는_취소된_수강_건을_기준으로_삼지_않는다
+=조회 범위에 따라 조회한다
+>정상|학습자는 수강 중이거나 수료한 차수의 설문 목록을 조회한다
+수강 중이거나 수료한 차수의 설문 목록이 조회된다|수강 상태가 ENROLLED, COMPLETED|SurveyServiceTest.Search.학습자는_수강하는_차수의_설문_목록을_조회한다;SurveyMapperTest.existsLearner는_수강_중이거나_수료한_차수만_true이다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+>대안|운영자는 운영하는 차수의 설문 목록을 조회한다
+운영자로 지정된 차수의 설문 목록이 조회된다||SurveyServiceTest.Search.운영자는_운영하는_차수의_설문_목록을_조회한다
+>대안|설문 관리자는 모든 차수의 설문 목록을 조회한다
+담당하지도 수강하지도 않는 차수의 설문 목록이 조회된다|차수의 담당 여부를 확인하지 않는다|SurveyServiceTest.Search.설문_관리자는_담당하지도_수강하지도_않는_차수의_설문_목록을_조회한다;SurveyE2ETest.설문_관리자가_담당하지_않는_차수의_설문을_등록하고_수정하고_삭제한다
+=권한이나 조회 범위를 벗어나면 오류를 반환한다
+>예외|수강하지도 운영하지도 않는 차수는 찾을 수 없다
+학습자가 수강하지 않는 차수는 찾을 수 없다(404)|수강 상태가 APPLIED, WAITING, CANCELED, EXPIRED인 차수, 다른 사용자가 수강하는 차수. 찾으려던 차수 ID를 응답에 포함한다|SurveyServiceTest.Search.수강하지도_운영하지도_않는_차수는_찾을_수_없다;SurveyMapperTest.existsLearner는_수강_중이거나_수료한_차수만_true이다
+운영자가 운영하지 않는 차수는 찾을 수 없다(404)|다른 차수, 강사로만 지정된 차수|SurveyServiceTest.Search.수강하지도_운영하지도_않는_차수는_찾을_수_없다
+>예외|조회 권한이 없으면 오류를 반환한다
+조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(survey:read)을 응답에 포함한다|SurveyServiceTest.Search.조회_권한이_없으면_403이다
+>예외|차수 ID가 누락된 경우 오류를 반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||SurveyServiceTest.차수_ID나_설문_ID가_null이면_입력_오류를_반환한다
+#UC-L14 설문 목록, 문항 조회|GET /surveys/{surveyId}/survey-questions|설문/SurveyService
+=설문의 문항을 조회한다
+>정상|문항이 정렬 순서대로 조회된다
+그 설문의 문항만 정렬 순서대로 조회된다|저장한 순서와 무관하다|SurveyMapperTest.selectQuestionsBySurveyId는_그_설문의_문항만_정렬_순서대로_조회한다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+문항의 유형, 내용, 선택지, 정렬 순서가 조회된다|선택지는 저장한 순서대로이고 평점 문항과 서술 문항에는 없다|SurveyServiceTest.SearchQuestions.문항이_유형과_선택지와_함께_조회된다;SurveyMapperTest.selectQuestionsBySurveyId는_insertQuestion으로_저장한_모든_필드를_그대로_읽는다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+>대안|응답 기간이 아닌 설문의 문항도 조회된다
+응답이 시작되지 않았거나 종료된 설문의 문항이 조회된다||SurveyServiceTest.SearchQuestions.응답_기간이_아닌_설문의_문항도_조회된다
+=조회 범위에 따라 조회한다
+>정상|학습자는 수강하는 차수의 설문 문항을 조회한다
+수강 중이거나 수료한 차수의 설문 문항이 조회된다||SurveyServiceTest.SearchQuestions.학습자는_수강하는_차수의_설문_문항을_조회한다;SurveyMapperTest.existsLearner는_수강_중이거나_수료한_차수만_true이다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+>대안|운영자와 설문 관리자가 문항을 조회한다
+운영자는 운영하는 차수의 설문 문항을 조회한다||SurveyServiceTest.SearchQuestions.운영자는_운영하는_차수의_설문_문항을_조회한다
+설문 관리자는 모든 설문의 문항을 조회한다|담당하지 않는 차수의 설문|SurveyServiceTest.SearchQuestions.문항이_유형과_선택지와_함께_조회된다
+=권한이나 조회 범위를 벗어나면 오류를 반환한다
+>예외|없거나 범위 밖의 설문은 찾을 수 없다
+조회할 수 없는 설문은 없는 설문과 동일하게 찾을 수 없다(404)|수강하지 않는 차수, 운영하지 않는 차수, 강사로만 지정된 차수의 설문. 찾으려던 설문 ID를 응답에 포함한다|SurveyServiceTest.SearchQuestions.범위_밖의_설문은_없는_설문과_같은_404이다;SurveyMapperTest.selectById는_없는_ID면_null이다
+>예외|조회 권한이 없으면 오류를 반환한다
+조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(survey:read)을 응답에 포함한다|SurveyServiceTest.SearchQuestions.조회_권한이_없으면_403이다
+>예외|설문 ID가 누락된 경우 오류를 반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||SurveyServiceTest.차수_ID나_설문_ID가_null이면_입력_오류를_반환한다
+#UC-M04 설문 등록|POST /classes/{classId}/surveys|설문/SurveyService
+=설문을 등록한다
+>정상|설문과 문항이 등록된다
+제목, 필수 여부, 응답 기간이 저장되고 설문 ID가 반환된다|제목의 앞뒤 공백은 제거한다|SurveyServiceTest.Create.제목과_필수_여부와_응답_기간을_저장하고_설문_ID를_반환한다;SurveyMapperTest.selectById와_selectByIdAndEnrollmentId는_insert로_저장한_모든_필드를_그대로_읽는다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+문항의 유형, 내용, 선택지, 정렬 순서가 저장된다|평점, 선택, 서술 문항. 선택지는 요청한 순서대로 저장된다|SurveyServiceTest.Create.문항의_유형과_내용과_선택지와_정렬_순서를_저장한다;SurveyMapperTest.selectQuestionsBySurveyId는_insertQuestion으로_저장한_모든_필드를_그대로_읽는다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+>정상|운영자가 운영하는 차수에 설문을 등록한다
+운영자로 지정된 차수에 설문이 등록된다||SurveyServiceTest.Create.운영자는_운영하는_차수에_설문을_등록한다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+>정상|설문 관리자가 담당하지 않는 차수에도 설문을 등록한다
+담당하지 않는 차수에 설문이 등록된다|차수의 담당 여부를 확인하지 않는다|SurveyServiceTest.Create.설문_관리자는_담당하지_않는_차수에도_설문을_등록한다;SurveyE2ETest.설문_관리자가_담당하지_않는_차수의_설문을_등록하고_수정하고_삭제한다
+>대안|이미 지난 기간으로도 등록할 수 있다
+응답 기간이 현재보다 이전이어도 등록된다||SurveyServiceTest.Create.이미_지난_기간으로도_등록할_수_있다
+>대안|선택 문항이 아닌 문항의 선택지는 저장하지 않는다
+평점 문항과 서술 문항에 선택지가 있어도 저장하지 않는다||SurveyServiceTest.Create.선택_문항이_아닌_문항의_선택지는_저장하지_않는다
+=입력이 올바르지 않으면 오류를 반환한다
+>예외|필수 항목이 누락되었거나 길이 제한을 초과하면 오류를 반환한다
+제목, 응답 시작 일시, 응답 종료 일시, 문항이 누락된 경우 오류를 반환한다(400)|제목이 공백뿐이어도 오류를 반환한다|SurveyServiceTest.Create.필수_항목이_누락된_경우_등록할_수_없다
+제목이 200자를 초과하면 오류를 반환한다(400)|201자. 200자는 등록된다|SurveyServiceTest.Create.제목이나_문항이_길이_제한을_초과하면_등록할_수_없다
+>예외|응답 종료 일시가 응답 시작 일시와 같거나 빠르면 오류를 반환한다
+응답 종료 일시가 응답 시작 일시와 같거나 빠르면 오류를 반환한다(400)|오류의 필드는 closeAt이다|SurveyServiceTest.Create.응답_종료_일시가_응답_시작_일시와_같거나_빠르면_등록할_수_없다
+>예외|문항 수가 1~50개를 벗어나면 오류를 반환한다
+문항이 없거나 50개를 초과하면 오류를 반환한다(400)|0개, 51개. 50개는 등록된다|SurveyServiceTest.Create.문항_수가_1에서_50개를_벗어나면_등록할_수_없다
+>예외|문항의 항목이 올바르지 않으면 오류를 반환한다
+문항의 유형, 내용, 정렬 순서가 누락된 경우 오류를 반환한다(400)|내용이 공백뿐이어도 오류를 반환한다|SurveyServiceTest.Create.필수_항목이_누락된_경우_등록할_수_없다
+문항의 내용이 500자를 초과하면 오류를 반환한다(400)|501자. 500자는 등록된다|SurveyServiceTest.Create.제목이나_문항이_길이_제한을_초과하면_등록할_수_없다
+정렬 순서가 1보다 작으면 오류를 반환한다(400)|0|SurveyServiceTest.Create.정렬_순서가_1보다_작으면_등록할_수_없다
+>예외|정렬 순서가 중복되면 오류를 반환한다
+두 문항의 정렬 순서가 같으면 오류를 반환한다(400)|뒤의 문항의 오류이다|SurveyServiceTest.Create.정렬_순서가_중복되면_등록할_수_없다
+>예외|선택 문항의 선택지가 올바르지 않으면 오류를 반환한다
+선택지가 누락되었거나 2~10개를 벗어나면 오류를 반환한다(400)|누락, 1개, 11개|SurveyServiceTest.Create.선택_문항의_선택지가_올바르지_않으면_등록할_수_없다
+선택지가 비어 있거나 500자를 초과하면 오류를 반환한다(400)|공백, 501자|SurveyServiceTest.Create.선택_문항의_선택지가_올바르지_않으면_등록할_수_없다
+>예외|문항의 여러 오류를 한 번에 반환한다
+올바르지 않은 문항마다 위치와 사유를 응답에 포함한다|비어 있는 문항, 선택지 누락, 정렬 순서의 중복|SurveyServiceTest.Create.문항의_여러_오류를_한_번에_반환한다
+=권한이나 관리 범위를 벗어나면 오류를 반환한다
+>예외|운영자가 운영하지 않는 차수는 찾을 수 없다
+운영하지 않는 차수에 등록하면 찾을 수 없다(404)|강사로만 지정된 차수와 수강하는 차수도 같다. 찾으려던 차수 ID를 응답에 포함한다|SurveyServiceTest.Create.운영하지_않는_차수는_찾을_수_없다
+>예외|등록 권한이 없으면 오류를 반환한다
+등록 권한이 없으면 오류를 반환한다(403)|필요한 권한(survey:create)을 응답에 포함한다. 입력 오류가 있어도 권한 오류를 먼저 반환한다|SurveyServiceTest.Create.등록_권한이_없으면_입력_오류가_있어도_403이다
+>예외|차수 ID가 누락된 경우 오류를 반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||SurveyServiceTest.차수_ID나_설문_ID가_null이면_입력_오류를_반환한다
+#UC-M05 설문 수정, 삭제|PUT /surveys/{surveyId}|설문/SurveyService
+=설문을 수정한다
+>정상|응답이 없는 설문은 문항까지 수정한다
+제목, 필수 여부, 응답 기간이 입력한 내용으로 변경된다|차수와 등록 일시는 그대로이다. 다른 설문은 변경되지 않는다|SurveyServiceTest.Update.제목과_필수_여부와_응답_기간을_수정한다;SurveyMapperTest.update는_제목과_필수_여부와_응답_기간과_수정_일시를_저장하고_차수는_저장하지_않는다;SurveyMapperTest.update는_다른_설문을_변경하지_않는다;SurveyE2ETest.설문_관리자가_담당하지_않는_차수의_설문을_등록하고_수정하고_삭제한다
+문항이 요청한 문항으로 교체된다|기존 문항을 모두 삭제하고 다시 저장한다. 다른 설문의 문항은 그대로이다|SurveyServiceTest.Update.응답이_없는_설문은_문항을_요청한_문항으로_교체한다;SurveyMapperTest.deleteQuestionsBySurveyId는_그_설문의_문항만_모두_삭제한다;SurveyE2ETest.설문_관리자가_담당하지_않는_차수의_설문을_등록하고_수정하고_삭제한다
+수정한 설문이 문항과 함께 반환된다|응답 수와 문항 목록이 포함된다|SurveyServiceTest.Update.수정한_설문이_응답_수와_문항과_함께_반환된다;SurveyMapperTest.selectListByClassId와_selectOverviewById는_모든_필드를_응답_수와_제출_여부와_함께_읽는다;SurveyE2ETest.설문_관리자가_담당하지_않는_차수의_설문을_등록하고_수정하고_삭제한다
+>정상|운영자와 설문 관리자가 수정한다
+운영자는 운영하는 차수의 설문을 수정한다||SurveyServiceTest.Update.운영자는_운영하는_차수의_설문을_수정한다
+설문 관리자는 모든 차수의 설문을 수정한다||SurveyServiceTest.Update.제목과_필수_여부와_응답_기간을_수정한다;SurveyE2ETest.설문_관리자가_담당하지_않는_차수의_설문을_등록하고_수정하고_삭제한다
+>대안|필수 여부가 누락된 경우 필수가 아닌 설문으로 수정한다
+API 요청 시 필수 여부 파라미터가 누락된 경우 false가 된다|필수 설문이었던 경우|SurveyE2ETest.설문_관리자가_담당하지_않는_차수의_설문을_등록하고_수정하고_삭제한다
+=응답이 있는 설문을 수정한다
+>대안|응답이 있어도 문항이 그대로이면 제목, 필수 여부, 기간을 수정한다
+문항이 저장된 것과 같으면 제목, 필수 여부, 응답 기간이 변경된다|문항은 다시 저장하지 않는다|SurveyServiceTest.Update.응답이_있어도_문항이_그대로이면_제목과_필수_여부와_기간을_수정한다;SurveyResponseMapperTest.응답의_존재_여부와_건수는_그_설문의_응답만_확인한다
+요청에 적힌 문항의 순서가 달라도 정렬 순서가 같으면 같은 문항으로 판단한다||SurveyServiceTest.Update.요청에_적힌_문항의_순서가_달라도_정렬_순서가_같으면_같은_문항이다
+>예외|응답이 있는 설문의 문항은 변경할 수 없다
+문항을 추가하거나 삭제하면 오류를 반환한다(400)|COMMON_INVALID_STATE. 설문과 문항이 그대로이다|SurveyServiceTest.Update.응답이_있는_설문에는_문항을_추가하거나_삭제할_수_없다
+문항의 유형, 내용, 정렬 순서를 변경하면 오류를 반환한다(400)|두 문항의 정렬 순서를 서로 교환한 경우도 해당한다|SurveyServiceTest.Update.응답이_있는_설문의_문항은_유형과_내용과_정렬_순서를_변경할_수_없다
+선택지를 변경하면 오류를 반환한다(400)|선택지의 추가, 삭제, 순서 변경|SurveyServiceTest.Update.응답이_있는_설문의_선택지는_변경할_수_없다
+=허용되지 않는 상태이면 오류를 반환한다
+>예외|조회한 뒤 다른 요청이 설문을 변경한 경우 수정할 수 없다
+저장되지 않으면 문항을 그대로 두고 오류를 반환한다(400)|COMMON_INVALID_STATE. 조회했을 때의 수정 일시와 비교한다|SurveyServiceTest.Update.조회한_뒤_다른_요청이_설문을_변경하여_저장되지_않으면_문항을_그대로_두고_400이다;SurveyMapperTest.update는_지금의_수정_일시가_expectedUpdatedAt과_다르면_변경하지_않는다
+=입력이 올바르지 않으면 오류를 반환한다
+>예외|등록과 같은 입력 검증을 적용한다
+필수 항목의 누락, 길이 초과, 기간의 순서, 문항 수가 올바르지 않으면 오류를 반환한다(400)|문항의 항목도 검증한다|SurveyServiceTest.Update.필수_항목이_누락되었거나_길이와_기간과_문항_수가_올바르지_않으면_수정할_수_없다
+응답이 있는 설문이어도 문항의 입력 오류를 먼저 반환한다(400)|정렬 순서의 중복, 선택지 누락|SurveyServiceTest.Update.응답이_있는_설문이어도_문항의_입력_오류를_먼저_반환한다
+=권한이나 관리 범위를 벗어나면 오류를 반환한다
+>예외|없거나 범위 밖의 설문은 찾을 수 없다
+운영하지 않는 차수의 설문은 없는 설문과 동일하게 찾을 수 없다(404)|찾으려던 설문 ID를 응답에 포함한다|SurveyServiceTest.Update.범위_밖의_설문은_없는_설문과_같은_404이다
+>예외|수정 권한이 없으면 오류를 반환한다
+수정 권한이 없으면 오류를 반환한다(403)|필요한 권한(survey:update)을 응답에 포함한다|SurveyServiceTest.Update.수정_권한이_없으면_403이다
+>예외|설문 ID가 누락된 경우 오류를 반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||SurveyServiceTest.차수_ID나_설문_ID가_null이면_입력_오류를_반환한다
+#UC-M05 설문 수정, 삭제|DELETE /surveys/{surveyId}|설문/SurveyService
+=설문을 삭제한다
+>정상|응답이 없는 설문을 문항과 함께 삭제한다
+설문과 그 설문의 문항이 삭제된다|다른 설문과 문항은 그대로이다. 삭제한 설문은 목록에서 조회되지 않는다|SurveyServiceTest.Delete.응답이_없는_설문을_문항과_함께_삭제한다;SurveyMapperTest.delete는_그_설문만_삭제한다;SurveyMapperTest.deleteQuestionsBySurveyId는_그_설문의_문항만_모두_삭제한다;SurveyE2ETest.설문_관리자가_담당하지_않는_차수의_설문을_등록하고_수정하고_삭제한다
+>정상|운영자와 설문 관리자가 삭제한다
+운영자는 운영하는 차수의 설문을 삭제한다||SurveyServiceTest.Delete.운영자는_운영하는_차수의_설문을_삭제한다
+설문 관리자는 모든 차수의 설문을 삭제한다||SurveyServiceTest.Delete.응답이_없는_설문을_문항과_함께_삭제한다;SurveyE2ETest.설문_관리자가_담당하지_않는_차수의_설문을_등록하고_수정하고_삭제한다
+=허용되지 않는 상태이면 오류를 반환한다
+>예외|응답이 있는 설문은 삭제할 수 없다
+응답이 한 건이라도 있으면 오류를 반환한다(400)|COMMON_INVALID_STATE. 설문과 문항이 그대로이다|SurveyServiceTest.Delete.응답이_있는_설문은_삭제할_수_없다;SurveyResponseMapperTest.응답의_존재_여부와_건수는_그_설문의_응답만_확인한다
+=권한이나 관리 범위를 벗어나면 오류를 반환한다
+>예외|없거나 범위 밖의 설문은 찾을 수 없다
+운영하지 않는 차수의 설문은 없는 설문과 동일하게 찾을 수 없다(404)|찾으려던 설문 ID를 응답에 포함한다|SurveyServiceTest.Delete.범위_밖의_설문은_없는_설문과_같은_404이다
+조회한 뒤 다른 요청이 먼저 삭제한 설문도 찾을 수 없다(404)||SurveyServiceTest.Delete.조회한_뒤_다른_요청이_먼저_삭제하면_404이다;SurveyMapperTest.delete는_그_설문만_삭제한다
+>예외|삭제 권한이 없으면 오류를 반환한다
+삭제 권한이 없으면 오류를 반환한다(403)|필요한 권한(survey:delete)을 응답에 포함한다|SurveyServiceTest.Delete.삭제_권한이_없으면_403이다
+>예외|설문 ID가 누락된 경우 오류를 반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||SurveyServiceTest.차수_ID나_설문_ID가_null이면_입력_오류를_반환한다
+#UC-E01 차수 개설|POST /classes|설문/SurveyService
+=과정의 설문을 차수의 설문으로 복제한다
+>정상|과정의 설문과 문항이 차수의 설문으로 복제된다
+과정의 설문마다 차수의 설문이 생성된다|제목과 필수 여부가 같다. ID는 새로 생성된다|SurveyServiceTest.CopyFromCourse.과정의_설문과_문항이_차수의_설문으로_복제된다
+과정 설문의 문항마다 문항이 생성된다|유형, 내용, 선택지, 정렬 순서가 같다|SurveyServiceTest.CopyFromCourse.과정의_설문과_문항이_차수의_설문으로_복제된다
+>정상|복제한 설문의 응답 기간은 차수의 학습 기간이다
+학습 시작일의 0시부터 학습 종료일의 23시 59분 59초까지이다|요청에 시간대가 누락된 경우 서버의 기본 시간대이다|SurveyServiceTest.CopyFromCourse.응답_기간은_서버의_기본_시간대로_학습_시작일_0시부터_종료일_23시_59분_59초까지이다
+요청에 시간대가 있으면 그 시간대를 기준으로 한다|뉴욕|SurveyServiceTest.CopyFromCourse.요청에_시간대가_있으면_응답_기간은_그_시간대를_기준으로_한다
+>대안|과정에 설문이 없으면 복제하지 않는다
+설문과 문항을 저장하지 않는다||SurveyServiceTest.CopyFromCourse.과정에_설문이_없으면_아무것도_저장하지_않는다
+=복제할 수 없는 요청에는 오류를 반환한다
+>예외|차수 개설 권한이 없으면 오류를 반환한다
+차수 개설 권한이 없으면 오류를 반환한다(403)|필요한 권한(class:create)을 응답에 포함한다|SurveyServiceTest.CopyFromCourse.차수_개설_권한이_없으면_403이다
+>예외|차수 ID나 과정 ID가 누락된 경우 오류를 반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||SurveyServiceTest.CopyFromCourse.차수_ID나_과정_ID가_null이면_입력_오류를_반환한다
+#UC-M13 수료 판정|시스템 처리|설문/SurveyService
+=필수 설문의 응답 여부를 수료 조건으로 제공한다
+>정상|차수의 필수 설문에 모두 응답한 수강 건은 조건을 충족한다
+필수 설문에 모두 응답했으면 충족하고 남아 있으면 충족하지 않는다|필수가 아닌 설문의 응답 여부는 무관하다|SurveyServiceTest.IsRequiredAllSubmitted.응답하지_않은_필수_설문이_없으면_충족한다;SurveyMapperTest.existsRequiredUnsubmitted는_응답하지_않은_필수_설문이_남아_있으면_true이다
+다른 수강 건의 응답과 다른 차수의 설문은 세지 않는다|같은 차수의 다른 수강생의 응답|SurveyMapperTest.existsRequiredUnsubmitted는_다른_수강_건의_응답과_다른_차수의_설문을_구분한다
+>대안|필수 설문이 없는 차수는 조건을 충족한다
+필수 설문이 0개이면 충족한다||SurveyMapperTest.existsRequiredUnsubmitted는_필수_설문이_없는_차수이면_false이다
+=시스템 처리가 아니면 오류를 반환한다
+>예외|사용자는 수료 조건을 물을 수 없다
+설문의 모든 권한이 있어도 오류를 반환한다(403)||SurveyServiceTest.IsRequiredAllSubmitted.사용자는_설문의_모든_권한이_있어도_403이다
+>예외|수강 건 ID가 누락된 경우 오류를 반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||SurveyServiceTest.IsRequiredAllSubmitted.수강_건_ID가_null이면_입력_오류를_반환한다
+#UC-L15 설문 응답 제출|POST /surveys/{surveyId}/survey-responses|설문/SurveyResponseService
+=설문에 응답한다
+>정상|모든 문항에 답하면 응답이 저장된다
+응답 한 건과 문항마다 답변 한 건이 저장되고 응답 ID와 제출 일시가 반환된다|평점, 선택, 서술 문항이 있는 설문|SurveyResponseServiceTest.Create.모든_문항에_답하면_응답_한_건과_문항마다_답변_한_건을_저장한다;SurveyResponseMapperTest.insert와_insertAnswer는_모든_필드를_저장한다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+평점 문항은 평점만, 선택 문항과 서술 문항은 본문만 저장된다|유형에 해당하지 않는 값은 저장하지 않는다|SurveyResponseServiceTest.Create.유형에_해당하지_않는_값은_저장하지_않는다
+답변의 순서가 문항의 순서와 달라도 저장된다||SurveyResponseServiceTest.Create.답변의_순서가_문항의_순서와_달라도_저장된다
+>정상|응답한 설문은 목록에서 제출한 상태로 조회된다
+제출한 뒤 설문 목록의 제출 여부와 응답 수가 변경된다||SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+>정상|필수 설문에 응답하면 수료 판정을 요청한다
+필수 설문에 응답하면 그 수강 건의 수료 판정을 요청한다||SurveyResponseServiceTest.Create.필수_설문에_응답하면_수료_판정을_요청한다
+필수가 아닌 설문에 응답하면 요청하지 않는다||SurveyResponseServiceTest.Create.필수가_아닌_설문에_응답하면_수료_판정을_요청하지_않는다
+>대안|응답 시작 일시부터 종료 일시 직전까지 응답할 수 있다
+응답 시작 일시와 같은 시각에는 응답할 수 있다|응답 종료 일시와 같은 시각에는 응답할 수 없다|SurveyEntityTest.응답_기간은_시작_일시를_포함하고_종료_일시를_포함하지_않는다
+>대안|다시 수강한 차수의 설문에는 새 수강 건으로 응답할 수 있다
+응답 여부는 수강 건마다 따로 확인한다|예전 수강 건으로 응답한 설문|SurveyResponseServiceTest.Create.다시_수강한_차수의_설문에는_새_수강_건으로_응답할_수_있다;SurveyResponseMapperTest.응답의_존재_여부와_건수는_그_설문의_응답만_확인한다
+=응답할 수 없는 상태이면 오류를 반환한다
+>예외|응답 기간이 아니면 응답할 수 없다
+응답 시작 전이거나 종료되었으면 오류를 반환한다(400)|SURVEY_NOT_OPEN. 메시지는 요청의 언어로 응답한다|SurveyResponseServiceTest.Create.응답_기간이_아니면_응답할_수_없다;SurveyErrorResponseTest.응답할_수_없는_이유를_요청의_언어로_응답한다
+>예외|이미 응답한 설문에는 다시 응답할 수 없다
+같은 수강 건으로 다시 제출하면 오류를 반환한다(400)|SURVEY_ALREADY_SUBMITTED. 메시지는 요청의 언어로 응답한다|SurveyResponseServiceTest.Create.이미_응답한_수강_건으로는_다시_응답할_수_없다;SurveyErrorResponseTest.응답할_수_없는_이유를_요청의_언어로_응답한다
+확인한 뒤 같은 수강 건의 다른 요청이 먼저 응답한 경우에도 응답은 하나만 저장된다(400)|답변을 저장하지 않고 수료 판정도 요청하지 않는다|SurveyResponseServiceTest.Create.확인한_뒤_다른_요청이_먼저_응답하여_저장되지_않으면_답변을_저장하지_않고_400이다;SurveyResponseMapperTest.insert는_같은_수강_건의_응답이_이미_있으면_저장하지_않고_0을_반환한다
+>예외|수강 중이 아닌 수강 건으로는 응답할 수 없다
+수강 상태가 ENROLLED가 아니면 오류를 반환한다(400)|ENROLLMENT_NOT_ENROLLED|SurveyResponseServiceTest.Create.수강_중이_아닌_수강_건으로는_응답할_수_없다
+=답변이 올바르지 않으면 오류를 반환한다
+>예외|모든 문항에 답하지 않으면 오류를 반환한다
+답하지 않은 문항이 있으면 오류를 반환한다(400)|문항 3개 가운데 2개만 답한 경우|SurveyResponseServiceTest.Create.답하지_않은_문항이_있으면_제출할_수_없다
+수강 건 ID, 답변 목록, 답변의 문항 ID가 누락된 경우 오류를 반환한다(400)|답변 목록이 비어 있어도 오류를 반환한다|SurveyResponseServiceTest.Create.수강_건_ID나_답변이_누락된_경우_제출할_수_없다
+>예외|설문에 없는 문항에 답하면 오류를 반환한다
+다른 설문의 문항이면 오류를 반환한다(400)||SurveyResponseServiceTest.Create.설문에_없는_문항에_답하면_제출할_수_없다
+같은 문항에 두 번 답하면 오류를 반환한다(400)|뒤의 답변의 오류이다|SurveyResponseServiceTest.Create.같은_문항에_두_번_답하면_제출할_수_없다
+>예외|답변의 값이 문항의 유형에 맞지 않으면 오류를 반환한다
+평점이 누락되었거나 1~5를 벗어나면 오류를 반환한다(400)|누락, 0, 6|SurveyResponseServiceTest.Create.평점이_누락되었거나_1에서_5를_벗어나면_제출할_수_없다
+선택한 값이 누락되었거나 선택지에 없으면 오류를 반환한다(400)||SurveyResponseServiceTest.Create.선택한_값이_누락되었거나_선택지에_없으면_제출할_수_없다
+서술 답변이 누락되었거나 공백뿐이거나 2,000자를 초과하면 오류를 반환한다(400)|2,001자. 2,000자는 제출된다|SurveyResponseServiceTest.Create.서술_답변이_비어_있거나_2000자를_초과하면_제출할_수_없다
+>예외|답변의 여러 오류를 한 번에 반환한다
+올바르지 않은 답변마다 위치, 값, 사유를 응답에 포함한다||SurveyResponseServiceTest.Create.답변의_여러_오류를_한_번에_반환한다;SurveyErrorResponseTest.답변의_오류를_필드마다_응답한다
+=권한이나 본인 범위를 벗어나면 오류를 반환한다
+>예외|본인의 수강 건이 아니면 찾을 수 없다
+다른 학습자의 수강 건은 없는 수강 건과 동일하게 찾을 수 없다(404)|찾으려던 수강 건 ID를 응답에 포함한다|SurveyResponseServiceTest.Create.본인의_수강_건이_아니면_없는_수강_건과_같은_404이다
+>예외|수강 건의 차수의 설문이 아니면 찾을 수 없다
+다른 차수의 설문은 없는 설문과 동일하게 찾을 수 없다(404)|찾으려던 설문 ID를 응답에 포함한다|SurveyResponseServiceTest.Create.수강_건의_차수의_설문이_아니면_없는_설문과_같은_404이다;SurveyMapperTest.selectByIdAndEnrollmentId는_수강_건의_차수에_속한_설문이_아니면_null이다
+>예외|응답 권한이 없으면 오류를 반환한다
+응답 권한이 없으면 오류를 반환한다(403)|필요한 권한(survey_response:create)을 응답에 포함한다. 입력 오류가 있어도 권한 오류를 먼저 반환한다|SurveyResponseServiceTest.Create.응답_권한이_없으면_입력_오류가_있어도_403이다
+>예외|설문 ID가 누락된 경우 오류를 반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||SurveyResponseServiceTest.설문_ID가_null이면_입력_오류를_반환한다
+#UC-M06 설문 결과 집계 조회|GET /surveys/{surveyId}/survey-responses/summary|설문/SurveyResponseService
+=응답 집계를 조회한다
+>정상|전체 응답 수와 문항별 집계가 조회된다
+전체 응답 수와 문항이 정렬 순서대로 조회된다|문항 ID와 유형|SurveyResponseServiceTest.GetSummary.전체_응답_수와_문항별_집계가_조회된다;SurveyResponseMapperTest.응답의_존재_여부와_건수는_그_설문의_응답만_확인한다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+>정상|평점 문항은 평균과 값별 건수가 조회된다
+평균은 소수 첫째 자리까지 반올림한다|4와 5의 평균은 4.5, 4.75는 4.8, 1.33은 1.3|SurveyResponseServiceTest.GetSummary.평점의_평균은_소수_첫째_자리까지_반올림한다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+평점 값별 건수가 조회된다|응답이 없는 값은 포함하지 않는다|SurveyResponseServiceTest.GetSummary.전체_응답_수와_문항별_집계가_조회된다;SurveyResponseMapperTest.selectAnswerCounts는_평점과_선택_문항의_값별_건수를_센다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+>정상|선택 문항은 선택한 값별 건수가 조회된다
+선택한 값별 건수가 조회된다||SurveyResponseServiceTest.GetSummary.전체_응답_수와_문항별_집계가_조회된다;SurveyResponseMapperTest.selectAnswerCounts는_평점과_선택_문항의_값별_건수를_센다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+>정상|서술 문항은 서술 답변이 최대 100건 조회된다
+서술 답변의 본문이 조회된다||SurveyResponseServiceTest.GetSummary.전체_응답_수와_문항별_집계가_조회된다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+문항마다 먼저 제출된 100건만 조회된다|상한이 적용되는지는 2건으로 확인한다|SurveyResponseServiceTest.GetSummary.서술_답변은_문항마다_최대_100건을_조회한다;SurveyResponseMapperTest.selectTextAnswers는_문항마다_먼저_제출된_limit건만_조회한다
+>정상|운영자와 설문 관리자가 집계를 조회한다
+운영자는 운영하는 차수의 설문 집계를 조회한다||SurveyResponseServiceTest.GetSummary.운영자는_운영하는_차수의_설문_집계를_조회한다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+설문 관리자는 모든 설문의 집계를 조회한다|차수의 담당 여부를 확인하지 않는다|SurveyResponseServiceTest.GetSummary.설문_관리자는_담당하지_않는_차수의_설문_집계도_조회한다
+>대안|응답이 없는 설문은 비어 있는 집계가 조회된다
+응답 수가 0이고 문항마다 평균과 건수가 비어 있다|오류를 반환하지 않는다|SurveyResponseServiceTest.GetSummary.응답이_없는_설문은_비어_있는_집계가_조회된다
+=응답자를 알 수 없게 집계한다
+>정상|집계에 응답자를 식별할 수 있는 값을 포함하지 않는다
+정해진 항목만 있고 수강 건 ID, 사용자 ID와 이름, 응답 ID가 없다|집계 응답의 필드 목록과 본문|SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+서술 답변은 제출한 순서가 아니라 내용의 순서로 조회된다|문항 사이에서 같은 응답자의 답변이 이어지지 않는다|SurveyResponseMapperTest.selectTextAnswers는_서술_문항의_답변을_제출한_순서가_아니라_내용의_순서로_조회한다
+>정상|다른 설문의 답변은 집계에 포함되지 않는다
+그 설문의 답변만 집계한다||SurveyResponseMapperTest.집계는_다른_설문의_답변을_포함하지_않는다
+=권한이나 관리 범위를 벗어나면 오류를 반환한다
+>예외|없거나 범위 밖의 설문은 찾을 수 없다
+운영하지 않는 차수의 설문은 없는 설문과 동일하게 찾을 수 없다(404)|수강하는 차수의 설문도 같다. 찾으려던 설문 ID를 응답에 포함한다|SurveyResponseServiceTest.GetSummary.범위_밖의_설문은_없는_설문과_같은_404이다
+>예외|집계 조회 권한이 없으면 오류를 반환한다
+집계 조회 권한이 없으면 오류를 반환한다(403)|필요한 권한(survey_response:read)을 응답에 포함한다|SurveyResponseServiceTest.GetSummary.집계_조회_권한이_없으면_403이다
+>예외|설문 ID가 누락된 경우 오류를 반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||SurveyResponseServiceTest.설문_ID가_null이면_입력_오류를_반환한다
+#UC-M24 현황, 성적 추출|GET /surveys/{surveyId}/survey-responses/summary/export|설문/SurveyResponseService
+=설문 집계를 파일로 추출한다
+>정상|집계와 같은 내용이 파일로 추출된다
+문항별 평균, 값별 건수, 서술 답변이 한 행씩 추출된다|문항의 정렬 순서대로이다|SurveyResponseServiceTest.ExportSummary.문항별_평균과_값별_건수와_서술_답변을_파일로_추출한다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+첨부 파일로 응답한다|파일 이름은 survey-summary.csv이다|SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+>정상|운영자와 설문 관리자가 추출한다
+운영자는 운영하는 차수의 설문 집계를 추출한다||SurveyResponseServiceTest.ExportSummary.운영자는_운영하는_차수의_설문_집계를_추출한다;SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+설문 관리자는 모든 설문의 집계를 추출한다||SurveyResponseServiceTest.ExportSummary.문항별_평균과_값별_건수와_서술_답변을_파일로_추출한다
+>정상|추출한 파일에 응답자를 식별할 수 있는 값을 포함하지 않는다
+수강 건 ID, 사용자 ID와 이름, 응답 ID가 없다||SurveyE2ETest.운영자가_등록한_설문에_학습자가_응답하고_운영자가_집계를_조회하고_추출한다
+>대안|응답이 없는 설문은 열 이름만 추출된다
+오류 없이 열 이름만 있는 파일이 추출된다||SurveyResponseServiceTest.ExportSummary.응답이_없는_설문은_열_이름만_추출된다
+=입력이 올바르지 않으면 오류를 반환한다
+>예외|csv가 아닌 형식이면 오류를 반환한다
+xlsx를 선택하면 오류를 반환한다(400)|csv를 선택하거나 형식이 누락된 경우 추출된다|SurveyResponseServiceTest.ExportSummary.csv가_아닌_형식이면_오류를_반환한다
+=권한이나 관리 범위를 벗어나면 오류를 반환한다
+>예외|없거나 범위 밖의 설문은 찾을 수 없다
+운영하지 않는 차수의 설문은 없는 설문과 동일하게 찾을 수 없다(404)|수강하는 차수의 설문도 같다|SurveyResponseServiceTest.ExportSummary.범위_밖의_설문은_없는_설문과_같은_404이다
+>예외|추출 권한이 없으면 오류를 반환한다
+추출 권한이 없으면 오류를 반환한다(403)|필요한 권한(survey_response:export)을 응답에 포함한다|SurveyResponseServiceTest.ExportSummary.추출_권한이_없으면_403이다
+>예외|설문 ID가 누락된 경우 오류를 반환한다
+다른 모듈이 null을 넘기면 오류를 반환한다(400)||SurveyResponseServiceTest.설문_ID가_null이면_입력_오류를_반환한다
