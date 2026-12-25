@@ -1,8 +1,8 @@
-# lms-api-basic
+# basic-modern-onetime-peek
 
 ## 개요
 
-온라인 교육 사이트(LMS) API 서버의 예제 코드이다. 기존 `lms-api-v2`에서 공지 기능만 떼어 내 코드 구조와 규칙을 다듬는 중이다. 여기서 정한 방식을 나중에 다른 기능에 적용한다.
+온라인 교육 사이트(LMS) API 서버의 예제 코드이다. basic-modern(`lms-api-basic`, 공지 기능으로 코드 구조와 규칙을 다듬은 프로젝트)을 복제하고, `lms-api-v2`에 남아 있는 기능을 같은 기준으로 이식해 보는 일회성 프로젝트이다. 기준이 전체 기능에서도 유지되는지 미리 확인하는 것이 목적이다. 공지 모듈의 main 코드는 basic-modern(커밋 `5a6436f`)과 같다. 이식하면서 새로 정한 것은 아래 "이 프로젝트에서 추가한 것"에, 기준에 대한 평가는 `CODE-REVIEW.md`에 적는다.
 
 설계 문서는 `D:\11_집필\261213_예제기능설계`에 있다(GitHub `wharup/example-lms-doc-test`, 이 코드는 `wharup/example-lms-test`). 둘은 별도 저장소이다. API는 `04. API 정의서.md`, 엔티티는 `03. 엔티티 정의서.md`를 따른다. 공지는 API 정의서 5장 ⑳~㉙와 ㊱(삭제)이고, 오류 응답은 1.3, 접근 제어 원칙은 6.2, 권한 코드는 6.3이다. API의 요청, 응답, 오류 코드를 변경하면 정의서도 함께 수정한다.
 
@@ -28,10 +28,12 @@ com.example.lms
 │   ├─ paging          페이지, 정렬
 │   ├─ validation      검증 애너테이션과 그 검사
 │   ├─ web             예외 처리, 요청의 언어와 시간대, API 문서
+│   ├─ file            csv 추출과 가져오기
 │   └─ util            JSON, UUID
-├─ security    인증, 현재 사용자, 권한 확인
-├─ identity    사용자, 역할 (다른 모듈이 참조하는 부분만)
-├─ classes     차수 (다른 모듈이 참조하는 부분만)
+├─ security    인증, 현재 사용자, 권한 확인, 권한 선언, SYSTEM 주체
+├─ identity    로그인, 사용자, 역할, 권한 목록, 기본 데이터(seed)
+├─ course      과정의 등록, 조회, 수정, 사용 중단, 문항의 유형과 검사
+├─ classes     차수 (공지가 참조하는 부분과 이벤트만)
 └─ notice
     ├─ common          오류 코드, 권한 상수, 예외
     ├─ rest            Controller
@@ -40,6 +42,8 @@ com.example.lms
     └─ repository      매퍼
         └─ dto         엔티티, 조회 결과, 조회 조건, enum
 ```
+
+`identity`와 `course`의 안은 `notice`와 같은 구조이다. 개발(`development`), 차수(`classes` 전체), 학습(`learning`), 설문(`survey`), 수료(`completion`)는 아직 이식하지 않았다.
 
 `common` 바로 아래에는 클래스를 두지 않는다. 요청 DTO에 붙이는 검증 애너테이션과 그 검사 클래스는 정렬에 관한 것(`SortOptions`)도 `validation`에 둔다. 정렬 값을 검사해 enum으로 변환하는 `SortValidator`는 애너테이션의 검사 클래스가 아니므로 `paging`에 둔다.
 
@@ -72,7 +76,7 @@ Service가 주입받는 것은 자기 모듈의 매퍼, 다른 모듈의 Service
 - 권한 확인: `PermissionChecker`(`security`). `@RequirePermission`이 거부되었을 때 쓰인다.
 - 다른 모듈의 데이터는 그 모듈의 Service로 읽는다. 어떤 사용자가 그 차수의 운영자인지는 `ClassService.isOperator(classId, userId)`로 묻는다. 누구에 대해 묻는지는 묻는 쪽이 넘기며, 그 Service는 현재 사용자를 읽지 않는다. 그 Service의 권한 확인이 그대로 적용된다. 판단만 필요하면 대상을 통째로 읽어 안을 들여다보지 않고 판단을 묻는 메서드를 쓴다.
 - 다만 이름처럼 화면에 표시하기만 하는 값은 조회 SQL에서 그 테이블을 조인해 함께 읽는다. 변경 이력의 수정자 이름은 `selectHistoriesByNoticeId`가 `users`를 조인해 읽고 `NoticeHistoryEntity.editorName`에 담는다. ID를 모아 다시 읽지 않는다. 조인으로 읽는 것은 표시용 값뿐이고, 판단에 쓰는 값은 그 모듈의 Service에 묻는다.
-- 인증에 쓰는 사용자 정보의 조회(`loadCurrentUser`)는 `UserContextUtil`에 함께 둔다.
+- 인증에 쓰는 사용자 정보의 조회는 `AuthService.loadCurrentUser(userId)`(`identity`)가 한다. `security`의 `AuthContextLoader`가 토큰을 확인한 뒤 부른다.
 - JSON: `JsonUtil`. 코드 안에서 값을 JSON 문자열로 저장하거나 읽을 때 쓴다(이력의 스냅샷). API의 요청과 응답을 변환하는 `JsonMapper` 빈과는 별개이다.
 - 이름만으로 무엇인지 모호한 static 클래스에는 `Util`을 붙인다. `Checker`, `Validator`처럼 하는 일이 이름에 있으면 붙이지 않는다.
 - 이 클래스들은 테스트에서 목으로 대체할 수 없으므로, 현재 사용자는 `SecurityContextHolder`에 넣고 끝난 뒤에 제거한다(`NoticeServiceTest`).
@@ -167,14 +171,14 @@ Service가 주입받는 것은 자기 모듈의 매퍼, 다른 모듈의 Service
 
 테스트는 다음 묶음으로 나눈다.
 
-- E2E(`{Entity}E2ETest`, 모듈의 최상위 패키지): 인수 테스트이다. API를 호출해 DB까지 이어지는 주 정상 시나리오만 확인한다. 보안 필터는 켜고 DB는 H2를 쓴다. `loadCurrentUser`가 빈 구현이라 토큰 대신 `authentication(...)`으로 사용자를 요청에 넣는다.
+- E2E(`{Entity}E2ETest`, 모듈의 최상위 패키지): 인수 테스트이다. API를 호출해 DB까지 이어지는 주 정상 시나리오만 확인한다. 보안 필터는 켜고 DB는 H2를 쓴다. 공지와 과정의 E2E는 토큰 대신 `authentication(...)`으로 사용자를 요청에 넣는다. 사용자와 역할의 E2E는 기본 데이터를 켜고 실제 토큰으로 호출한다(로그인 API는 `AuthE2ETest`).
 - 매퍼(`{매퍼}Test`, `@MybatisTest`): 매퍼 자체의 기능, 곧 SQL이 거르고 정렬하고 변경하는 것을 확인한다. 변경되지 않는 값의 확인은 줄이되, SELECT에서 컬럼이 빠지면 오류 없이 값만 비므로 모든 필드를 확인하는 테스트를 매퍼마다 하나 둔다.
 - Service(`{Service}Test`): 단위 테스트의 중심이다. 유스케이스의 정상 흐름, 대안 흐름, 예외 흐름을 모두 확인하며 E2E가 확인하는 정상 흐름과 겹쳐도 된다. `@SpringJUnitConfig({ServiceTestConfig.class, ...})`로 권한 확인과 검증의 프록시만 띄우고 DB와 웹은 띄우지 않는다. 매퍼와 다른 모듈의 Service는 `@MockitoBean`으로 대체하고, 접근 판단(`NoticeAccessChecker`)은 실제 클래스를 사용한다. 그래서 권한이 없을 때의 403, 입력 오류의 400, 범위 밖의 404, 업무 규칙을 한 클래스에서 확인한다. 유스케이스마다 `@Nested`와 `@DisplayName`으로 묶는다. 차수는 `ClassServiceTest`가 같은 방식으로 확인한다.
 - 순수 단위: 스프링도 목도 필요 없는 로직(`SortValidatorTest`, `OrderedTest`, `PermissionCheckerTest`, `ErrorCodeTest`)이다.
 - 공통 동작: 모든 API에 걸친 것이다. 일시의 형식과 시간대 헤더(`TimeFormatTest`), 검증 실패와 권한 없음의 오류 응답(`ValidationErrorResponseTest`)은 특정 기능에 의존하지 않도록 테스트용 API를 두고 `common.web`에서 확인한다. 공지의 오류 응답과 API 문서는 Service를 `@MockitoBean`으로 대체하고 MockMvc로 확인한다(`NoticeErrorResponseTest`, `NoticeApiDocsTest`).
 - 테스트 클래스는 자기 기능만 확인한다. `PublishedNotice~Test`는 공지 관리(`Notice`)의 기능을 검증하지 않는다.
 - 테스트 메서드의 이름은 한글 문장으로 쓰고(`보관된_공지는_수정할_수_없다`), 본문은 단계 주석(`//1.`, `//2.`)으로 나눈다.
-- 유스케이스, API, 기능과 테스트의 대응은 `build/test-list/notice-test-summary.html`에 표로 정리한다(git에는 넣지 않는다).
+- 유스케이스, API, 기능과 테스트의 대응은 `build/test-list/notice-test-summary-exp.html`에 표로 정리한다(git에는 넣지 않는다). `python scripts/test-list/test_table.py . build/test-list/notice-test-summary-exp.html scripts/test-list/testlist-*.txt`로 생성한다. `./gradlew clean`은 `build/test-list`를 삭제하므로 그 뒤에는 다시 생성한다.
 
 ## 작업 방식
 
@@ -184,9 +188,27 @@ Service가 주입받는 것은 자기 모듈의 매퍼, 다른 모듈의 Service
 - 구조나 이름을 변경하는 제안은 먼저 대화로 방향을 정한 뒤 반영한다.
 - `application.yml`의 비밀번호와 JWT 시크릿은 출력하지 않는다.
 
+## 이 프로젝트에서 추가한 것
+
+basic-modern에는 없고 이식하면서 새로 정한 것이다. 기준의 규칙과 충돌하는 곳은 `CODE-REVIEW.md`에 적었다.
+
+- 모듈의 의존은 한 방향이다. `identity ← course ← development`, `identity, course ← classes ← learning, survey, notice`, `classes, learning, survey ← completion`. `security`만 `identity`를 부른다(토큰을 확인한 뒤 `AuthService.loadCurrentUser`).
+- 권한 선언은 셋 가운데 하나를 Service의 모든 공개 메서드에 붙인다. `@RequirePermission`(현재 사용자의 권한), `@PublicApi`(확인하는 것이 없는 표시. 로그인, 인증에 쓰는 조회, 다른 모듈이 묻는 `UserService.isAssignable`), `@RequireSystem`(SYSTEM 주체만. 배치와 수료 판정이 사용한다).
+- SYSTEM 주체로 실행할 코드는 `SystemContextUtil.runAsSystem`, `callAsSystem`으로 감싼다. 실행하는 동안에는 현재 사용자가 없고, 끝나면 원래의 인증 정보로 되돌아간다.
+- 모듈의 의존 방향과 반대인 호출은 이벤트로 한다. 이벤트 클래스는 `classes.common`에 둔다(`ClassCreatedEvent`, `LearningActivityEvent`). 아직 발행하는 곳과 받는 곳은 없다.
+- 파일 추출과 가져오기는 `common.file`이 맡는다. 형식은 csv만 지원한다(`CsvUtil.toExportFile`, `read`). 추출은 50,000건, 가져오기는 1,000행까지이다. Controller는 `FileResponseUtil.attachment`로 응답을 생성한다.
+- 사유 코드 10개를 추가했다(`COMMON_EMAIL`, `COMMON_PATTERN`, `COMMON_NOT_EMPTY`, `COMMON_POSITIVE`, `COMMON_DECIMAL_MIN`, `COMMON_DECIMAL_MAX`, `COMMON_DUPLICATE_VALUE`, `COMMON_INVALID_REFERENCE`, `COMMON_NOT_ALLOWED_VALUE`, `COMMON_LIMIT_EXCEEDED`). API 정의서 1.3의 표에는 없다. 설계 문서는 이 프로젝트에서 수정하지 않는다.
+- 기본 데이터는 `identity.seed.DataSeeder`가 시작할 때 저장한다(`app.seed.enabled`). 권한 89개, 기본 역할 9개, 개발용 계정 10개이다. 권한과 기본 역할의 목록은 `identity.common.PermissionCatalog`에 있다.
+- 문항의 유형(`QuestionType`, `SurveyQuestionType`)과 검사(`course.common.QuestionValidator`)는 과정 모듈에 둔다. 개발, 학습, 설문 모듈이 함께 사용한다.
+- 과정의 등록은 `CourseService.publish(source, request)`이다. 과정 등록 API(API 정의서 2장 ㉖)의 Controller는 개발 모듈에 둔다.
+- basic-modern의 파일 가운데 수정한 것은 다음과 같다. `CommonErrorCode`, `messages/common*.properties`, `ApiException`(`validation(List)`), `GlobalExceptionHandler`(파일 업로드의 오류), `JsonUtil`(`toList`), `UserContextUtil`, `AuthContextLoader`, `application.yml`, `NoticeApiDocsTest`(태그 확인).
+
 ## 아직 구현하지 않은 것
 
-- `UserContextUtil`의 사용자 정보 조회(`loadCurrentUser`)가 빈 구현이다. 구현하면 DB를 읽어야 하는데 static 메서드는 매퍼를 주입받을 수 없으므로, 그때 빈으로 되돌릴지 정해야 한다.
+- 개발, 차수, 학습, 설문, 수료 모듈은 아직 이식하지 않았다. 과정 등록 API(API 정의서 2장 ㉖)는 `CourseService.publish`까지만 있고 Controller가 없다.
+- 파일 형식은 csv만 지원한다(xlsx 없음). 감사 로그, 권한 캐시 무효화, 사용자 역할의 변경 이력 추출은 API 정의서에 있으나 구현하지 않았다.
+- PostgreSQL에서는 실행해 보지 않았다. 새 SQL은 H2의 PostgreSQL 모드에서만 확인했다.
+- 모든 공개 메서드에 권한 선언이 있는지 검사하는 수단(ArchUnit 등)이 없다. grep으로만 확인했다.
 - `ClassService`는 공지가 담당을 묻는 메서드(`isOperator`)만 있다. 차수를 조회하는 API와 Controller, 차수의 엔티티와 응답이 없다. 차수 상세 조회를 구현할 때는 과정 관리자이거나 그 차수의 운영자, 강사인지를 본문에서 확인한다(API 정의서 ②, 6.2).
 - 차수 담당자를 지정하는 API(API 정의서 ⑦)가 없다. `class_staff`는 읽기만 한다.
 - `schema.sql`, `schema-h2.sql`은 원래 `lms-api-v2`의 `scripts/gen_persistence.py`가 엔티티 정의서에서 생성한 것인데, 차수 담당자(`class_staff`)는 이 프로젝트에서 직접 수정했다.
