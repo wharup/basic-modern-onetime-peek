@@ -18,6 +18,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
+import com.example.lms.SystemRunnerTestConfig;
 import com.example.lms.classes.service.ClassChecker;
 import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.learning.repository.ExamAnswerMapper;
@@ -31,10 +32,11 @@ import com.example.lms.learning.service.ExamAccessChecker;
 import com.example.lms.learning.service.ExamAttemptService;
 
 /**
- * 만료 배치가 로그인한 사용자 없이 SYSTEM 주체로 자동 제출을 실행하는지 확인한다. Service는 실제 클래스를 사용하므로 SYSTEM 주체가
- * 아니면 실패한다. 응시 하나의 제출과 채점은 {@code ExamAttemptServiceTest}가 확인한다.
+ * 만료 배치가 로그인한 사용자 없이 시스템 계정으로 자동 제출을 실행하는지 확인한다. Service는 실제 클래스를 사용하므로 시스템 계정으로
+ * 실행하지 않으면 실패한다. 응시 하나의 제출과 채점은 {@code ExamAttemptServiceTest}가 확인한다.
  */
-@SpringJUnitConfig({ServiceTestConfig.class, ExamExpiryJob.class, ExamAttemptService.class, ExamAccessChecker.class})
+@SpringJUnitConfig({ServiceTestConfig.class, SystemRunnerTestConfig.class, ExamExpiryJob.class,
+        ExamAttemptService.class, ExamAccessChecker.class})
 class ExamExpiryJobTest {
 
     @Autowired
@@ -81,7 +83,7 @@ class ExamExpiryJobTest {
         assertThat(first.getStatus()).isEqualTo(AttemptStatus.GRADED);
         assertThat(last.getStatus()).isEqualTo(AttemptStatus.GRADED);
 
-        //3. 끝난 뒤 SYSTEM 주체가 남아 있지 않은지 확인
+        //3. 끝난 뒤 시스템 계정의 인증 정보가 남아 있지 않은지 확인
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 

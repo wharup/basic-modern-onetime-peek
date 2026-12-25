@@ -36,6 +36,7 @@ import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
+import com.example.lms.SystemRunnerTestConfig;
 import com.example.lms.classes.common.EnrollmentErrorCode;
 import com.example.lms.classes.common.LearningActivityEvent;
 import com.example.lms.classes.service.ClassChecker;
@@ -85,7 +86,7 @@ import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
-import com.example.lms.security.SystemContextUtil;
+import com.example.lms.security.SystemRunner;
 
 import jakarta.validation.ConstraintViolationException;
 
@@ -94,7 +95,8 @@ import jakarta.validation.ConstraintViolationException;
  * 응답에 무엇을 담는지를 확인한다. SQL이 거르고 정렬하는지는 {@code ExamAttemptMapperTest}와 {@code ExamAnswerMapperTest}가,
  * 겹친 요청의 처리는 {@code ExamE2ETest}가 확인한다. 권한 확인과 검증, 접근 판단도 실제로 동작한다({@link ServiceTestConfig}).
  */
-@SpringJUnitConfig({ServiceTestConfig.class, ExamAttemptService.class, ExamAccessChecker.class})
+@SpringJUnitConfig({ServiceTestConfig.class, SystemRunnerTestConfig.class, ExamAttemptService.class,
+        ExamAccessChecker.class})
 @RecordApplicationEvents
 class ExamAttemptServiceTest {
 
@@ -106,6 +108,9 @@ class ExamAttemptServiceTest {
             Permissions.EXAM_ATTEMPT_CREATE, Permissions.EXAM_ATTEMPT_UPDATE, Permissions.EXAM_ATTEMPT_EXPORT,
             Permissions.EXAM_ATTEMPT_SUBMIT,
             Permissions.EXAM_ANSWER_READ, Permissions.EXAM_ANSWER_EXPORT, Permissions.EXAM_ANSWER_GRADE);
+
+    @Autowired
+    private SystemRunner systemRunner;
 
     @Autowired
     private ExamAttemptService examAttemptService;
@@ -172,7 +177,7 @@ class ExamAttemptServiceTest {
         assertInvalid(() -> examAttemptService.gradeAnswer(null, gradeRequest(10)), "gradeAnswer.examAnswerId");
 
         //2. 시스템 처리도 같은지 확인
-        SystemContextUtil.runAsSystem(() -> assertInvalid(() -> examAttemptService.submitExpired(null),
+        systemRunner.run(() -> assertInvalid(() -> examAttemptService.submitExpired(null),
                 "submitExpired.examAttemptId"));
     }
 
@@ -866,7 +871,7 @@ class ExamAttemptServiceTest {
             ExamAttemptEntity attempt = attemptWith70Points(exam());
             attempt.setExpiresAt(Instant.now().minusSeconds(1));
 
-            //2. 사용자 없이 시스템 주체로 처리
+            //2. 사용자 없이 시스템 계정으로 처리
             submitExpired(attempt);
 
             //3. 확정되고 제출 일시가 종료 시각이며 수료 판정을 요청했는지 확인
@@ -924,7 +929,7 @@ class ExamAttemptServiceTest {
 
             //2. 지금을 기준으로 조회한 ID를 그대로 반환하는지 확인
             Instant before = Instant.now();
-            assertThat(SystemContextUtil.<List<UUID>>callAsSystem(examAttemptService::searchExpired))
+            assertThat(systemRunner.<List<UUID>>call(examAttemptService::searchExpired))
                     .isEqualTo(expiredIds);
             ArgumentCaptor<Instant> now = ArgumentCaptor.forClass(Instant.class);
             verify(attemptMapper).selectExpiredIds(now.capture());
@@ -943,7 +948,7 @@ class ExamAttemptServiceTest {
         }
 
         private void submitExpired(ExamAttemptEntity attempt) {
-            SystemContextUtil.runAsSystem(() -> examAttemptService.submitExpired(attempt.getId()));
+            systemRunner.run(() -> examAttemptService.submitExpired(attempt.getId()));
         }
     }
 

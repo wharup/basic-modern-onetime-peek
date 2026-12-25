@@ -82,6 +82,7 @@ import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
+import com.example.lms.security.SystemAccount;
 
 import jakarta.validation.ConstraintViolationException;
 
@@ -561,6 +562,17 @@ class UserServiceTest {
             }
 
             //3. 저장하지 않았는지 확인
+            verify(userMapper, never()).update(any());
+        }
+
+        @Test
+        void 시스템_계정은_수정할_수_없다() {
+            //1. 시스템 계정을 수정하면 오류를 반환하는지 확인
+            UserEntity systemAccount = existingSystemAccount();
+            assertRejected(() -> userService.update(systemAccount.getId(), updateRequest(UserStatus.INACTIVE)),
+                    CommonErrorCode.COMMON_SYSTEM_ACCOUNT_PROTECTED);
+
+            //2. 저장하지 않았는지 확인
             verify(userMapper, never()).update(any());
         }
 
@@ -1058,6 +1070,18 @@ class UserServiceTest {
         }
 
         @Test
+        void 시스템_계정의_역할은_교체할_수_없다() {
+            //1. 시스템 계정의 역할을 교체하면 오류를 반환하는지 확인
+            UUID systemAccountId = existingSystemAccount().getId();
+            assertRejected(() -> userService.replaceRoles(systemAccountId, replaceRequest(List.of())),
+                    CommonErrorCode.COMMON_SYSTEM_ACCOUNT_PROTECTED);
+
+            //2. 역할을 회수하거나 부여하지 않았는지 확인
+            verify(userMapper, never()).deleteRole(any(), any());
+            verify(userMapper, never()).insertRole(any());
+        }
+
+        @Test
         void 없는_사용자는_404이다() {
             //1. 없는 사용자의 역할을 교체하면 404인지 확인
             UUID userId = UUID.randomUUID();
@@ -1111,6 +1135,17 @@ class UserServiceTest {
                 order.verify(userMapper).deleteRole(userId, roleId);
                 order.verify(userMapper).existsActiveByPermission(permission);
             }
+        }
+
+        @Test
+        void 시스템_계정의_역할은_회수할_수_없다() {
+            //1. 시스템 계정의 역할을 회수하면 오류를 반환하는지 확인
+            UUID systemAccountId = existingSystemAccount().getId();
+            assertRejected(() -> userService.revokeRole(systemAccountId, UUID.randomUUID()),
+                    CommonErrorCode.COMMON_SYSTEM_ACCOUNT_PROTECTED);
+
+            //2. 역할을 회수하지 않았는지 확인
+            verify(userMapper, never()).deleteRole(any(), any());
         }
 
         @Test
@@ -1298,6 +1333,14 @@ class UserServiceTest {
         UserEntity user = user(status);
         when(userMapper.selectById(user.getId())).thenReturn(user);
         return user;
+    }
+
+    private UserEntity existingSystemAccount() {
+        UserEntity systemAccount = user(UserStatus.ACTIVE);
+        systemAccount.setId(SystemAccount.ID);
+        systemAccount.setEmail(SystemAccount.EMAIL);
+        when(userMapper.selectById(SystemAccount.ID)).thenReturn(systemAccount);
+        return systemAccount;
     }
 
     private static UserEntity user(UserStatus status) {

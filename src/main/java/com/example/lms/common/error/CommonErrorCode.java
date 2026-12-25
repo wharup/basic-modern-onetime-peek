@@ -11,6 +11,7 @@ public enum CommonErrorCode implements ErrorCode {
     // 시스템 공통
     COMMON_ROLE_IN_USE,
     COMMON_SYSTEM_ROLE_PROTECTED,
+    COMMON_SYSTEM_ACCOUNT_PROTECTED,
     COMMON_LAST_ADMIN_REQUIRED,
 
     COMMON_UNAUTHENTICATED,

@@ -27,6 +27,7 @@ import com.example.lms.security.CurrentUser.RoleInfo;
 import com.example.lms.security.CurrentUserLoader;
 import com.example.lms.security.JwtService;
 import com.example.lms.security.PublicApi;
+import com.example.lms.security.SystemAccount;
 import com.example.lms.security.UserContextUtil;
 
 import jakarta.validation.Valid;
@@ -47,13 +48,13 @@ public class AuthService implements CurrentUserLoader {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
 
-    /** 개발 편의를 위한 API이다. 로그인은 설계 범위 밖이다. 토큰에는 사용자 ID만 담는다. */
+    /** 개발 편의를 위한 API이다. 로그인은 설계 범위 밖이다. 토큰에는 사용자 ID만 담는다. 시스템 계정으로는 로그인할 수 없다. */
     @PublicApi
     @Transactional(readOnly = true)
     public LoginResponse login(@Valid LoginRequest request) {
         //1. 조회 및 비밀번호 확인
         UserEntity user = mapper.selectByEmail(EmailUtil.normalize(request.getEmail()));
-        if (user == null || !user.isActive()
+        if (user == null || !user.isActive() || SystemAccount.isSystemAccount(user.getId())
                 || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             throw AuthExceptions.loginFailed();
         }

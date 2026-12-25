@@ -51,6 +51,11 @@ public final class UserExceptions {
         return new ApiException(CommonErrorCode.COMMON_LAST_ADMIN_REQUIRED);
     }
 
+    /** 시스템 계정({@code SystemAccount})의 이름, 상태, 역할을 변경하려 할 때 사용한다. */
+    public static ApiException systemAccountProtected() {
+        return new ApiException(CommonErrorCode.COMMON_SYSTEM_ACCOUNT_PROTECTED);
+    }
+
     /**
      * 가져오기의 저장(commit)인데 오류 행이 있다. 위반의 필드는 {@code rows[행 번호].열 이름}이다.
      *

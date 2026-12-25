@@ -44,6 +44,7 @@ import com.example.lms.security.CurrentUser;
 import com.example.lms.security.CurrentUser.RoleInfo;
 import com.example.lms.security.JwtService;
 import com.example.lms.security.Roles;
+import com.example.lms.security.SystemAccount;
 
 import jakarta.validation.ConstraintViolationException;
 
@@ -132,6 +133,13 @@ class AuthServiceTest {
 
             //3. 비활성 사용자이면 비밀번호가 일치해도 401인지 확인
             user(UserStatus.INACTIVE);
+            assertUnauthenticated(() -> authService.login(loginRequest(EMAIL, PASSWORD)));
+        }
+
+        @Test
+        void 시스템_계정으로는_로그인할_수_없다() {
+            //1. 비밀번호가 일치하는 활성 계정이어도 시스템 계정이면 로그인에 실패했을 때와 같은 401인지 확인
+            user(UserStatus.ACTIVE).setId(SystemAccount.ID);
             assertUnauthenticated(() -> authService.login(loginRequest(EMAIL, PASSWORD)));
         }
 

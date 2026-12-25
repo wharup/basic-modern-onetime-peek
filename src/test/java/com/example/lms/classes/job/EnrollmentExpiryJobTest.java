@@ -19,6 +19,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
+import com.example.lms.SystemRunnerTestConfig;
 import com.example.lms.classes.repository.ClassMapper;
 import com.example.lms.classes.repository.EnrollmentMapper;
 import com.example.lms.classes.service.ClassAccessChecker;
@@ -26,11 +27,11 @@ import com.example.lms.classes.service.EnrollmentAccessChecker;
 import com.example.lms.classes.service.EnrollmentService;
 
 /**
- * 만료 배치가 로그인한 사용자 없이 SYSTEM 주체로 만료 처리를 실행하는지 확인한다. Service는 실제 클래스를 사용하므로 SYSTEM 주체가
- * 아니면 실패한다. 어떤 수강 건이 만료되는지는 {@code EnrollmentMapperTest}가 확인한다.
+ * 만료 배치가 로그인한 사용자 없이 시스템 계정으로 만료 처리를 실행하는지 확인한다. Service는 실제 클래스를 사용하므로 시스템 계정으로
+ * 실행하지 않으면 실패한다. 어떤 수강 건이 만료되는지는 {@code EnrollmentMapperTest}가 확인한다.
  */
-@SpringJUnitConfig({ServiceTestConfig.class, EnrollmentExpiryJob.class, EnrollmentService.class,
-        EnrollmentAccessChecker.class, ClassAccessChecker.class})
+@SpringJUnitConfig({ServiceTestConfig.class, SystemRunnerTestConfig.class, EnrollmentExpiryJob.class,
+        EnrollmentService.class, EnrollmentAccessChecker.class, ClassAccessChecker.class})
 class EnrollmentExpiryJobTest {
 
     @Autowired
@@ -61,7 +62,7 @@ class EnrollmentExpiryJobTest {
         verify(enrollmentMapper).updateExpired(today.capture(), any());
         assertThat(today.getValue()).isBetween(before, after);
 
-        //3. 끝난 뒤 SYSTEM 주체가 남아 있지 않은지 확인
+        //3. 끝난 뒤 시스템 계정의 인증 정보가 남아 있지 않은지 확인
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 }

@@ -20,7 +20,7 @@ import lombok.RequiredArgsConstructor;
  * 수료 판정. 학습 활동이 저장될 때마다 수강 건이 수료 조건을 모두 충족했는지 확인하고, 충족했으면 수료로 변경한다. 조건의 판단은 그 데이터를
  * 가진 모듈의 Checker가, 수강 상태의 변경은 {@link EnrollmentService}가 한다.
  *
- * <p>사용자의 요청이 아니라 시스템 처리이다. 학습 활동의 이벤트를 받은 {@code LearningActivityEventListener}가 SYSTEM 주체로 부른다.
+ * <p>사용자의 요청이 아니라 시스템 처리이다. 학습 활동의 이벤트를 받은 {@code LearningActivityEventListener}가 시스템 계정으로 부른다.
  */
 @Service
 @Validated

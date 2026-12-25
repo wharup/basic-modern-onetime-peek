@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,10 +35,15 @@ import com.example.lms.security.Roles;
 /**
  * 기본 데이터의 저장. 서버가 시작할 때 권한, 기본 역할, 개발용 계정을 저장한다. 역할이 하나라도 있으면 아무것도 저장하지 않는다.
  * {@code app.seed.enabled}가 true일 때만 실행한다. 시작 시점에는 현재 사용자가 없으므로 Service가 아니라 매퍼를 직접 쓴다.
+ * 시스템 계정은 {@link SystemAccountInitializer}가 이 클래스 다음에 저장한다.
  */
 @Component
+@Order(DataSeeder.ORDER)
 @ConditionalOnProperty(name = "app.seed.enabled", havingValue = "true")
 public class DataSeeder implements ApplicationRunner {
+
+    /** 시작할 때 실행하는 순서. 기본 역할이 있어야 시스템 계정에 역할을 부여할 수 있으므로 {@link SystemAccountInitializer}보다 앞이다. */
+    static final int ORDER = 1;
 
     private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
 

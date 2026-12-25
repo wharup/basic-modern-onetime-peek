@@ -38,6 +38,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
+import com.example.lms.SystemRunnerTestConfig;
 import com.example.lms.classes.common.EnrollmentErrorCode;
 import com.example.lms.classes.repository.ClassMapper;
 import com.example.lms.classes.repository.EnrollmentMapper;
@@ -71,7 +72,7 @@ import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
-import com.example.lms.security.SystemContextUtil;
+import com.example.lms.security.SystemRunner;
 
 import jakarta.validation.ConstraintViolationException;
 
@@ -80,8 +81,8 @@ import jakarta.validation.ConstraintViolationException;
  * 넘긴 조건대로 SQL이 거르고 정렬하는지는 {@code EnrollmentMapperTest}가, 겹친 요청의 처리는 {@code EnrollmentE2ETest}가
  * 확인한다. 권한 확인과 검증도 실제로 동작한다({@link ServiceTestConfig}).
  */
-@SpringJUnitConfig({ServiceTestConfig.class, EnrollmentService.class, EnrollmentAccessChecker.class,
-        ClassAccessChecker.class})
+@SpringJUnitConfig({ServiceTestConfig.class, SystemRunnerTestConfig.class, EnrollmentService.class,
+        EnrollmentAccessChecker.class, ClassAccessChecker.class})
 class EnrollmentServiceTest {
 
     private static final UUID CURRENT_USER_ID = UUID.fromString("019b0000-0000-7000-8000-000000000001");
@@ -94,6 +95,9 @@ class EnrollmentServiceTest {
     private static final Set<String> PERMISSIONS = Set.of(Permissions.ENROLLMENT_READ, Permissions.ENROLLMENT_CREATE,
             Permissions.ENROLLMENT_DELETE, Permissions.ENROLLMENT_EXPORT, Permissions.ENROLLMENT_APPROVE,
             Permissions.ENROLLMENT_REJECT, Permissions.ENROLLMENT_CANCEL);
+
+    @Autowired
+    private SystemRunner systemRunner;
 
     @Autowired
     private EnrollmentService enrollmentService;
@@ -131,7 +135,7 @@ class EnrollmentServiceTest {
                 "forceCancel.enrollmentId");
 
         //2. 시스템 처리도 같은지 확인
-        SystemContextUtil.runAsSystem(() -> {
+        systemRunner.run(() -> {
             assertInvalid(() -> enrollmentService.complete(null), "complete.enrollmentId");
             assertInvalid(() -> enrollmentService.expire(null), "expire.today");
         });
@@ -1088,7 +1092,7 @@ class EnrollmentServiceTest {
         void 수강_중인_건을_수료로_변경하고_수료_일시를_남긴다() {
             //1. 수강 중인 건을 수료 처리
             EnrollmentEntity enrolled = enrollment(KIM, EnrollmentStatus.ENROLLED);
-            SystemContextUtil.runAsSystem(() -> enrollmentService.complete(enrolled.getId()));
+            systemRunner.run(() -> enrollmentService.complete(enrolled.getId()));
 
             //2. 수료로 저장했는지 확인
             verify(enrollmentMapper).update(enrolled, EnrollmentStatus.ENROLLED);
@@ -1107,7 +1111,7 @@ class EnrollmentServiceTest {
             UUID completed = enrollment(KIM, EnrollmentStatus.COMPLETED).getId();
             UUID expired = enrollment(KIM, EnrollmentStatus.EXPIRED).getId();
             for (UUID enrollmentId : List.of(completed, expired, UUID.randomUUID())) {
-                SystemContextUtil.runAsSystem(() -> enrollmentService.complete(enrollmentId));
+                systemRunner.run(() -> enrollmentService.complete(enrollmentId));
             }
 
             //2. 오류 없이 넘어가고 저장하지 않는지 확인
@@ -1121,7 +1125,7 @@ class EnrollmentServiceTest {
             when(enrollmentMapper.updateExpired(eq(today), any())).thenReturn(2);
 
             //2. 변경한 건수를 반환하는지 확인
-            assertThat(SystemContextUtil.<Integer>callAsSystem(() -> enrollmentService.expire(today))).isEqualTo(2);
+            assertThat(systemRunner.<Integer>call(() -> enrollmentService.expire(today))).isEqualTo(2);
         }
 
         @Test

@@ -51,6 +51,7 @@ import com.example.lms.identity.service.dto.UserUpdateRequest;
 import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.Roles;
+import com.example.lms.security.SystemAccount;
 import com.example.lms.security.UserContextUtil;
 
 import jakarta.validation.Valid;
@@ -118,24 +119,29 @@ public class UserService {
         return toResponse(user, userRoles);
     }
 
-    /** 이름과 상태만 수정한다. 이메일, 비밀번호, 역할은 변경하지 않는다. */
+    /** 이름과 상태만 수정한다. 이메일, 비밀번호, 역할은 변경하지 않는다. 시스템 계정은 수정할 수 없다. */
     @RequirePermission(Permissions.USER_UPDATE)
     public UserResponse update(@NotNull UUID userId, @Valid UserUpdateRequest request) {
         //1. 조회
         UserEntity user = findUserOrThrow(userId);
 
-        //2. 수정
-        //2.1 사용자 수정
+        //2. 요청 검증
+        if (SystemAccount.isSystemAccount(userId)) {
+            throw UserExceptions.systemAccountProtected();
+        }
+
+        //3. 수정
+        //3.1 사용자 수정
         update(request, user);
-        //2.2 권한 관리자가 남는지 확인. 남지 않으면 예외로 수정을 되돌린다
+        //3.2 권한 관리자가 남는지 확인. 남지 않으면 예외로 수정을 되돌린다
         if (!user.isActive() && !permissionManagerChecker.exists()) {
             throw UserExceptions.lastAdminRequired();
         }
 
-        //3. 역할 조회
+        //4. 역할 조회
         List<UserRoleEntity> userRoles = userMapper.selectRolesByUserId(userId);
 
-        //4. 응답 생성 및 반환
+        //5. 응답 생성 및 반환
         return toResponse(user, userRoles);
     }
 
@@ -287,13 +293,19 @@ public class UserService {
         return userRoles.stream().map(UserService::toRoleResponse).toList();
     }
 
-    /** 전체 교체이다. 빈 목록이면 모든 역할을 회수한다. 이미 가진 역할은 부여 일시와 부여자를 유지한다. */
+    /**
+     * 전체 교체이다. 빈 목록이면 모든 역할을 회수한다. 이미 가진 역할은 부여 일시와 부여자를 유지한다. 시스템 계정의 역할은 변경할 수
+     * 없다.
+     */
     @RequirePermission(Permissions.USER_ROLE_UPDATE)
     public List<UserRoleResponse> replaceRoles(@NotNull UUID userId, @Valid UserRoleReplaceRequest request) {
         //1. 조회
         findUserOrThrow(userId);
 
         //2. 요청 검증
+        if (SystemAccount.isSystemAccount(userId)) {
+            throw UserExceptions.systemAccountProtected();
+        }
         List<UUID> roleIds = request.getRoleIds();
         if (new HashSet<>(roleIds).size() != roleIds.size()) {
             throw UserExceptions.duplicateRoles(roleIds);
@@ -345,12 +357,17 @@ public class UserService {
         //1. 조회
         findUserOrThrow(userId);
 
-        //2. 회수
-        //2.1 역할 회수
+        //2. 요청 검증
+        if (SystemAccount.isSystemAccount(userId)) {
+            throw UserExceptions.systemAccountProtected();
+        }
+
+        //3. 회수
+        //3.1 역할 회수
         if (userMapper.deleteRole(userId, roleId) == 0) {
             throw UserExceptions.roleNotGranted(roleId);
         }
-        //2.2 권한 관리자가 남는지 확인. 남지 않으면 예외로 회수를 되돌린다
+        //3.2 권한 관리자가 남는지 확인. 남지 않으면 예외로 회수를 되돌린다
         if (!permissionManagerChecker.exists()) {
             throw UserExceptions.lastAdminRequired();
         }

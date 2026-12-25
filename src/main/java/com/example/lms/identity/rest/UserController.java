@@ -80,7 +80,7 @@ public class UserController {
     @Operation(summary = "사용자 정보, 상태 수정",
             description = "사용자의 이름과 상태를 수정한다. 이메일, 비밀번호, 역할은 변경되지 않는다.")
     @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
-    @ApiResponse(responseCode = "400", description = "`COMMON_LAST_ADMIN_REQUIRED`: 비활성으로 변경하면 권한 관리 권한(`role:update`, `user_role:update`)을 가진 활성 사용자가 남지 않음",
+    @ApiResponse(responseCode = "400", description = "`COMMON_LAST_ADMIN_REQUIRED`: 비활성으로 변경하면 권한 관리 권한(`role:update`, `user_role:update`)을 가진 활성 사용자가 남지 않음. `COMMON_SYSTEM_ACCOUNT_PROTECTED`: 시스템 계정은 수정할 수 없음",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/users/{userId}")
     public UserResponse update(@Parameter(description = "사용자 ID") @PathVariable UUID userId,
@@ -119,7 +119,7 @@ public class UserController {
     @Operation(summary = "사용자 역할 전체 교체",
             description = "사용자의 역할을 요청의 목록으로 전체 교체한다. 이미 가진 역할은 부여 일시와 부여자가 유지된다. 빈 목록이면 모든 역할을 회수한다.")
     @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
-    @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`(필드 `roleIds`): 존재하지 않거나 중복된 역할임. `COMMON_LAST_ADMIN_REQUIRED`: 교체하면 권한 관리 권한(`role:update`, `user_role:update`)을 가진 활성 사용자가 남지 않음",
+    @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`(필드 `roleIds`): 존재하지 않거나 중복된 역할임. `COMMON_LAST_ADMIN_REQUIRED`: 교체하면 권한 관리 권한(`role:update`, `user_role:update`)을 가진 활성 사용자가 남지 않음. `COMMON_SYSTEM_ACCOUNT_PROTECTED`: 시스템 계정의 역할은 변경할 수 없음",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/users/{userId}/user-roles")
     public List<UserRoleResponse> replaceRoles(@Parameter(description = "사용자 ID") @PathVariable UUID userId,
@@ -129,7 +129,7 @@ public class UserController {
 
     @Operation(summary = "사용자 역할 회수",
             description = "사용자에게서 역할 하나를 회수한다. 부여되지 않은 역할이면 404 `COMMON_NOT_FOUND` 오류를 반환한다.")
-    @ApiResponse(responseCode = "400", description = "`COMMON_LAST_ADMIN_REQUIRED`: 회수하면 권한 관리 권한(`role:update`, `user_role:update`)을 가진 활성 사용자가 남지 않음",
+    @ApiResponse(responseCode = "400", description = "`COMMON_LAST_ADMIN_REQUIRED`: 회수하면 권한 관리 권한(`role:update`, `user_role:update`)을 가진 활성 사용자가 남지 않음. `COMMON_SYSTEM_ACCOUNT_PROTECTED`: 시스템 계정의 역할은 변경할 수 없음",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @DeleteMapping("/users/{userId}/user-roles/{roleId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
