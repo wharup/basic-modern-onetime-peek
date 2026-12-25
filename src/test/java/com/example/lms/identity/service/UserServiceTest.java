@@ -359,6 +359,32 @@ class UserServiceTest {
         }
 
         @Test
+        void 이메일은_소문자로_저장한다() {
+            //1. 대문자가 섞인 이메일로 생성
+            UserCreateRequest request = createRequest();
+            request.setEmail("Hong@Example.COM");
+            UserResponse response = userService.create(request);
+
+            //2. 소문자로 저장했고 응답의 이메일도 소문자인지 확인
+            assertThat(savedUsers(1).get(0).getEmail()).isEqualTo("hong@example.com");
+            assertThat(response.getEmail()).isEqualTo("hong@example.com");
+        }
+
+        @Test
+        void 대소문자만_다른_이메일도_이미_사용_중인_이메일이다() {
+            //1. 소문자로 저장된 같은 이메일의 사용자가 있는 상태 준비
+            when(userMapper.selectByEmail("hong@example.com")).thenReturn(user(UserStatus.ACTIVE));
+
+            //2. 대문자로 적은 이메일로 생성하면 이메일의 중복 오류를 반환하는지 확인
+            UserCreateRequest request = createRequest();
+            request.setEmail("HONG@Example.com");
+            assertViolations(() -> userService.create(request), tuple("email", CommonErrorCode.COMMON_DUPLICATE_VALUE));
+
+            //3. 저장하지 않았는지 확인
+            verify(userMapper, never()).insert(any());
+        }
+
+        @Test
         void 이미_사용_중인_이메일이면_생성할_수_없다() {
             //1. 같은 이메일의 사용자가 있는 상태 준비
             when(userMapper.selectByEmail("hong@example.com")).thenReturn(user(UserStatus.ACTIVE));
@@ -753,15 +779,24 @@ class UserServiceTest {
             //1. 첫 행의 이메일을 이미 사용하는 사용자 준비
             when(userMapper.selectByEmail("used@example.com")).thenReturn(user(UserStatus.ACTIVE));
 
-            //2. 파일 안에서 대소문자만 다른 이메일이 중복된 파일을 검증
+            //2. 사용 중인 이메일을 대문자로 적었고, 파일 안에서 대소문자만 다른 이메일이 중복된 파일을 검증
             ImportResult result = userService.importFile(importRequest("validate",
-                    "used@example.com,홍길동," + PASSWORD,
+                    "USED@example.com,홍길동," + PASSWORD,
                     "kim@example.com,김철수," + PASSWORD,
                     "KIM@example.com,김철호," + PASSWORD));
 
             //3. 이미 사용 중인 행과 중복된 뒤의 행이 오류 행인지 확인
             assertThat(result.getErrors()).extracting(RowError::getRow, RowError::getField)
                     .containsExactly(tuple(1, "email"), tuple(3, "email"));
+        }
+
+        @Test
+        void 일괄_등록한_이메일도_소문자로_저장한다() {
+            //1. 대문자가 섞인 이메일의 행을 저장
+            userService.importFile(importRequest("commit", "Hong@Example.COM,홍길동," + PASSWORD));
+
+            //2. 소문자로 저장했는지 확인
+            assertThat(savedUsers(1).get(0).getEmail()).isEqualTo("hong@example.com");
         }
 
         @Test

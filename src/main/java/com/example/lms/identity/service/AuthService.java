@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import com.example.lms.identity.common.AuthExceptions;
+import com.example.lms.identity.common.EmailUtil;
 import com.example.lms.identity.repository.UserMapper;
 import com.example.lms.identity.repository.dto.UserEntity;
 import com.example.lms.identity.repository.dto.UserRolePermissionEntity;
@@ -51,7 +52,7 @@ public class AuthService implements CurrentUserLoader {
     @Transactional(readOnly = true)
     public LoginResponse login(@Valid LoginRequest request) {
         //1. 조회 및 비밀번호 확인
-        UserEntity user = mapper.selectByEmail(request.getEmail());
+        UserEntity user = mapper.selectByEmail(EmailUtil.normalize(request.getEmail()));
         if (user == null || !user.isActive()
                 || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             throw AuthExceptions.loginFailed();

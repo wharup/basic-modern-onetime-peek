@@ -18,7 +18,8 @@ public class UserCreateRequest {
     @NotBlank
     @Email
     @Size(max = 255)
-    @Schema(description = "이메일(255자 이하). 로그인에 쓰며 다른 사용자와 중복될 수 없다. 대소문자는 구분하지 않는다", example = "hong@example.com")
+    @Schema(description = "이메일(255자 이하). 로그인에 쓰며 다른 사용자와 중복될 수 없다. 대소문자는 구분하지 않으며 소문자로 저장한다",
+            example = "hong@example.com")
     private String email;
 
     @NotBlank

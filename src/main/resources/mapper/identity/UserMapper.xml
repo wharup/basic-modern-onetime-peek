@@ -53,7 +53,7 @@
                CREATED_AT,
                UPDATED_AT
         FROM USERS
-        WHERE LOWER(EMAIL) = LOWER(#{email})
+        WHERE EMAIL = #{email}
     </select>
 
     <!-- 목록, 건수, 추출이 함께 쓰는 검색 조건. 검색어의 앞뒤 공백을 제거하고 대소문자를 구분하지 않고 찾는다. -->

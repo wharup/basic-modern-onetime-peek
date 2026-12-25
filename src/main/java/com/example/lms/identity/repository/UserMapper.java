@@ -27,7 +27,10 @@ public interface UserMapper {
 
     UserEntity selectById(@Param("id") UUID id);
 
-    /** 이메일은 대소문자를 구분하지 않고 찾는다. 비밀번호를 대조할 수 있게 비밀번호 해시도 읽는다. */
+    /**
+     * 이메일 전체가 같은 사용자를 찾는다. 이메일은 소문자로 저장하므로 소문자로 변환한 값을 넘긴다. 비밀번호를 대조할 수 있게
+     * 비밀번호 해시도 읽는다.
+     */
     UserEntity selectByEmail(@Param("email") String email);
 
     List<UserEntity> selectList(UserQueryCriteria criteria);

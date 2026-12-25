@@ -89,12 +89,13 @@ class UserMapperTest {
     }
 
     @Test
-    void selectByEmail은_대소문자를_무시하고_전체가_같은_이메일만_찾는다() {
-        //1. 대문자가 있는 이메일의 사용자 저장
-        UserEntity user = insert("홍길동", u -> u.setEmail("Hong@Example.com"));
+    void selectByEmail은_전체가_같은_이메일만_찾는다() {
+        //1. 사용자 저장. 이메일은 Service가 소문자로 변환해 저장하고 조회한다
+        UserEntity user = insert("홍길동", u -> u.setEmail("hong@example.com"));
 
-        //2. 대소문자가 다른 이메일로 찾고, 일부만 같으면 찾지 않는지 확인
-        assertThat(userMapper.selectByEmail("hONG@example.COM").getId()).isEqualTo(user.getId());
+        //2. 같은 이메일로 찾고, 대소문자가 다르거나 일부만 같으면 찾지 않는지 확인
+        assertThat(userMapper.selectByEmail("hong@example.com").getId()).isEqualTo(user.getId());
+        assertThat(userMapper.selectByEmail("HONG@example.com")).isNull();
         assertThat(userMapper.selectByEmail("hong@example")).isNull();
     }
 

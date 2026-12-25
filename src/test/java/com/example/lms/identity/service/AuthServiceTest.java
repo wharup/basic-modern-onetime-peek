@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -104,6 +105,17 @@ class AuthServiceTest {
                     .isEqualTo(user.getId().toString());
             assertThat(response.getTokenType()).isEqualTo("Bearer");
             assertThat(response.getExpiresInSec()).isEqualTo(600);
+        }
+
+        @Test
+        void 이메일의_대소문자가_달라도_로그인한다() {
+            //1. 소문자 이메일로 저장된 활성 사용자 준비
+            UserEntity user = user(UserStatus.ACTIVE);
+
+            //2. 대문자로 적은 이메일로 로그인하면 그 사용자의 토큰을 발급하는지 확인
+            LoginResponse response = authService.login(loginRequest(EMAIL.toUpperCase(Locale.ROOT), PASSWORD));
+            assertThat(jwtService.decoder().decode(response.getAccessToken()).getSubject())
+                    .isEqualTo(user.getId().toString());
         }
 
         /** 응답으로 계정의 존재 여부가 드러나지 않게 이유와 관계없이 같은 오류이다. */

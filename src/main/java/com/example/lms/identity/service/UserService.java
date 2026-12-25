@@ -6,7 +6,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -27,6 +26,7 @@ import com.example.lms.common.file.ImportResult.RowError;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.UuidV7;
+import com.example.lms.identity.common.EmailUtil;
 import com.example.lms.identity.common.UserExceptions;
 import com.example.lms.identity.repository.RoleMapper;
 import com.example.lms.identity.repository.UserMapper;
@@ -104,7 +104,7 @@ public class UserService {
     @RequirePermission(Permissions.USER_CREATE)
     public UserResponse create(@Valid UserCreateRequest request) {
         //1. 요청 검증
-        if (userMapper.selectByEmail(request.getEmail()) != null) {
+        if (userMapper.selectByEmail(EmailUtil.normalize(request.getEmail())) != null) {
             throw UserExceptions.duplicateEmail(request.getEmail());
         }
 
@@ -218,9 +218,9 @@ public class UserService {
         Set<String> emails = new HashSet<>();
         for (int i = 0; i < users.size(); i++) {
             String email = users.get(i).getEmail();
+            String normalized = email == null ? null : EmailUtil.normalize(email);
             List<FieldViolation> violations = new ArrayList<>(userImportValidator.validate(users.get(i)));
-            if (email != null && (!emails.add(email.toLowerCase(Locale.ROOT))
-                    || userMapper.selectByEmail(email) != null)) {
+            if (normalized != null && (!emails.add(normalized) || userMapper.selectByEmail(normalized) != null)) {
                 violations.add(userImportValidator.duplicateEmail(email));
             }
             if (!violations.isEmpty()) {
@@ -256,7 +256,7 @@ public class UserService {
         Instant now = Instant.now();
         UserEntity user = new UserEntity();
         user.setId(UuidV7.next());
-        user.setEmail(request.getEmail());
+        user.setEmail(EmailUtil.normalize(request.getEmail()));
         user.setPasswordHash(passwordEncoder.encode(request.getInitialPassword()));
         user.setName(request.getName().trim());
         user.setStatus(UserStatus.ACTIVE);
