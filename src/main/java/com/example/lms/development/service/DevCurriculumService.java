@@ -308,7 +308,7 @@ public class DevCurriculumService {
             Integer sortOrder = lessons.get(i).getSortOrder();
             List<FieldViolation> violations = new ArrayList<>(
                     DevCurriculumImportValidator.validateLesson(rows.get(i), lessons.get(i)));
-            if (sortOrder != null && (!sortOrders.add(sortOrder)
+            if (!hasSortOrderViolation(violations) && (!sortOrders.add(sortOrder)
                     || curriculumMapper.existsLessonBySortOrder(devCourseId, sortOrder, null))) {
                 violations.add(DevCurriculumImportValidator.duplicateSortOrder(sortOrder));
             }
@@ -753,6 +753,11 @@ public class DevCurriculumService {
         return Arrays.stream(choices.split("\\|", -1)).map(String::trim).toList();
     }
 
+    /** 순서에 이미 위반이 있는지 확인한다. 위반은 열마다 하나이므로 이때는 중복을 확인하지 않는다. 값이 없거나 정수가 아닌 것도 위반이다. */
+    private static boolean hasSortOrderViolation(List<FieldViolation> violations) {
+        return violations.stream().anyMatch(violation -> violation.field().equals("sortOrder"));
+    }
+
     /** 행 번호(열 이름 행 다음이 1) → 그 행의 위반. 오류가 없는 행은 담지 않는다. 파일 안에서 순서가 중복되면 뒤에 나온 행이 오류이다. */
     private Map<Integer, List<FieldViolation>> validateExamQuestions(UUID devExamId, List<Map<String, String>> rows,
             List<DevExamQuestionCreateRequest> questions) {
@@ -762,7 +767,7 @@ public class DevCurriculumService {
             Integer sortOrder = questions.get(i).getSortOrder();
             List<FieldViolation> violations = new ArrayList<>(
                     DevCurriculumImportValidator.validateExamQuestion(rows.get(i), questions.get(i)));
-            if (sortOrder != null && (!sortOrders.add(sortOrder)
+            if (!hasSortOrderViolation(violations) && (!sortOrders.add(sortOrder)
                     || curriculumMapper.existsExamQuestionBySortOrder(devExamId, sortOrder, null))) {
                 violations.add(DevCurriculumImportValidator.duplicateSortOrder(sortOrder));
             }
