@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.lms.learning.repository.AssignmentMapper">
+
+    <insert id="insert">
+        INSERT INTO ASSIGNMENT (
+            ID,
+            CLASS_ID,
+            TITLE,
+            DESCRIPTION,
+            DUE_AT,
+            MAX_SCORE,
+            REQUIRED,
+            CREATED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{classId},
+            #{title},
+            #{description},
+            #{dueAt},
+            #{maxScore},
+            #{required},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <!-- 차수(CLASS_ID)는 등록한 뒤 변경되지 않으므로 저장하지 않는다. -->
+    <update id="update">
+        UPDATE ASSIGNMENT SET
+            TITLE = #{title},
+            DESCRIPTION = #{description},
+            DUE_AT = #{dueAt},
+            MAX_SCORE = #{maxScore},
+            REQUIRED = #{required},
+            UPDATED_AT = #{updatedAt}
+        WHERE ID = #{id}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM ASSIGNMENT WHERE ID = #{id}
+    </delete>
+
+    <!-- ASSIGNMENT 테이블의 모든 컬럼. AssignmentEntity로 읽는 조회가 함께 쓴다. -->
+    <sql id="select">
+        SELECT A.ID,
+               A.CLASS_ID,
+               A.TITLE,
+               A.DESCRIPTION,
+               A.DUE_AT,
+               A.MAX_SCORE,
+               A.REQUIRED,
+               A.CREATED_AT,
+               A.UPDATED_AT
+        FROM ASSIGNMENT A
+    </sql>
+
+    <select id="selectById" resultType="com.example.lms.learning.repository.dto.AssignmentEntity">
+        <include refid="select"/>
+        WHERE A.ID = #{id}
+    </select>
+
+    <select id="selectByIdAndEnrollmentId" resultType="com.example.lms.learning.repository.dto.AssignmentEntity">
+        <include refid="select"/>
+        JOIN ENROLLMENT E ON E.CLASS_ID = A.CLASS_ID
+        WHERE A.ID = #{id} AND E.ID = #{enrollmentId}
+    </select>
+
+    <!-- 마감 일시가 빠른 과제부터 조회한다. 과제와 수강 건마다 제출물은 한 건이므로 조인해도 행이 늘어나지 않는다. -->
+    <select id="selectListByClassId" resultType="com.example.lms.learning.repository.dto.AssignmentOverviewEntity">
+        SELECT A.ID,
+               A.CLASS_ID,
+               A.TITLE,
+               A.DESCRIPTION,
+               A.DUE_AT,
+               A.MAX_SCORE,
+               A.REQUIRED,
+               (SELECT COUNT(*) FROM SUBMISSION S WHERE S.ASSIGNMENT_ID = A.ID) AS SUBMISSION_COUNT,
+               M.ID AS MY_SUBMISSION_ID,
+               M.STATUS AS MY_SUBMISSION_STATUS,
+               M.SCORE AS MY_SUBMISSION_SCORE
+        FROM ASSIGNMENT A
+        LEFT JOIN SUBMISSION M ON M.ASSIGNMENT_ID = A.ID AND M.ENROLLMENT_ID = #{enrollmentId}
+        WHERE A.CLASS_ID = #{classId}
+        ORDER BY A.DUE_AT, A.ID
+    </select>
+
+    <select id="selectLearningEnrollmentId" resultType="java.util.UUID">
+        SELECT ID
+        FROM ENROLLMENT
+        WHERE CLASS_ID = #{classId} AND USER_ID = #{userId} AND STATUS IN ('ENROLLED', 'COMPLETED')
+        ORDER BY APPLIED_AT DESC, ID DESC
+        LIMIT 1
+    </select>
+
+    <!-- 제출(SUBMITTED)과 채점 완료(GRADED)만 제출한 것으로 계산한다. 반려(REJECTED)는 제출하지 않은 것과 같다. -->
+    <select id="existsRequiredNotSubmitted" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM ENROLLMENT E
+            JOIN ASSIGNMENT A ON A.CLASS_ID = E.CLASS_ID
+            WHERE E.ID = #{enrollmentId}
+              AND A.REQUIRED
+              AND NOT EXISTS (SELECT 1 FROM SUBMISSION S WHERE S.ASSIGNMENT_ID = A.ID AND S.ENROLLMENT_ID = E.ID AND S.STATUS IN ('SUBMITTED', 'GRADED'))
+        )
+    </select>
+
+</mapper>
