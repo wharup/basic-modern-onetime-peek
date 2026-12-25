@@ -194,13 +194,6 @@ public class NoticeService {
         }
     }
 
-    private int updateStatus(NoticeEntity notice, NoticeStatus to) {
-        NoticeStatus from = notice.getStatus();
-        notice.setStatus(to);
-        notice.setUpdatedAt(Instant.now());
-        return mapper.update(notice, from);
-    }
-
     @RequirePermission(NoticePermissions.PUBLISH)
     public void publish(@NotNull UUID noticeId) {
         //1. 조회 및 접근 제어
@@ -250,6 +243,45 @@ public class NoticeService {
         insertHistory(noticeId, NoticeHistoryAction.ARCHIVE, before, false);
     }
 
+    private int updateStatus(NoticeEntity notice, NoticeStatus to) {
+        NoticeStatus from = notice.getStatus();
+        notice.setStatus(to);
+        notice.setUpdatedAt(Instant.now());
+        return mapper.update(notice, from);
+    }
+
+    @RequirePermission(NoticePermissions.READ)
+    @Transactional(readOnly = true)
+    public PageResponse<NoticeHistoryResponse> searchHistories(@NotNull UUID noticeId, @Valid NoticeHistorySearchRequest request) {
+        //1. 조회 및 접근 제어
+        NoticeEntity notice = findNoticeOrThrow(noticeId);
+        if (!accessChecker.canRead(notice)) {
+            throw NoticeExceptions.notFound(noticeId);
+        }
+        
+        //2. 검색
+        PageQuery<Void> page = PageQuery.of(request.getPage(), request.getSize());
+        List<NoticeHistoryEntity> histories = mapper.selectHistoriesByNoticeId(noticeId, page);
+        List<NoticeHistoryResponse> responses = histories.stream().map(NoticeService::toHistoryResponse).toList();
+        long count = mapper.selectHistoryCountByNoticeId(noticeId);
+
+        //3. 응답 생성 및 반환
+        return PageResponse.of(responses, page, count);
+    }
+
+    private static NoticeHistoryResponse toHistoryResponse(NoticeHistoryEntity history) {
+        NoticeHistoryResponse response = new NoticeHistoryResponse();
+        response.setId(history.getId());
+        response.setNoticeId(history.getNoticeId());
+        response.setAction(history.getAction());
+        response.setEditorId(history.getEditorId());
+        response.setEditorName(history.getEditorName());
+        response.setBeforeData(history.getBeforeData() == null ? null : JsonUtil.toMap(history.getBeforeData()));
+        response.setReadReset(history.isReadReset());
+        response.setCreatedAt(history.getCreatedAt());
+        return response;
+    }
+
     private NoticeEntity findNoticeOrThrow(UUID noticeId) {
         NoticeEntity notice = mapper.selectById(noticeId);
         if (notice == null) {
@@ -275,7 +307,7 @@ public class NoticeService {
         response.setUpdatedAt(notice.getUpdatedAt());
         return response;
     }
-    
+
     private static List<NoticeResponse> toResponses(List<NoticeEntity> notices) {
         List<NoticeResponse> responses = notices.stream().map(NoticeService::toResponse).toList();
         return responses;
@@ -293,42 +325,7 @@ public class NoticeService {
         mapper.insertHistory(history);
     }
 
-
-    @RequirePermission(NoticePermissions.READ)
-    @Transactional(readOnly = true)
-    public PageResponse<NoticeHistoryResponse> searchHistories(@NotNull UUID noticeId, @Valid NoticeHistorySearchRequest request) {
-        //1. 조회 및 접근 제어
-        NoticeEntity notice = findNoticeOrThrow(noticeId);
-        if (!accessChecker.canRead(notice)) {
-            throw NoticeExceptions.notFound(noticeId);
-        }
-        
-        //2. 검색
-        PageQuery<Void> page = PageQuery.of(request.getPage(), request.getSize());
-        List<NoticeHistoryEntity> histories = mapper.selectHistoriesByNoticeId(noticeId, page);
-        List<NoticeHistoryResponse> responses = histories.stream().map(NoticeService::toHistoryResponse).toList();
-        long count = mapper.selectHistoryCountByNoticeId(noticeId);
-
-        //3. 응답 생성 및 반환
-        return PageResponse.of(responses, page, count);
-    }
-    
-
-    private static NoticeHistoryResponse toHistoryResponse(NoticeHistoryEntity history) {
-        NoticeHistoryResponse response = new NoticeHistoryResponse();
-        response.setId(history.getId());
-        response.setNoticeId(history.getNoticeId());
-        response.setAction(history.getAction());
-        response.setEditorId(history.getEditorId());
-        response.setEditorName(history.getEditorName());
-        response.setBeforeData(history.getBeforeData() == null ? null : JsonUtil.toMap(history.getBeforeData()));
-        response.setReadReset(history.isReadReset());
-        response.setCreatedAt(history.getCreatedAt());
-        return response;
-    }
-
     private static String toSnapshot(NoticeEntity notice) {
         return JsonUtil.toJson(notice);
     }
-
 }
