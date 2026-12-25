@@ -20,8 +20,15 @@ public final class UuidV7 {
     private UuidV7() {
     }
 
-    public static synchronized UUID next() {
-        long millis = System.currentTimeMillis();
+    public static UUID next() {
+        return next(System.currentTimeMillis());
+    }
+
+    /**
+     * 테스트가 시각을 정할 수 있게 {@link #next()}에서 나눈 메서드이다. 직전 값의 시각과 순번을 모든 호출이 함께 쓰므로
+     * 현재보다 뒤의 시각은 넘기지 않는다.
+     */
+    static synchronized UUID next(long millis) {
         int sequence;
         if (millis > lastMillis) {
             // 새 밀리초이면 순번을 무작위 값에서 시작한다. 맨 위 비트는 비워 순번이 커질 자리를 남긴다

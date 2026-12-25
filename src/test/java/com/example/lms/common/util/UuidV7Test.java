@@ -37,6 +37,27 @@ class UuidV7Test {
     }
 
     @Test
+    void 순번을_다_써도_생성한_순서대로_커진다() {
+        //1. 시계가 멈춘 것처럼 같은 시각으로 순번의 개수(4,096)보다 많이 생성
+        long now = System.currentTimeMillis();
+        List<UUID> ids = Stream.generate(() -> UuidV7.next(now)).limit(10_000).toList();
+
+        //2. 생성한 순서가 값의 순서와 같고 겹치는 값이 없는지 확인
+        assertThat(ids).isSorted().doesNotHaveDuplicates();
+    }
+
+    @Test
+    void 시계가_뒤로_가도_생성한_순서대로_커진다() {
+        //1. 현재 시각으로 생성한 뒤 1초 전의 시각으로 생성
+        long now = System.currentTimeMillis();
+        UUID before = UuidV7.next(now);
+        UUID after = UuidV7.next(now - 1_000);
+
+        //2. 나중에 생성한 값이 더 큰지 확인
+        assertThat(after).isGreaterThan(before);
+    }
+
+    @Test
     void 여러_스레드가_동시에_생성해도_순번이_겹치지_않는다() throws Exception {
         //1. 스레드 8개가 동시에 10,000개씩 생성
         List<Long> prefixes = new ArrayList<>();
