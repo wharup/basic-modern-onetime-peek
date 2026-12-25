@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.lms.development.repository.CourseDevProjectMapper">
+
+    <insert id="insert">
+        INSERT INTO COURSE_DEV_PROJECT (
+            ID,
+            TITLE,
+            TARGET_COURSE_ID,
+            COURSE_DEVELOPER_ID,
+            REVIEWER_ID,
+            STATUS,
+            REJECT_REASON,
+            SUBMITTED_AT,
+            REVIEWED_AT,
+            CREATED_BY,
+            CREATED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{title},
+            #{targetCourseId},
+            #{courseDeveloperId},
+            #{reviewerId},
+            #{status},
+            #{rejectReason},
+            #{submittedAt},
+            #{reviewedAt},
+            #{createdBy},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <!-- 개정 대상 과정과 생성자는 생성한 뒤 변경되지 않으므로 저장하지 않는다.
+         프로젝트를 조회한 뒤 상태가 변경되었으면(expectedStatus와 다르면) 한 행도 변경하지 않는다. -->
+    <update id="update">
+        UPDATE COURSE_DEV_PROJECT SET
+            TITLE = #{project.title},
+            COURSE_DEVELOPER_ID = #{project.courseDeveloperId},
+            REVIEWER_ID = #{project.reviewerId},
+            STATUS = #{project.status},
+            REJECT_REASON = #{project.rejectReason},
+            SUBMITTED_AT = #{project.submittedAt},
+            REVIEWED_AT = #{project.reviewedAt},
+            UPDATED_AT = #{project.updatedAt}
+        WHERE ID = #{project.id} AND STATUS = #{expectedStatus}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM COURSE_DEV_PROJECT WHERE ID = #{id} AND STATUS = #{expectedStatus}
+    </delete>
+
+    <!-- 담당자의 이름과 등록한 과정의 ID는 표시용 값이라 조인으로 읽는다. -->
+    <select id="selectById" resultType="com.example.lms.development.repository.dto.CourseDevProjectEntity">
+        SELECT P.ID,
+               P.TITLE,
+               P.TARGET_COURSE_ID,
+               P.COURSE_DEVELOPER_ID,
+               P.REVIEWER_ID,
+               P.STATUS,
+               P.REJECT_REASON,
+               P.SUBMITTED_AT,
+               P.REVIEWED_AT,
+               P.CREATED_BY,
+               P.CREATED_AT,
+               P.UPDATED_AT,
+               D.ID AS DEV_COURSE_ID,
+               D.CODE AS COURSE_CODE,
+               D.TITLE AS COURSE_TITLE,
+               D.OBJECTIVE AS COURSE_OBJECTIVE,
+               D.DESCRIPTION AS COURSE_DESCRIPTION,
+               U.NAME AS COURSE_DEVELOPER_NAME,
+               R.NAME AS REVIEWER_NAME,
+               (SELECT C.ID FROM COURSE C WHERE C.SOURCE_PROJECT_ID = P.ID ORDER BY C.PUBLISHED_AT LIMIT 1) AS PUBLISHED_COURSE_ID
+        FROM COURSE_DEV_PROJECT P
+        JOIN DEV_COURSE D ON D.PROJECT_ID = P.ID
+        LEFT JOIN USERS U ON U.ID = P.COURSE_DEVELOPER_ID
+        LEFT JOIN USERS R ON R.ID = P.REVIEWER_ID
+        WHERE P.ID = #{id}
+    </select>
+
+    <!-- 목록과 건수가 함께 쓰는 검색 조건. 검색어는 앞뒤 공백을 제거하고 대소문자를 구분하지 않고 프로젝트명, 과정명, 과정 코드에서 찾는다. -->
+    <sql id="searchWhere">
+        <where>
+            <if test="developerId != null">AND P.COURSE_DEVELOPER_ID = #{developerId}</if>
+            <if test="assigneeId != null">AND (P.COURSE_DEVELOPER_ID = #{assigneeId} OR P.REVIEWER_ID = #{assigneeId})</if>
+            <if test="statuses != null and !statuses.isEmpty()">
+                AND P.STATUS IN
+                <foreach collection="statuses" item="status" open="(" separator=", " close=")">#{status}</foreach>
+            </if>
+            <if test="keyword != null and !keyword.isBlank()">
+                <bind name="keywordPattern" value="'%' + keyword.trim().toLowerCase() + '%'"/>
+                AND (LOWER(P.TITLE) LIKE #{keywordPattern}
+                OR LOWER(D.TITLE) LIKE #{keywordPattern}
+                OR LOWER(D.CODE) LIKE #{keywordPattern})
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectList" resultType="com.example.lms.development.repository.dto.CourseDevProjectEntity">
+        SELECT P.ID,
+               P.TITLE,
+               P.TARGET_COURSE_ID,
+               P.COURSE_DEVELOPER_ID,
+               P.REVIEWER_ID,
+               P.STATUS,
+               P.REJECT_REASON,
+               P.SUBMITTED_AT,
+               P.REVIEWED_AT,
+               P.CREATED_BY,
+               P.CREATED_AT,
+               P.UPDATED_AT,
+               D.ID AS DEV_COURSE_ID,
+               D.CODE AS COURSE_CODE,
+               D.TITLE AS COURSE_TITLE,
+               D.OBJECTIVE AS COURSE_OBJECTIVE,
+               D.DESCRIPTION AS COURSE_DESCRIPTION,
+               U.NAME AS COURSE_DEVELOPER_NAME,
+               R.NAME AS REVIEWER_NAME,
+               (SELECT C.ID FROM COURSE C WHERE C.SOURCE_PROJECT_ID = P.ID ORDER BY C.PUBLISHED_AT LIMIT 1) AS PUBLISHED_COURSE_ID
+        FROM COURSE_DEV_PROJECT P
+        JOIN DEV_COURSE D ON D.PROJECT_ID = P.ID
+        LEFT JOIN USERS U ON U.ID = P.COURSE_DEVELOPER_ID
+        LEFT JOIN USERS R ON R.ID = P.REVIEWER_ID
+        <include refid="searchWhere"/>
+        ORDER BY
+        <choose>
+            <when test="page.sort.name() == 'CREATED_AT_DESC'">P.CREATED_AT DESC</when>
+            <when test="page.sort.name() == 'CREATED_AT_ASC'">P.CREATED_AT ASC</when>
+            <when test="page.sort.name() == 'UPDATED_AT_DESC'">P.UPDATED_AT DESC</when>
+            <when test="page.sort.name() == 'UPDATED_AT_ASC'">P.UPDATED_AT ASC</when>
+            <when test="page.sort.name() == 'TITLE_DESC'">P.TITLE DESC</when>
+            <when test="page.sort.name() == 'TITLE_ASC'">P.TITLE ASC</when>
+        </choose>
+        , P.ID DESC
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="selectCount" resultType="long">
+        SELECT COUNT(*)
+        FROM COURSE_DEV_PROJECT P
+        JOIN DEV_COURSE D ON D.PROJECT_ID = P.ID
+        <include refid="searchWhere"/>
+    </select>
+
+    <!-- 개발과정 -->
+    <insert id="insertDevCourse">
+        INSERT INTO DEV_COURSE (
+            ID,
+            PROJECT_ID,
+            CODE,
+            TITLE,
+            OBJECTIVE,
+            DESCRIPTION,
+            CREATED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{projectId},
+            #{code},
+            #{title},
+            #{objective},
+            #{description},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <!-- 과정 코드는 생성한 뒤 변경되지 않으므로 저장하지 않는다. -->
+    <update id="updateDevCourse">
+        UPDATE DEV_COURSE SET
+            TITLE = #{title},
+            OBJECTIVE = #{objective},
+            DESCRIPTION = #{description},
+            UPDATED_AT = #{updatedAt}
+        WHERE ID = #{id}
+    </update>
+
+    <delete id="deleteDevCourseByProjectId">
+        DELETE FROM DEV_COURSE WHERE PROJECT_ID = #{projectId}
+    </delete>
+
+    <select id="existsDevCourseByCode" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM DEV_COURSE WHERE CODE = #{code})
+    </select>
+
+</mapper>
