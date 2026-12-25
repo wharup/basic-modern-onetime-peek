@@ -33,6 +33,7 @@ com.example.lms
 ├─ security    인증, 현재 사용자, 권한 확인, 권한 선언, SYSTEM 주체
 ├─ identity    로그인, 사용자, 역할, 권한 목록, 기본 데이터(seed)
 ├─ course      과정의 등록, 조회, 수정, 사용 중단, 문항의 유형과 검사
+├─ development 개발 프로젝트, 개발 커리큘럼, 과정 등록 API
 ├─ classes     차수 (공지가 참조하는 부분과 이벤트만)
 └─ notice
     ├─ common          오류 코드, 권한 상수, 예외
@@ -43,7 +44,7 @@ com.example.lms
         └─ dto         엔티티, 조회 결과, 조회 조건, enum
 ```
 
-`identity`와 `course`의 안은 `notice`와 같은 구조이다. 개발(`development`), 차수(`classes` 전체), 학습(`learning`), 설문(`survey`), 수료(`completion`)는 아직 이식하지 않았다.
+`identity`, `course`, `development`의 안은 `notice`와 같은 구조이다. 차수(`classes` 전체), 학습(`learning`), 설문(`survey`), 수료(`completion`)는 아직 main에 없다.
 
 `common` 바로 아래에는 클래스를 두지 않는다. 요청 DTO에 붙이는 검증 애너테이션과 그 검사 클래스는 정렬에 관한 것(`SortOptions`)도 `validation`에 둔다. 정렬 값을 검사해 enum으로 변환하는 `SortValidator`는 애너테이션의 검사 클래스가 아니므로 `paging`에 둔다.
 
@@ -200,12 +201,13 @@ basic-modern에는 없고 이식하면서 새로 정한 것이다. 기준의 규
 - 사유 코드 10개를 추가했다(`COMMON_EMAIL`, `COMMON_PATTERN`, `COMMON_NOT_EMPTY`, `COMMON_POSITIVE`, `COMMON_DECIMAL_MIN`, `COMMON_DECIMAL_MAX`, `COMMON_DUPLICATE_VALUE`, `COMMON_INVALID_REFERENCE`, `COMMON_NOT_ALLOWED_VALUE`, `COMMON_LIMIT_EXCEEDED`). API 정의서 1.3의 표에는 없다. 설계 문서는 이 프로젝트에서 수정하지 않는다.
 - 기본 데이터는 `identity.seed.DataSeeder`가 시작할 때 저장한다(`app.seed.enabled`). 권한 89개, 기본 역할 9개, 개발용 계정 10개이다. 권한과 기본 역할의 목록은 `identity.common.PermissionCatalog`에 있다.
 - 문항의 유형(`QuestionType`, `SurveyQuestionType`)과 검사(`course.common.QuestionValidator`)는 과정 모듈에 둔다. 개발, 학습, 설문 모듈이 함께 사용한다.
-- 과정의 등록은 `CourseService.publish(source, request)`이다. 과정 등록 API(API 정의서 2장 ㉖)의 Controller는 개발 모듈에 둔다.
+- 과정의 등록은 `CourseService.publish(source, request)`이다. 과정 등록 API(API 정의서 2장 ㉖)의 Controller는 개발 모듈에 있다.
+- 이식 작업의 설계와 결정 기록은 `porting-notes/`에 있다(`PORTING-GUIDE.md`, 모듈별 `decisions-*.md`, 진행 기록 `ORCHESTRATION.md`).
 - basic-modern의 파일 가운데 수정한 것은 다음과 같다. `CommonErrorCode`, `messages/common*.properties`, `ApiException`(`validation(List)`), `GlobalExceptionHandler`(파일 업로드의 오류), `JsonUtil`(`toList`), `UserContextUtil`, `AuthContextLoader`, `application.yml`, `NoticeApiDocsTest`(태그 확인).
 
 ## 아직 구현하지 않은 것
 
-- 개발, 차수, 학습, 설문, 수료 모듈은 아직 이식하지 않았다. 과정 등록 API(API 정의서 2장 ㉖)는 `CourseService.publish`까지만 있고 Controller가 없다.
+- 차수, 학습, 설문, 수료 모듈은 아직 main에 없다. 차수는 브랜치 `w2-classes`에 main 코드와 작성 중에 중단된 테스트가 있다(테스트의 통과 여부를 확인하지 않았다). 학습, 설문, 수료는 시작하지 않았다.
 - 파일 형식은 csv만 지원한다(xlsx 없음). 감사 로그, 권한 캐시 무효화, 사용자 역할의 변경 이력 추출은 API 정의서에 있으나 구현하지 않았다.
 - PostgreSQL에서는 실행해 보지 않았다. 새 SQL은 H2의 PostgreSQL 모드에서만 확인했다.
 - 모든 공개 메서드에 권한 선언이 있는지 검사하는 수단(ArchUnit 등)이 없다. grep으로만 확인했다.

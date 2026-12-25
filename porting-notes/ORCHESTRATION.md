@@ -127,3 +127,9 @@ Ultracode on (워크플로 사용, 워크플로 하나는 에이전트 10개 미
 - W3 전에 할 것: QuestionValidator의 선택지 번호 정규화 여부를 learning 작업자에게 알릴 것(W1-NOTES에 적음).
 - 14:12: W2 진행. main:development(f7c243c, 65파일, Service 2: CourseDevProjectService 10 + DevCurriculumService 19 메서드), test:development(b073f57, 테스트 211개, testlist-30-development.txt, main 결함 1건 수정) 완료 → **w2-development를 NEW main에 병합(8ba9077), 전체 테스트 647개 통과(내가 직접 실행)**. main:classes(fe8c898, 78파일, Service 4개 공개 메서드 34개, 범위 밖 수정: ClassServiceTest의 컨텍스트) 완료, **test:classes 실행 중**(14:11에 테스트 파일 14개, 커밋 전). 5시간 한도 89%.
 - 90%가 되면 TaskStop(w2kmfra3p) 후 보고. test:classes가 끝났으면: w2-classes 병합 → 전체 테스트 → 보고.
+- **14:16: 5시간 한도 90% 도달 → 지시대로 멈춤.** `TaskStop(w2kmfra3p)`으로 W2 워크플로를 멈췄다(test:classes가 실행 중이었다). 작성 중이던 차수 테스트 14개 파일은 브랜치 w2-classes에 WIP 커밋(0a0f550, 통과 여부 미확인). `testlist-40-classes.txt`도 작성 중인 상태.
+- NEW main = 99c6c29 이후(공지, identity, course, development. 테스트 647개 통과를 내가 직접 실행해 확인). w2-classes는 병합하지 않았다.
+- 스크래치패드가 지워질 수 있어 메모를 `NEW/porting-notes/`에 복사해 커밋했다. 재개할 때 스크래치패드가 없으면 그 폴더에서 읽는다(worktree는 `git worktree add`로 다시 만든다).
+- 원본 무변경 확인(14:17): basic 5a6436f status 0, v2 f1e3d3b status 0. 설계 문서 저장소의 미추적 파일 1개는 사용자가 열어 둔 엑셀의 잠금 파일(`~$테스트 목록_261223.xlsx`)이다. 남아 있는 java 프로세스 2개는 사용자의 Eclipse이다(내 것이 아님).
+- 재개 방법: `Workflow({scriptPath: ...peek-w2-development-classes-wf_a8799a0f-e47.js, resumeFromRunId: 'wf_a8799a0f-e47'})` → 끝난 에이전트 3개는 캐시에서 반환되고 test:classes만 다시 실행된다(프롬프트가 "중단된 작업의 파일을 확인하고 이어서 한다"를 포함). 그 뒤 w2-classes 병합 → 전체 테스트 → W3(learning-a ∥ learning-b ∥ survey) → W4(completion + 모듈 간 E2E) → 전체 범위 표(새 파일 `test-summary-exp-full.html`) → 보고. 나머지 모듈의 코드 리뷰는 하지 않는다.
+- 사용량 실측: W2(에이전트 약 3.7개분) ≈ 5시간 창의 9~10%p → Opus high 에이전트 1개 ≈ 2.5%p. 남은 일 ≈ 에이전트 8.5개 ≈ 21%p + 내 진행 약 5%p.
