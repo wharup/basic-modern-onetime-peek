@@ -1,0 +1,178 @@
+[
+ {
+  "summary": "성공 응답이 없던 47개 Controller 메서드에 `@ApiResponse(responseCode = \"200\", useReturnTypeSchema = true)`를 한 줄씩 추가했고, 이제 124개 API 모두 문서에 2xx 응답이 있다. 브랜치 w6-apidocs에 d3c35cc로 커밋했고 푸시하지 않았다.\n\n수정 전후의 실제 서버 문서를 비교하니 차이는 47개 API의 200 응답과 그 응답이 참조하는 새 스키마 14개뿐이다. 이 둘을 제외하면 두 문서가 완전히 같다. 추가한 200 응답 47개는 모두 Controller의 반환 타입과 스키마가 같고, 자동 생성된 200 응답 36개와 같은 모양이다(description \"OK\", application/json).\n\n결정하거나 확인할 것:\n1. 추출 API 9개(users, user-roles, classes, 차수별 enrollments와 lesson-progresses, submissions, exam-attempts, exam-answers, survey summary의 export)는 승인된 모양대로 적어 문서에 `application/json`, `string/byte`로 표시된다. 실제 응답은 text/csv 첨부 파일이라 문서가 실제와 다르다. 기존의 과정 목록 추출과 개발 커리큘럼 추출은 `text/csv`, `binary`와 설명을 직접 적어 실제와 같다. 9개도 그 모양으로 맞출지 정해야 한다.\n2. NoticeApiDocsTest는 원래 공지의 Controller 두 개만 불러와서, 메서드만 추가하면 124개를 확인할 수 없었다. 모든 모듈의 `*.rest.*Controller`를 불러오고 Service 18개를 클래스에 붙인 `@MockitoBean(types = ...)`으로 대체하도록 테스트 설정을 변경했다(기존 필드 두 개도 여기로 옮겼다). 공지 테스트가 다른 모듈에 의존하게 되어 \"테스트 클래스는 자기 기능만 확인한다\"는 규칙과 어긋난다. common.web의 별도 테스트로 옮기는 것이 대안이다.\n3. 작업 폴더의 CLAUDE.md는 지시에 없어 수정하지 않았다. \"아직 구현하지 않은 것\"의 \"47개에 성공 응답(2xx)이 없다\" 항목은 이제 사실과 다르고, \"API 문서\" 절의 \"Controller에는 그 API에서만 나는 오류만 적는다\"에는 200도 함께 적는다는 내용이 없다.",
+  "changedMethods": 47,
+  "perController": [
+   "ClassController 5",
+   "EnrollmentController 4",
+   "LessonController 2",
+   "LessonProgressController 2",
+   "CourseController 2",
+   "CourseDevProjectController 5",
+   "DevCurriculumController 7",
+   "RoleController 1",
+   "UserController 4",
+   "UserRoleController 1",
+   "AssignmentController 1",
+   "ExamAttemptController 5",
+   "ExamController 2",
+   "SubmissionController 3",
+   "NoticeController 1",
+   "SurveyController 1",
+   "SurveyResponseController 1"
+  ],
+  "exceptions": [],
+  "useReturnTypeSchemaEffect": "같다. 47개 메서드 모두에서 속성을 임시로 빼고 NoticeApiDocsTest가 받은 /v3/api-docs를 속성이 있을 때의 문서와 JSON으로 비교했더니 차이가 0건이었다. springdoc 3.3.0에서는 content를 적지 않으면 속성이 없어도 반환 타입의 스키마가 들어간다. 확인한 뒤 승인된 모양으로 되돌렸고, 되돌린 diff가 처음과 같은 것을 확인했다. 속성은 정상적으로 컴파일되고, 200 응답의 스키마는 47개 모두 반환 타입과 같다(DTO는 $ref, List는 array, ResponseEntity<byte[]>는 string/byte).",
+  "failingTestFirst": "확인했다. Controller를 수정하기 전에 새 테스트가 실패했고 실패 메시지에 47개 API가 나왔다. 이 목록은 no2xx-before.json과 같다. 테스트가 읽은 문서의 API는 124개이고 실제 서버 문서의 API 목록과 같다.",
+  "testResult": "전체 테스트 1,427개, 실패 0, 오류 0, 건너뜀 0(BUILD SUCCESSFUL). IdentityApiDocsTest와 ExamApiDocsTest도 통과했다. test_table.py --check는 종료 코드 0으로 끝났다.",
+  "smokeResult": "포트 18089의 실제 서버에서 653개 확인, 653개 통과, 실패 0, 건너뜀 0(배치 확인 포함). \"API 문서\" 구간은 새 확인을 포함해 2/2이다. 서버 로그의 ERROR는 0건, WARN은 3건(springdoc 안내 2건, 공지의 외래키 위반 처리 1건)이다. 서버는 종료했고 포트가 닫힌 것을 확인했다.",
+  "commit": "d3c35cc",
+  "unverified": [
+   "수정한 47개 메서드 가운데 PageResponse를 반환하는 것이 없어, 페이지 응답에 이 애너테이션을 적었을 때의 스키마는 확인하지 않았다. 자동 생성된 페이지 응답은 반환 타입과 같다.",
+   "Swagger UI 화면은 열어 보지 않았다. 문서의 JSON만 확인했다.",
+   "C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/apidocs-run/my_diff.py는 내가 작성하지 않은 파일이다(작업 중인 17:06에 생성됨). 실행하거나 수정하지 않고 그대로 두었다."
+  ]
+ },
+ {
+  "summary": "결정 1과 2를 반영해 w6-apidocs 브랜치에 커밋했다(푸시하지 않음). 전체 테스트는 첫 실행에서 이번 변경과 무관해 보이는 NoticeE2ETest 1개가 실패했고, 코드 변경 없이 다시 실행한 두 번은 모두 통과했다(testResult, unverified 참고).\n\n- 결정 2: src/test/java/com/example/lms/ApiDocsTest.java를 추가했다. 전체 컨텍스트를 띄우고 H2 DB 이름은 lms-api-docs이다. NoticeApiDocsTest는 main과 같다. 두 테스트 모두 확인할 API가 하나도 없으면 실패한다. 앞의 작업자가 작성한 본문은 글자 그대로 옮기지 않았다. 두 테스트가 문서를 읽는 부분을 함께 쓰도록 JsonPath 대신 JsonMapper로 작성했고 확인하는 내용은 같다.\n- 결정 1: 추출 API 9개의 성공 응답을 지정된 두 줄로 변경했다. 나머지 38개는 승인된 한 줄 그대로이다. main과 비교하면 src/main에는 추가된 줄만 있다.\n- 실제 서버의 문서: API 124개 모두 2xx 응답이 있다. /export로 끝나는 11개의 200 응답은 모두 같은 text/csv이다. 수정 전 문서와 비교해 달라진 API는 빠져 있던 47개뿐이고, 각 API에서 달라진 것은 200 응답뿐이다. components에는 그 응답이 참조하는 스키마 14개가 추가되었다.\n- 테스트 목록 검사(test_table.py --check)는 종료 코드 0이다. 시작한 서버(PID 11136)는 종료했고 18089 포트를 쓰는 프로세스가 없다.",
+  "exportsChanged": [
+   "UserController.export: GET /api/v1/users/export",
+   "UserRoleController.exportRoles: GET /api/v1/user-roles/export",
+   "ClassController.export: GET /api/v1/classes/export",
+   "EnrollmentController.exportByClass: GET /api/v1/classes/{classId}/enrollments/export",
+   "LessonProgressController.exportByClass: GET /api/v1/classes/{classId}/lesson-progresses/export",
+   "SubmissionController.export: GET /api/v1/assignments/{assignmentId}/submissions/export",
+   "ExamAttemptController.export: GET /api/v1/exams/{examId}/exam-attempts/export",
+   "ExamAttemptController.exportAnswers: GET /api/v1/exams/{examId}/exam-answers/export",
+   "SurveyResponseController.exportSummary: GET /api/v1/surveys/{surveyId}/survey-responses/summary/export"
+  ],
+  "failingTestFirst": "확인했다. 결정 1을 반영하기 전에 ApiDocsTest를 실행하니 성공 응답 테스트는 통과하고 csv 테스트는 대상 9개 API로 실패했다(실패 메시지에 9개가 모두 나온다). 이때 ApiDocsTest가 조회한 API는 124개였다(임시 출력으로 확인한 뒤 제거함). 로그: C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/logs/apidocs-csv-fail-first.log",
+  "testResult": "마지막 실행: 1,428개, 실패 0. 같은 코드로 전체 테스트를 세 번 실행했다. 첫 실행은 1,428개 가운데 1개 실패(NoticeE2ETest.공지를_작성하고_수정하고_게시하고_보관한다), 다시 실행한 두 번은 모두 실패 0이다. 로그: C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/logs/ 아래의 apidocs-full2.log(실패), apidocs-full-r1.log, apidocs-full-r2.log",
+  "smokeResult": "확인 653개, 통과 653, 실패 0, 건너뜀 0(LMS_SMOKE_BATCH=1). 서버 로그의 ERROR 0, WARN 3(springdoc 안내 2, 공지의 외래키 제약 위반 1). 로그: C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/logs/apidocs-smoke.log",
+  "commit": "fa51907",
+  "unverified": [
+   "NoticeE2ETest가 간헐적으로 실패하는 원인은 추정이다. 변경 이력에서 PUBLISH와 UPDATE의 순서가 바뀌어 조회되었다. 이력은 CREATED_AT DESC, ID DESC로 정렬하는데 이 PC의 시계 단위가 약 1ms이고 UuidV7은 같은 밀리초 안에서 순서를 보장하지 않으므로, 수정과 게시가 같은 밀리초에 저장되면 순서가 바뀔 수 있다. 실패한 실행의 저장 시각은 확인하지 못했고 main에서 재현해 보지도 않았다. 이번 브랜치는 이력의 저장, 조회 코드를 변경하지 않았다. 범위 밖이라 수정하지 않았으며 다시 실패할 수 있다.",
+   "작업 폴더의 CLAUDE.md는 지시에 없어 수정하지 않았다. 21행의 스모크 확인 수(652개, 배치를 빼면 628개)는 앞의 작업자가 확인 하나를 추가해 이제 맞지 않는다(배치 포함 653개로 확인. 배치를 뺀 수는 실행하지 않았고 629개로 예상). '테스트' 절의 공통 동작에도 ApiDocsTest가 적혀 있지 않다.",
+   "ApiDocsTest의 테스트 2개는 테스트 목록 파일(testlist-*.txt)에 없다. 목록 파일을 수정하지 말라는 지시를 따랐고 --check는 종료 코드 0이다."
+  ]
+ },
+ {
+  "summary": "수정 후의 문서(api-docs-after.json)의 API 124개를 작업 폴더(브랜치 w6-apidocs, HEAD fa51907)의 Controller 소스와 하나씩 대조했다. 문서와 소스가 어긋나는 API는 없다. 문서와 소스의 대조 밖에서 두 가지를 발견했다(작업 폴더의 CLAUDE.md가 사실과 다르게 남은 것, 보고에 없는 smoke.py의 변경).\n\n- 짝짓기: 소스의 매핑 124개(GET 47, POST 40, PUT 22, DELETE 15)와 문서의 124개가 (HTTP 메서드, 경로)로 남김없이 일대일로 짝지어지고, 문서의 operationId가 모두 소스의 메서드 이름과 같다.\n- 성공 상태: 124개 모두 문서의 2xx가 하나이고 소스의 상태와 같다. @ResponseStatus는 201이 20개, 204가 19개이고 나머지 85개는 200이다. Controller에 다른 방법으로 상태를 정하는 코드는 없다(추출 11개의 ResponseEntity.ok()뿐이다).\n- 본문: 응답 DTO 70개는 그 DTO의 스키마, PageResponse<X> 14개는 X의 배열을 담은 PageResponseX, List<X> 10개는 X의 배열, void 19개는 본문 없음이다. 성공 응답에 ErrorResponse는 없다. 성공 응답이 가리키는 스키마 93개(중첩 포함)의 속성 이름이 같은 이름의 자바 클래스의 필드와 같고, 단순 이름이 겹치는 클래스는 없다.\n- 추가한 응답과 자동 생성된 응답: 200으로 응답하는 JSON 74개(추가 38, 자동 36)는 모두 설명 \"OK\", application/json, schema만 있는 같은 모양이다. 같은 타입을 반환하는데 문서가 다른 경우는 없다.\n- 파일 응답: FileResponseUtil.attachment로 응답하는 메서드는 11개뿐이고 /export로 끝나는 API도 그 11개뿐이다. 문서의 200 응답은 11개가 서로 완전히 같다(text/csv, string/binary, 같은 설명). 소스의 두 줄도 11곳이 글자까지 같다. 실제 Content-Type은 text/csv;charset=UTF-8(FileResponseUtil.java:13, 25)이라 문서와 미디어 타입이 같고 문서에 charset 파라미터만 없다. 문제로 보지 않았다. 설명의 내용(BOM, 첫 줄의 열 이름)도 CsvUtil.java:54~55와 같다.\n- 변경한 47개: 모두 확인했다. 38개는 승인된 한 줄(설명 없음), 9개는 지정된 두 줄이다. src/main은 추가 56줄, 삭제 0줄이다.\n- 수정 전의 문서와의 비교: 추가된 응답은 200 응답 47개이고 그 API의 집합은 no2xx-before.json과 정확히 같다. 사라지거나 내용, 순서가 달라진 응답(4xx 포함)은 없다. 응답 외의 항목이 달라진 API도 없다. components에는 스키마 14개가 추가되었을 뿐이다.\n- NoticeApiDocsTest는 main과 같고, ApiDocsTest의 H2 DB 이름(lms-api-docs)은 다른 테스트와 겹치지 않는다.\n\nAPI마다 한 줄인 표는 C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/apidocs-run/verify-source-vs-docs.md에 있다. 확인에 쓴 스크립트는 같은 폴더의 vsd_check.py, vsd_schema.py, vsd_errors.py, vsd_report.py이고 중간 결과는 vsd_result.json이다. 작업 폴더의 파일은 수정하지 않았고 gradle도 실행하지 않았다.",
+  "checked": 124,
+  "findings": [
+   {
+    "where": "C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/wt/apidocs/CLAUDE.md 218행, 171행, 183행",
+    "problem": "작업 폴더의 CLAUDE.md가 이번 수정을 반영하지 않아 사실과 다르다. 218행(\"아직 구현하지 않은 것\")에 47개에 성공 응답이 없고 수정하지 않았다는 문장이 그대로 남아 있다. 171행의 규칙에는 오류 @ApiResponse를 적는 메서드에 200 응답도 함께 적는다는 내용이 없고, 183행의 테스트 묶음에는 ApiDocsTest가 없다. 규칙이 없으면 다음에 오류 @ApiResponse를 추가할 때 같은 누락이 다시 생긴다(그때는 ApiDocsTest가 실패한다).",
+    "evidence": "CLAUDE.md:218 \"API 문서(`/v3/api-docs`)의 124개 API 가운데 47개에 성공 응답(2xx)이 없다. … 어떻게 적을지 정하지 않아 수정하지 않았다.\" CLAUDE.md:171 \"Controller에는 그 API에서만 나는 오류만 적는다.\" 수정 후의 문서에는 124개 모두 2xx가 있다. `git diff main...HEAD --stat`에 CLAUDE.md는 없다.",
+    "severity": "minor"
+   },
+   {
+    "where": "scripts/smoke/smoke.py 1252~1255행 (커밋 d3c35cc)",
+    "problem": "두 작업자의 보고와 승인된 수정 방법(Controller의 한 줄, API 문서 테스트)에 없는 변경이 들어 있다. 실제 서버의 문서에 2xx가 없는 API가 있는지 확인하는 4줄이다. src/main의 동작에는 영향이 없고 내용은 이번 수정의 목적과 같지만, 남길지는 정해진 적이 없다. 이 확인은 실행해 보지 않았다.",
+    "evidence": "`git diff main...HEAD -- scripts/smoke/smoke.py`: `without_success = [...]`와 `check(\"api docs success responses\", ...)` 4줄 추가. `git log -- scripts/smoke/smoke.py`의 최근 커밋은 d3c35cc이다. 첫 작업자의 summary에는 Controller의 한 줄과 NoticeApiDocsTest의 변경만 적혀 있다.",
+    "severity": "question"
+   }
+  ],
+  "unverified": [
+   "api-docs-after.json을 직접 생성하지 않았다. 파일의 시각(17:19)이 커밋 fa51907(17:20:35)보다 앞이다. HEAD의 소스에 있는 @ApiResponse 135개(오류 97개 포함)의 코드와 설명이 모두 문서에 있고 작업 폴더에 커밋하지 않은 변경이 없어 HEAD와 같은 내용에서 생성된 것으로 보았다.",
+   "실제 서버를 호출해 응답의 상태와 Content-Type을 확인하지 않았다. 성공 상태와 Content-Type은 소스(@ResponseStatus, FileResponseUtil)를 읽어 정했다.",
+   "gradle을 실행하지 않아 ApiDocsTest와 전체 테스트의 통과를 직접 확인하지 않았다. build/test-results/test/TEST-com.example.lms.ApiDocsTest.xml(17:19)에는 테스트 2개, 실패 0개로 남아 있다. 다음 작업자가 보고한 NoticeE2ETest의 첫 실행 실패의 원인도 확인하지 않았다.",
+   "성공 응답의 스키마는 속성의 이름까지만 자바 클래스의 필드와 대조했다. 속성의 타입, 필수 여부, 설명은 대조하지 않았다.",
+   "smoke.py에 추가된 확인과 test_table.py --check는 실행하지 않았다.",
+   "서버를 종료했고 18089 포트를 쓰는 프로세스가 없다는 작업자의 주장은 확인하지 않았다."
+  ],
+  "reportPath": "C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/apidocs-run/verify-source-vs-docs.md"
+ },
+ {
+  "summary": "결함은 찾지 못했다. 작은 문제 4건과 확인이 필요한 것 1건이 있다. gradle과 서버는 실행하지 않았고, 테스트 통과는 작업자가 남긴 build/test-results와 로그로만 확인했다.\n\n- diff: main...HEAD는 19개 파일, 129줄 추가, 삭제 0줄이다. src/main은 Controller 17개에 56줄뿐이고 세 가지 줄만 있다(승인된 한 줄 38, csv 두 줄 9쌍). import 추가는 없다(추출 9개가 있는 파일은 main에서 이미 Content, Schema를 쓰고 있었다).\n- 메서드 단위 비교: main과 HEAD의 Controller 메서드는 124개로 같다. 달라진 메서드는 47개이고 no2xx-before.json과 같은 집합이다. 47개 모두 추가한 줄을 빼면 main과 글자까지 같다. 동작, 오류 응답, 설명, 매핑이 달라진 곳, 두 번 추가한 곳, 2xx가 둘인 곳은 없다.\n- 추출 API: csv 두 줄을 추가한 9개는 지시된 9개 경로와 같다. FileResponseUtil.attachment로 응답하는 11개 모두 글자까지 같은 두 줄이다.\n- NoticeApiDocsTest는 main과 같다(diff에 없다).\n- 문서 비교: 경로 90, API 124로 같다. 2xx가 없는 API는 47개에서 0개가 되었다. 달라진 API는 누락 목록의 47개뿐이고 차이는 200 응답 추가 하나씩이다. components는 스키마 14개가 새로 생겼고 사라지거나 달라진 것은 없다. 한 줄을 추가한 38개의 스키마는 Controller의 반환 타입과 모두 같다.\n- ApiDocsTest: 두 테스트의 판단을 문서 파일에 적용하니 수정 전 문서, 빈 문서, 200을 하나 지운 문서, 추출 하나를 application/json으로 변경한 문서, 추출 API가 없는 문서에서 각각 실패하고 실패한 API가 나온다. H2 DB 이름 lms-api-docs는 이 클래스만 쓴다. 기본 데이터와 배치는 다른 E2E 테스트와 같은 조건이고 문서만 읽으므로 영향이 없다. 한글 이름과 단계 주석 규칙에 맞는다.\n- smoke.py: 추가한 확인은 테스트 1과 같은 판단을 실제 서버에서 하고 기존 확인과 모양이 같다.\n- 남은 곳: 오류 @ApiResponse만 있고 @ResponseStatus도 성공 @ApiResponse도 없는 메서드는 없다. @ApiResponses 묶음, 클래스에 적은 것, @Operation(responses)도 없다.\n\n보고 파일과 검증 스크립트(vcs_source.py, vcs_docs.py, vcs_types.py, vcs_order.py, vcs_testlogic.py)는 C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/apidocs-run에 있다.",
+  "checked": 124,
+  "findings": [
+   {
+    "where": "CLAUDE.md 21, 171, 183, 218행 (작업 폴더)",
+    "problem": "CLAUDE.md가 이번 변경과 맞지 않는다. 218행에 \"47개에 성공 응답(2xx)이 없다 ... 수정하지 않았다\"가 남아 있어 지금은 사실이 아니다. 21행의 smoke 확인 수 652개는 653개가 되었다. 171행의 \"Controller에는 그 API에서만 나는 오류만 적는다\"에는 오류를 적으면 성공 응답도 함께 적는다는 내용이 없어, 이 문장만 따르면 같은 누락이 다시 생긴다(테스트가 잡기는 한다). 183행의 테스트 묶음 설명에 ApiDocsTest가 없다.",
+    "evidence": "CLAUDE.md:218 \"124개 API 가운데 47개에 성공 응답(2xx)이 없다\" 대 api-docs-after.json(2xx 없는 API 0개). CLAUDE.md:21 \"확인 652개\" 대 logs/apidocs-smoke.log:713 \"TOTAL: 653  PASS: 653  FAIL: 0\". diff에 CLAUDE.md가 없다(git diff main...HEAD --stat).",
+    "severity": "minor"
+   },
+   {
+    "where": "scripts/smoke/smoke.py:1252-1255",
+    "problem": "smoke.py에 추가한 확인은 \"모든 API에 성공 응답\"만 옮긴 것이다. 추출 API의 문서가 text/csv인지(ApiDocsTest의 두 번째 테스트)는 실제 서버에서 확인하지 않는다. 또 HTTP 메서드를 get, post, put, delete로 한정한다(바로 위 1250행의 기존 확인과 같은 방식). 지금은 그 밖의 메서드가 없어 결과가 같다.",
+    "evidence": "smoke.py:1252-1253 `if m in (\"get\", \"post\", \"put\", \"delete\") and not any(c.startswith(\"2\") ...)`. smoke.py에서 text/csv를 확인하는 곳이 없다(grep 'text/csv' 결과 없음). call(raw=True)는 Content-Disposition만 본다(smoke.py:82).",
+    "severity": "minor"
+   },
+   {
+    "where": "src/test/java/com/example/lms/ApiDocsTest.java:64-66",
+    "problem": "readResponses가 경로 항목의 모든 키를 API로 본다(HTTP 메서드만 선택하지 않는다). 경로 항목에 parameters, summary 같은 키가 생기면 정상인 문서에서 첫 번째 테스트가 실패한다. 결함을 놓치는 방향은 아니고, 지금의 문서에는 그런 키가 없다.",
+    "evidence": "ApiDocsTest.java:64-66 `path.getValue().properties().forEach(operation -> responses.put(operation.getKey().toUpperCase() + \" \" + path.getKey(), ...))`. vcs_testlogic.py에서 정상 문서의 경로 항목에 parameters 키를 추가하니 `PARAMETERS /api/v1/notices`가 성공 응답이 없는 API로 나온다. 수정 전후 문서의 경로 항목에 HTTP 메서드가 아닌 키는 0개이다(vcs_docs.py).",
+    "severity": "minor"
+   },
+   {
+    "where": "src/test/java/com/example/lms/ApiDocsTest.java:48, 53",
+    "problem": "두 번째 테스트는 추출 API를 경로의 끝(/export)으로만 찾고 200 응답에 text/csv가 있는지만 본다. 파일을 응답하면서 경로가 /export로 끝나지 않는 API가 생기면 확인하지 않고, text/csv와 application/json을 함께 적어도 통과한다. 지시된 기준 그대로이며 지금의 11개는 모두 잡는다.",
+    "evidence": "ApiDocsTest.java:48 `removeIf(api -> !api.endsWith(\"/export\"))`, 53행 `.path(\"200\").path(\"content\").has(\"text/csv\")`. 문서에서 /export로 끝나는 API 11개 = 경로에 export가 들어간 API 11개 = text/csv 응답이 있는 API 11개(vcs_docs.py). FileResponseUtil.attachment를 부르는 Controller 메서드도 11개이다.",
+    "severity": "minor"
+   },
+   {
+    "where": "src/test/java/com/example/lms/notice/NoticeE2ETest.java:89",
+    "problem": "다음 작업자의 첫 전체 실행에서 NoticeE2ETest.공지를_작성하고_수정하고_게시하고_보관한다가 실패했고 뒤의 두 실행은 통과했다. 이 테스트와 공지의 소스는 main과 같고 DB도 ApiDocsTest와 달라 이번 변경과 무관해 보이지만, 원인을 재현으로 확인하지 못했다. 원인으로 보이는 것은 이력 정렬의 동률이다(같은 시각에 저장된 이력의 순서를 ID로 정하는데 UuidV7은 같은 밀리초 안에서 순서를 보장하지 않는다).",
+    "evidence": "logs/apidocs-full2.log:12-13 `NoticeE2ETest > 공지를_작성하고_수정하고_게시하고_보관한다() FAILED ... NoticeE2ETest.java:89`(이력의 action이 ARCHIVE, PUBLISH, UPDATE 순서인지 확인하는 줄). NoticeMapper.xml:165 `ORDER BY H.CREATED_AT DESC, H.ID DESC`. UuidV7.next()는 밀리초 뒤를 SecureRandom으로 채운다. git diff main HEAD의 notice 변경은 NoticeController 한 줄뿐이다. apidocs-full-r1.log, apidocs-full-r2.log는 BUILD SUCCESSFUL이다.",
+    "severity": "question"
+   }
+  ],
+  "unverified": [
+   "gradle을 실행하지 않았다. ApiDocsTest 2개와 전체 1428개가 통과한다는 것은 작업자가 남긴 build/test-results(17:18~17:19, 실패 0)와 logs/apidocs-full-r1.log, apidocs-full-r2.log로만 확인했다.",
+   "api-docs-after.json이 HEAD로 빌드한 서버에서 받은 것인지 직접 확인하지 못했다. 시각(소스 17:16:19, bootJar 17:17:41, 문서 17:19)과 내용(소스의 애너테이션 124개와 문서의 2xx가 모두 일치)은 HEAD와 맞는다.",
+   "테스트 컨텍스트(MockMvc)가 생성한 문서가 실제 서버의 문서와 같은 124개인지 확인하지 못했다. ApiDocsTest는 API의 수를 확인하지 않는다(수는 smoke.py가 확인한다).",
+   "ApiDocsTest의 첫 번째 테스트가 결함이 있는 코드에서 실제로 실패하는지는 실행으로 확인하지 못했다. 같은 판단을 수정 전 문서에 적용한 스크립트(vcs_testlogic.py)로만 확인했다. 두 번째 테스트는 작업자의 로그(logs/apidocs-csv-fail-first.log, ApiDocsTest.java:55에서 실패)가 있다.",
+   "NoticeE2ETest가 한 번 실패한 원인을 재현하지 못했다.",
+   "원본 lms-api-basic의 PUT /notices/{noticeId}에도 같은 누락이 있다(NoticeController.java:76-80에 오류 @ApiResponse만 있다). 읽기만 하는 저장소라 이번 변경의 범위가 아니다."
+  ],
+  "reportPath": "C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/apidocs-run/verify-change-scope.md"
+ },
+ {
+  "summary": "보고된 7건을 소스, 문서, 실행 결과로 확인했다. 허용된 범위(성공 응답 애너테이션, ApiDocsTest, smoke의 확인) 안에서 수정할 문제는 없어 파일을 변경하지 않았고 새 커밋도 없다. 브랜치 w6-apidocs의 마지막 커밋은 앞 작업자의 fa51907이다.\n\n문서의 현재 상태(api-docs-after.json): 124개 API 가운데 성공 응답이 없는 API는 47개에서 0개가 되었다. 추출 API 11개의 200 응답은 모두 text/csv만 있다.\n\n범위 밖이라 남긴 실제 문제는 둘이다.\n1. CLAUDE.md의 21, 171, 183, 218행이 이번 수정과 맞지 않는다(지적 2건이 같은 내용).\n2. NoticeE2ETest.공지를_작성하고_수정하고_게시하고_보관한다가 간헐적으로 실패한다. 이번 변경과 무관하게 main에도 있는 결함이다. main의 사본에서 500회 반복해 73회 실패를 재현했다. 변경 이력 두 건이 같은 밀리초에 저장되면 조회 순서가 뒤바뀌는 것이 원인이다. 수정하기 전에는 전체 테스트가 가끔 실패할 수 있다.",
+  "resolutions": [
+   {
+    "where": "CLAUDE.md 218행, 171행, 183행 (작업 폴더)",
+    "verdict": "left",
+    "detail": "실제 문제이다. CLAUDE.md는 정해진 수정 범위 밖이라 수정하지 않았다. 필요한 변경은 셋이다. (1) 218행: '47개에 성공 응답(2xx)이 없다 ... 수정하지 않았다' 항목을 삭제한다. 새 프로젝트에서는 해결되었고, basic-modern(lms-api-basic)의 PUT /notices/{noticeId}에는 같은 누락이 남아 있다는 점만 필요하면 남긴다. (2) 171행: 오류 @ApiResponse를 적으면 springdoc이 기본 성공 응답을 넣지 않으므로, 200으로 응답하는 메서드에는 @ApiResponse(responseCode = \"200\", useReturnTypeSchema = true)를 함께 적고, 파일을 추출하는 API는 text/csv 첨부 파일로 적는다는 규칙을 추가한다. (3) 183행: 공통 동작의 테스트에 ApiDocsTest(com.example.lms, 전체 컨텍스트로 모든 API의 문서를 확인)를 추가한다."
+   },
+   {
+    "where": "scripts/smoke/smoke.py 1252~1255행 (커밋 d3c35cc)",
+    "verdict": "not_a_problem",
+    "detail": "그대로 두었다. 지시된 범위에 'smoke의 확인'이 들어 있고, src/main의 동작에는 영향이 없다. '실행해 보지 않았다'는 지적은 사실이 아니다. logs/apidocs-smoke.log 691행에 'OK api docs success responses 200'이 있고 전체는 653개 가운데 653개 통과이다. 다만 앞 작업자의 보고에는 이 4줄이 없었으므로 사용자에게 추가 사실을 알리는 것이 좋다."
+   },
+   {
+    "where": "CLAUDE.md 21, 171, 183, 218행 (작업 폴더)",
+    "verdict": "left",
+    "detail": "실제 문제이며 171, 183, 218행은 첫 항목과 같다. 21행도 맞지 않는다. smoke의 확인 수가 1개 늘어 '확인 652개. 배치 두 가지를 빼면 628개'는 각각 653개, 629개가 되어야 한다. 653은 로그로 확인했고, 629는 추가된 확인이 배치와 무관하다는 점에서 계산한 값이다. 범위 밖이라 수정하지 않았다."
+   },
+   {
+    "where": "scripts/smoke/smoke.py:1252-1255",
+    "verdict": "not_a_problem",
+    "detail": "추출 API의 문서가 text/csv인지는 ApiDocsTest가 전체 컨텍스트에서 생성한 문서로 11개 모두 확인한다. 실제 서버에서 저장한 api-docs-after.json도 직접 확인했으며 /export로 끝나는 API 11개와 200 응답이 text/csv뿐인 API 11개가 같은 집합이다. HTTP 메서드의 한정도 문제가 되지 않는다. 문서의 메서드는 get 47, post 40, put 22, delete 15로 합이 124이고 src/main에 @PatchMapping이나 RequestMethod의 사용이 없다."
+   },
+   {
+    "where": "src/test/java/com/example/lms/ApiDocsTest.java:64-66",
+    "verdict": "not_a_problem",
+    "detail": "수정 전후의 문서에서 경로 항목의 키는 get, post, put, delete뿐이다. 이 프로젝트의 customizer 3개에도 경로 항목(PathItem)에 값을 넣는 코드가 없어 parameters, summary 같은 키가 생기지 않는다. 나중에 생기더라도 결함을 놓치지 않고 테스트가 실패하며, 메시지에 'PARAMETERS /api/v1/...'로 나와 원인을 바로 알 수 있다. 메서드를 한정하지 않아 새 HTTP 메서드도 빠짐없이 확인한다."
+   },
+   {
+    "where": "src/test/java/com/example/lms/ApiDocsTest.java:48, 53",
+    "verdict": "not_a_problem",
+    "detail": "결정 2가 정한 기준(경로가 /export로 끝나는 모든 API의 200 응답에 text/csv가 있는지) 그대로이며 결정은 변경하지 않는다. 지금 놓치는 API도 없다. FileResponseUtil.attachment를 호출하는 Controller 메서드 11개, /export로 끝나는 API 11개, 200 응답이 text/csv뿐인 API 11개로 수가 모두 같다. application/json을 함께 적은 곳은 없다."
+   },
+   {
+    "where": "src/test/java/com/example/lms/notice/NoticeE2ETest.java:89",
+    "verdict": "left",
+    "detail": "실제 문제이지만 이번 변경과 무관하고 범위 밖이라 수정하지 않았다. main의 소스를 임시 폴더에 복사해 이 테스트만 500회 반복하니 73회 실패했다. 모두 89행이 확인하는 이력의 순서가 인접한 두 건끼리 뒤바뀐 경우이다(ARCHIVE와 PUBLISH 20회, PUBLISH와 UPDATE 53회). 게시와 보관 앞에 3ms 간격을 넣으니 500회 모두 통과했다. 원인은 이 컴퓨터에서 Instant.now()의 값이 약 1ms 단위로 변해 두 이력의 CREATED_AT이 같아질 수 있고, 그때 순서를 정하는 ID(UuidV7)가 같은 밀리초 안에서 무작위라는 것이다(NoticeMapper.xml의 ORDER BY H.CREATED_AT DESC, H.ID DESC). 수정 후보는 UuidV7이 같은 밀리초 안에서도 증가하는 값을 생성하게 하거나 테스트에서 간격을 두는 것이다. UuidV7의 변경은 모든 엔티티의 ID에 영향을 주므로 사용자의 결정이 필요하다. 임시 폴더는 삭제했다."
+   }
+  ],
+  "testResult": "작업 폴더의 현재 커밋(fa51907)에서 직접 실행했다. API 문서 테스트 4개 클래스는 7개 모두 통과했다(ApiDocsTest 2, NoticeApiDocsTest 3, IdentityApiDocsTest 1, ExamApiDocsTest 1). 전체 테스트는 1428개 모두 통과했다(실패 0, 오류 0, 건너뜀 0). 로그는 C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/logs/apidocs-fix-docs.log, apidocs-fix-full.log이다. 파일을 변경하지 않았으므로 jar 생성, 서버 시작, smoke는 다시 실행하지 않았다. 앞 작업자의 smoke는 653개 가운데 653개 통과이고(logs/apidocs-smoke.log), 그 jar를 생성한 뒤 변경된 소스나 스크립트가 없다.",
+  "unverified": [
+   "서버와 smoke는 이번에 다시 실행하지 않았다. 653개 통과와 api-docs-after.json은 앞 작업자가 현재와 같은 소스로 실행한 결과이다.",
+   "앞 작업자의 전체 실행(apidocs-full2.log)에서 난 NoticeE2ETest의 실패가 재현한 것과 같은 원인인지는 직접 확인하지 못했다. 실패한 줄(89행)은 같지만 그 실행의 상세 결과는 뒤의 실행이 덮어써 남아 있지 않다.",
+   "배치를 뺀 smoke의 확인 수 629개는 계산한 값이며 실행해 확인하지 않았다."
+  ],
+  "commit": "새 커밋 없음(변경한 파일이 없음). 브랜치 w6-apidocs의 마지막 커밋은 fa51907이다."
+ }
+]

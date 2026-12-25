@@ -18,7 +18,7 @@
 - 테스트: `./gradlew test --console=plain`
 - 테스트가 끝나면 `./gradlew --stop`으로 데몬을 내린다.
 - 전체 컨텍스트를 띄우는 테스트(`@SpringBootTest`)는 테스트마다 다른 H2 DB 이름을 준다. 같은 JVM에서 인메모리 DB를 공유하므로 이름이 같으면 스키마 생성이 충돌한다.
-- 실제 서버 확인: 서버를 새로 시작한 뒤 `python scripts/smoke/smoke.py`를 실행한다. 실제 HTTP와 JWT 로그인, 기본 데이터로 전체 모듈의 흐름을 순서대로 호출한다(확인 652개. 배치 두 가지를 빼면 628개). 실행 방법과 환경 변수는 스크립트의 맨 위에 있다. 기본 데이터만 있는 상태에서 시작해야 하므로 실행할 때마다 서버를 다시 시작한다.
+- 실제 서버 확인: 서버를 새로 시작한 뒤 `python scripts/smoke/smoke.py`를 실행한다. 실제 HTTP와 JWT 로그인, 기본 데이터로 전체 모듈의 흐름을 순서대로 호출한다(확인 653개. 배치 두 가지를 빼면 629개). 실행 방법과 환경 변수는 스크립트의 맨 위에 있다. 기본 데이터만 있는 상태에서 시작해야 하므로 실행할 때마다 서버를 다시 시작한다.
 
 ## 패키지 구조
 
@@ -169,6 +169,8 @@ Service가 주입받는 것은 자기 모듈의 매퍼, 다른 모듈의 Service
 - springdoc 애너테이션으로 적는다. 설명은 "~한다"로 쓴다.
 - 태그는 Controller 클래스의 `@Tag`로 준다.
 - 공통 오류(400, 401, 403, 404)는 `CommonErrorResponsesCustomizer`가 넣는다. Controller에는 그 API에서만 나는 오류만 적는다.
+- 그 API의 오류를 `@ApiResponse`로 적는 메서드에는 성공 응답도 함께 적는다(`@ApiResponse(responseCode = "200", useReturnTypeSchema = true)`). 오류만 적으면 springdoc이 성공 응답을 넣지 않아 문서에 2xx가 없다. `@ResponseStatus`가 붙은 메서드(201, 204)는 적지 않아도 성공 응답이 들어간다.
+- 파일을 추출하는 API는 반환 타입(`ResponseEntity<byte[]>`)으로는 JSON 응답으로 문서화되므로 성공 응답을 csv 첨부 파일로 직접 적는다(`CourseController.export`). 추출 API 11개의 두 줄은 서로 같다.
 
 ## 테스트
 
@@ -180,7 +182,7 @@ Service가 주입받는 것은 자기 모듈의 매퍼, 다른 모듈의 Service
 - 매퍼(`{매퍼}Test`, `@MybatisTest`): 매퍼 자체의 기능, 곧 SQL이 거르고 정렬하고 변경하는 것을 확인한다. 변경되지 않는 값의 확인은 줄이되, SELECT에서 컬럼이 빠지면 오류 없이 값만 비므로 모든 필드를 확인하는 테스트를 매퍼마다 하나 둔다.
 - Service(`{Service}Test`): 단위 테스트의 중심이다. 유스케이스의 정상 흐름, 대안 흐름, 예외 흐름을 모두 확인하며 E2E가 확인하는 정상 흐름과 겹쳐도 된다. `@SpringJUnitConfig({ServiceTestConfig.class, ...})`로 권한 확인과 검증의 프록시만 띄우고 DB와 웹은 띄우지 않는다. 매퍼와 다른 모듈의 Service는 `@MockitoBean`으로 대체하고, 접근 판단(`NoticeAccessChecker`)은 실제 클래스를 사용한다. 그래서 권한이 없을 때의 403, 입력 오류의 400, 범위 밖의 404, 업무 규칙을 한 클래스에서 확인한다. 유스케이스마다 `@Nested`와 `@DisplayName`으로 묶는다. 차수는 `ClassServiceTest`가 같은 방식으로 확인한다.
 - 순수 단위: 스프링도 목도 필요 없는 로직(`SortValidatorTest`, `OrderedTest`, `PermissionCheckerTest`, `ErrorCodeTest`)이다.
-- 공통 동작: 모든 API에 걸친 것이다. 일시의 형식과 시간대 헤더(`TimeFormatTest`), 검증 실패와 권한 없음의 오류 응답(`ValidationErrorResponseTest`)은 특정 기능에 의존하지 않도록 테스트용 API를 두고 `common.web`에서 확인한다. 공지의 오류 응답과 API 문서는 Service를 `@MockitoBean`으로 대체하고 MockMvc로 확인한다(`NoticeErrorResponseTest`, `NoticeApiDocsTest`).
+- 공통 동작: 모든 API에 걸친 것이다. 일시의 형식과 시간대 헤더(`TimeFormatTest`), 검증 실패와 권한 없음의 오류 응답(`ValidationErrorResponseTest`)은 특정 기능에 의존하지 않도록 테스트용 API를 두고 `common.web`에서 확인한다. 공지의 오류 응답과 API 문서는 Service를 `@MockitoBean`으로 대체하고 MockMvc로 확인한다(`NoticeErrorResponseTest`, `NoticeApiDocsTest`). 모든 모듈의 API 문서에 걸친 확인은 최상위 패키지의 `ApiDocsTest`가 전체 컨텍스트를 띄워서 한다(모든 API에 성공 응답이 있는지, 추출 API의 성공 응답이 csv 파일인지).
 - 테스트 클래스는 자기 기능만 확인한다. `PublishedNotice~Test`는 공지 관리(`Notice`)의 기능을 검증하지 않는다.
 - 테스트 메서드의 이름은 한글 문장으로 쓰고(`보관된_공지는_수정할_수_없다`), 본문은 단계 주석(`//1.`, `//2.`)으로 나눈다.
 - 유스케이스, API, 기능과 테스트의 대응은 `build/test-list/`에 표로 정리한다(git에는 넣지 않는다). 전체 범위의 표는 `test-summary-exp-full.html`이고 `python scripts/test-list/test_table.py . build/test-list/test-summary-exp-full.html scripts/test-list/testlist-*.txt`로 생성한다. `notice-test-summary-exp.html`은 공지, 사용자와 역할, 과정까지 이식한 시점의 표이다(`testlist-00`, `10`, `20`만 입력으로 준다). 테스트를 추가하면 그 모듈의 `testlist-*.txt`에 줄을 추가하고 `--check`로 검사한다. `./gradlew clean`은 `build/test-list`를 삭제하므로 그 뒤에는 다시 생성한다.
@@ -210,12 +212,12 @@ basic-modern에는 없고 이식하면서 새로 정한 것이다. 기준의 규
 - 문항의 유형(`QuestionType`, `SurveyQuestionType`)과 검사(`course.common.QuestionValidator`)는 과정 모듈에 둔다. 개발, 학습, 설문 모듈이 함께 사용한다.
 - 과정의 등록은 `CourseService.publish(source, request)`이다. 과정 등록 API(API 정의서 2장 ㉖)의 Controller는 개발 모듈에 있다.
 - 이식 작업의 설계와 결정 기록은 `porting-notes/`에 있다(`PORTING-GUIDE.md`, 모듈별 `decisions-*.md`, 진행 기록 `ORCHESTRATION.md`).
-- basic-modern의 파일 가운데 수정한 것은 다음과 같다. `CommonErrorCode`, `messages/common*.properties`, `ApiException`(`validation(List)`), `GlobalExceptionHandler`(파일 업로드의 오류), `JsonUtil`(`toList`), `UserContextUtil`, `AuthContextLoader`, `application.yml`, `NoticeApiDocsTest`(태그 확인).
+- basic-modern의 파일 가운데 수정한 것은 다음과 같다. `CommonErrorCode`, `messages/common*.properties`, `ApiException`(`validation(List)`), `GlobalExceptionHandler`(파일 업로드의 오류), `JsonUtil`(`toList`), `UserContextUtil`, `AuthContextLoader`, `application.yml`, `NoticeApiDocsTest`(태그 확인), `NoticeController`(`update`의 성공 응답. basic-modern의 `PUT /notices/{noticeId}`는 문서에 성공 응답이 없다).
 
 ## 아직 구현하지 않은 것
 
 - 개발, 차수, 학습, 설문, 수료 모듈의 코드는 리뷰하지 않았다. `CODE-REVIEW.md`의 대상은 공지, 공통, 보안, 과정, 사용자와 역할이다.
-- API 문서(`/v3/api-docs`)의 124개 API 가운데 47개에 성공 응답(2xx)이 없다. Controller 메서드에 그 API의 오류를 `@ApiResponse`로 적으면 springdoc이 기본 성공 응답을 넣지 않기 때문이다. basic-modern의 `PUT /notices/{noticeId}`도 같다. 어떻게 적을지 정하지 않아 수정하지 않았다.
+- `NoticeE2ETest.공지를_작성하고_수정하고_게시하고_보관한다`가 가끔 실패한다(이력의 순서를 확인하는 89행). 이어진 두 변경의 이력이 같은 밀리초에 저장되면 `CREATED_AT`이 같아 `ID`로 순서가 정해지는데, `UuidV7.next()`는 같은 밀리초 안에서 순서가 무작위이다(`CODE-REVIEW.md` 3절의 3번). Windows에서는 `Instant.now()`의 값이 약 1ms마다 변해 잘 드러난다. basic-modern과 같은 코드이다. basic-modern의 사본에서 이 테스트만 300회 반복하니 23회 실패했고, `UuidV7`이 같은 밀리초 안에서도 생성한 순서대로 커지게 한 사본에서는 300회 모두 통과했다. 모든 엔티티의 ID에 영향을 주는 변경이라 수정하지 않았다.
 - 파일 형식은 csv만 지원한다(xlsx 없음). 감사 로그, 권한 캐시 무효화, 사용자 역할의 변경 이력 추출은 API 정의서에 있으나 구현하지 않았다.
 - PostgreSQL에서는 실행해 보지 않았다. 새 SQL은 H2의 PostgreSQL 모드에서만 확인했다.
 - 모든 공개 메서드에 권한 선언이 있는지 검사하는 수단(ArchUnit 등)이 없다. grep으로만 확인했다.
