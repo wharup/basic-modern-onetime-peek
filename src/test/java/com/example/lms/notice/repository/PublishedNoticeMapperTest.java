@@ -261,7 +261,7 @@ class PublishedNoticeMapperTest {
     // ---------- insertRead ----------
 
     @Test
-    void insertRead는_넘긴_읽은_일시를_저장한다() {
+    void insertRead는_읽은_일시와_함께_저장한다() {
         //1. 읽음 기록 저장
         UUID noticeId = UUID.randomUUID();
         assertThat(publishedNoticeMapper.insertRead(UUID.randomUUID(), noticeId, currentUserId, NOW)).isEqualTo(1);
