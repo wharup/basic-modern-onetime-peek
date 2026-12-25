@@ -243,3 +243,4 @@ Ultracode on (워크플로 사용, 워크플로 하나는 에이전트 10개 미
 - 병합 뒤 내가 한 것: 가져오기 검증기 둘(`LessonImportValidator`, `DevCurriculumImportValidator`)의 위반 변환을 `ConstraintViolationUtil`로 교체, `scripts/test-list/testlist-*.txt` 갱신(판단 테스트가 `{Entity}CheckerTest`로 옮겨짐, 새 테스트 추가), 표 재생성(전체 표 34개).
 - 23:42: main `5f85ec2`에서 전체 빌드 1,453개 실패 0, 서버 기동과 smoke 643개 통과(수강 기간 만료 배치의 확인은 스크립트가 확인할 수 있는 시간대가 아니어서 건너뜀), API 문서는 과정 등록 본문의 스키마 이름과 설명 셋만 달라짐.
 - basic-modern, lms-api-v2, 설계 문서는 수정하지 않았다. 결정을 basic-modern에 반영할지는 사용자에게 물을 것.
+- 12-26 00:01: 배치를 포함해 smoke를 다시 실행했다. 653개 통과, 실패 0, 건너뜀 0. 같은 서버에서 `Content-Type: text/plain` 요청과 `Accept: application/xml` 요청이 500인 것을 확인했다(수정하지 않음. `CODE-REVIEW.md` 9.4의 8번).
