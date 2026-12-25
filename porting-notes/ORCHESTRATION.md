@@ -235,3 +235,11 @@ Ultracode on (워크플로 사용, 워크플로 하나는 에이전트 10개 미
 - 18:55: 사용자가 **코드 리뷰(CODE-REVIEW.md)의 요약과 의견**을 요청 → 코드 수정 없이 답함. 오늘 검색으로 다시 확인한 상태: basic-modern의 [기준] 항목(2.1 `ClassService.isOperator`의 class:read와 `isInScope`의 순서, 2.2 공지 SQL 3줄, 2.6 엔티티 초기값 7클래스 14줄, 4절의 toResponse·classMapper·searchHistories 위치·CURRENT_TIMESTAMP, 검색어 이스케이프 없음, 405→404)은 그대로. 새 프로젝트(전체 이식 뒤, main 417파일 24,618줄): `@PublicApi` 7, `@RequireSystem` 9, `@RequirePermission` 131, runAsSystem 호출 3, 이벤트 2. 차수 모듈 밖에서 ENROLLMENT을 직접 읽는 매퍼 7개(18줄), CLASS_STAFF는 공지 2줄뿐. 시드는 그대로(기본 true, 역할이 있으면 건너뜀). 선택지 번호는 검사는 그대로이나 `ExamScoreCalculator.isCorrect`가 숫자로 비교해 채점 위험은 실현되지 않음.
 - 내 의견(전달함): ① 2.1(권고 b: 진입점과 판단 메서드를 나눔), 2.2(권고: 규칙을 사실에 맞추고 조건은 테이블을 가진 모듈의 `<sql>` 조각)는 대화로 방향을 먼저 정한다. ② 2.6(엔티티 초기값 → Service의 insert)은 권하지만 테스트 준비 코드까지 수정. ③ 작은 항목 다섯은 바로 수정 가능. ④ 2.3·2.5·2.7·2.8은 다른 기능을 적용할 때의 규칙. ⑤ 새 프로젝트의 결함 수정과 나머지 모듈 리뷰는 하지 않음.
 - **사용자 결정 대기**: "모듈 간 호출의 권한(리뷰 2.1)부터 방향을 정할까요?"(2.1부터 정하기 / 작은 항목부터 수정), basic-modern CLAUDE.md 반영(UuidV7의 순서, 성공 응답 규칙, UuidV7Test). 5시간 한도 50%라 여기서 멈춤(20:50 KST에 재설정).
+
+## 22:30 이후: 사용자가 코드 리뷰의 항목마다 결정을 내림 (이 프로젝트에만 반영)
+
+- 결정의 원문 요약과 반영한 내용, 결정을 기다리는 것은 `CODE-REVIEW.md` 9절에 있다. 규칙은 `CLAUDE.md`에 반영했다(다른 모듈의 테이블을 읽는 SQL의 표 포함).
+- 진행: 기반 도우미(`LikeUtil`, `PageQuery.forExport`)를 먼저 main에 넣고, 판단 메서드의 분리(`{Entity}Checker`, `CurrentUserLoader`)를 한 브랜치로, 나머지 결정을 모듈 묶음 다섯(사용자·공통·보안 / 과정·개발 / 차수 / 학습 / 공지·설문·수료)으로 나누어 작업자가 각자의 worktree에서 반영하고 내가 병합했다. 묶음의 경로가 겹치지 않아 충돌은 없었다. gradle은 동시에 둘까지만 실행했다.
+- 병합 뒤 내가 한 것: 가져오기 검증기 둘(`LessonImportValidator`, `DevCurriculumImportValidator`)의 위반 변환을 `ConstraintViolationUtil`로 교체, `scripts/test-list/testlist-*.txt` 갱신(판단 테스트가 `{Entity}CheckerTest`로 옮겨짐, 새 테스트 추가), 표 재생성(전체 표 34개).
+- 23:42: main `5f85ec2`에서 전체 빌드 1,453개 실패 0, 서버 기동과 smoke 643개 통과(수강 기간 만료 배치의 확인은 스크립트가 확인할 수 있는 시간대가 아니어서 건너뜀), API 문서는 과정 등록 본문의 스키마 이름과 설명 셋만 달라짐.
+- basic-modern, lms-api-v2, 설계 문서는 수정하지 않았다. 결정을 basic-modern에 반영할지는 사용자에게 물을 것.

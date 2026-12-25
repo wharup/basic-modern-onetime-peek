@@ -177,3 +177,87 @@ c를 권한다. 어느 쪽이든 CLAUDE.md의 문장은 수정해야 한다.
 1. 2.1의 방향. 나머지 모듈은 지금의 설계(권한 선언 셋, 이벤트 둘)로 이식한다. 방향을 변경하면 그 모듈들의 판단 메서드와 호출하는 쪽을 함께 수정해야 한다.
 2. 2.2의 목록 범위 SQL. 수강, 과제, 시험, 설문의 목록이 모두 같은 조건을 쓴다.
 3. 3절 1번(시드)과 2번(선택지 번호)은 방향과 관계없이 수정할 수 있다.
+
+## 9. 결정과 반영
+
+리뷰의 항목마다 사용자가 내린 결정과 반영한 내용이다(2026-12-25). 결정은 이 프로젝트에만 반영했고 basic-modern과 설계 문서는 수정하지 않았다. 1~8절은 리뷰한 시점의 기록이라 그대로 두었다. 거기 적힌 파일과 줄 번호는 반영하기 전의 것이다.
+
+### 9.1 기준(2절)
+
+| 항목 | 결정 | 반영한 내용 |
+|---|---|---|
+| 2.1 권한을 확인하지 않는 통로 | b안으로 한다 | 다른 모듈이 묻는 판단을 Service에서 떼어 `{Entity}Checker` 빈 7개로 옮겼다. `ClassChecker`(`isOperator`, `isInstructor`, `isStaff`), `EnrollmentChecker`(`isEnrolled`, `isOwnEnrolled`, `isOwner`, `isProgressSatisfied`), `CourseChecker`(`isCodeUsed`), `UserChecker`(`isAssignable`), `AssignmentChecker`, `ExamChecker`, `SurveyChecker`(수료 조건)이다. 권한 선언이 없고 현재 사용자를 읽지 않으며 자기 모듈의 매퍼만 주입받는다. 선언의 수는 `@PublicApi` 7→3(로그인, 내 권한 조회, 인증에 쓰는 조회), `@RequireSystem` 9→5, `@RequirePermission` 131→126이 되었다. 쓰는 곳이 없어진 `isPublished`는 삭제했다 |
+| 2.2 접근 판단이 두 가지 방식 | 규칙을 수정한다 | "단건의 판단은 `{Entity}Checker`에 묻고, 목록의 범위는 SQL이 그 모듈의 테이블을 읽는다. 읽어도 되는 테이블과 조건은 문서에 적는다"를 `CLAUDE.md`에 적고 표("다른 모듈의 테이블을 읽는 SQL")를 추가했다. SQL은 수정하지 않았다 |
+| 2.3 주입 규칙 | 대안대로 한다 | static은 상태가 없고 스프링 빈이 필요 없는 것으로 한정했다. 가져오기 검증기 셋(`UserImportValidator`, `LessonImportValidator`, `DevCurriculumImportValidator`)은 스프링의 검증기를 주입받는 빈이 되었다. 예외 처리와 검증기 셋에 따로 있던, 위반을 `FieldViolation`으로 변환하는 코드는 `common.validation.ConstraintViolationUtil` 하나가 되었다. `hasPermissionManager()` 두 벌은 `PermissionManagerChecker.exists()`가 되었고 `RoleService`는 `UserMapper`를 주입받지 않는다 |
+| 2.4 순환 | 인터페이스로 푼다 | `security.CurrentUserLoader`를 두고 `identity`의 `AuthService`가 구현한다. `security`에서 `identity`를 참조하는 곳은 없다. 두 벌의 정의(`PermissionCatalog`)는 9.4의 1번이다 |
+| 2.5 resultMap | `CourseService.get`은 그대로 두고 `UserService.toResponses`는 구조를 변경한다 | 역할 조회를 `search`, `create`, `update` 본문의 단계로 옮기고 결과를 `private static toResponses(users, userRoles)`에 넘긴다. 같은 모양이던 `ClassService`(담당자)와 `DevCurriculumService`(커리큘럼의 여섯 조회)도 맞췄다. 규칙은 `CLAUDE.md`의 "Controller와 Service"에 적었다 |
+| 2.6 엔티티 초기값 | Service의 insert가 넣는다 | 엔티티 38개에서 필드 초기값 126줄을 삭제했다. ID, 등록 일시와 수정 일시, 초기 상태, 기본값은 Service의 private 메서드가 넣고 시드(`DataSeeder`)도 직접 넣는다 |
+| 2.8 (1) | `MultipartFile`은 예외로 허용한다 | 코드는 그대로이고 `CLAUDE.md`에 예외로 적었다 |
+| 2.8 (2) | `Request`가 아닌 이름으로 변경하고, 모듈 간 호출에는 받는 모듈의 요청 객체를 둔다 | `CourseSourceRequest`는 `CourseContent`가 되었다. 과정 모듈의 `CoursePublishRequest`(프로젝트 ID, 개정 대상, 등록 옵션, 등록할 내용)를 개발 모듈이 채워 `CourseService.publish(request)` 하나로 부른다. API의 본문은 개발 모듈의 `CourseDevProjectPublishRequest`가 되었다. JSON은 같고 API 문서의 스키마 이름만 달라졌다 |
+| 2.9 | 그대로 둔다 | 변경하지 않았다 |
+
+### 9.2 결함과 위험(3절)
+
+| 번호 | 결정 | 반영한 내용 |
+|---|---|---|
+| 1 시드 | 예시 데이터로 보면 괜찮다는 의견 | 변경하지 않았다. 9.4의 3번 |
+| 2 선택지 번호 | 로직을 보완한다 | `QuestionValidator`가 `[1-9][0-9]*`이고 선택지 수 이하인 표기만 통과시킨다. `01`, `+1`, 앞뒤에 공백이 있는 번호, 전각 숫자는 입력 오류이다. 채점(`ExamScoreCalculator`)은 저장된 값이 숫자가 아니어도 예외 없이 오답으로 처리한다 |
+| 3, 4, 5 | 알았다 | 변경하지 않았다 |
+| 6 `COMMON_SIZE` | 수정했는지 물었다 | 수정하지 않은 상태이다. 9.4의 4번 |
+| 7 없는 계정의 로그인 | 건너뛴다 | 변경하지 않았다 |
+| 8 시드를 건너뛰는 조건 | 그대로 둔다 | 변경하지 않았다 |
+| 9 SYSTEM 주체의 401 | 따로 이야기한다 | 변경하지 않았다. 9.4의 5번 |
+| 10 추출 상한의 오류 필드 | 그대로 둔다 | 변경하지 않았다 |
+| 11 405 | 프레임워크가 처리하면 삭제하고, 아니면 추가한다 | 추가했다. `GlobalExceptionHandler`에 모든 예외를 500으로 변환하는 처리(`Exception.class`)가 있어, 따로 처리하지 않으면 프레임워크의 기본 처리까지 가지 못하고 500이 된다(처리를 삭제하고 테스트로 확인했다). 전에는 404로 변환했고 이제 405(`COMMON_METHOD_NOT_ALLOWED`, `Allow` 헤더, `details.method`)이다 |
+| 12 검색어의 `%`, `_` | 구현한다 | `LikeUtil.contains`로 패턴을 생성하고 LIKE 13곳에 모두 `ESCAPE '\'`를 붙였다 |
+| 13 (1) 추출의 메모리 | 그대로 둔다 | 변경하지 않았다 |
+| 13 (2) 비밀번호 해시 | 조회에서 제외한다 | `UserMapper.selectById`, `selectList`에서 `PASSWORD_HASH`를 뺐다. 로그인에 쓰는 `selectByEmail`만 읽는다 |
+| 14 (1) `RoleService.delete` | 그대로 둔다 | 변경하지 않았다 |
+| 14 (2) `getContext`의 트랜잭션 | 제외한다 | 메서드의 `@Transactional`과 `AuthService` 클래스의 선언을 삭제했다. 클래스의 선언이 남으면 읽기/쓰기 트랜잭션이 열리기 때문이다. `login`과 `loadCurrentUser`는 메서드에 선언이 있다 |
+
+### 9.3 같은 일을 두 가지로 하는 곳(4절)
+
+- `toResponse`: `NoticeService`의 변환 메서드를 `private static`으로 변경했다.
+- `classMapper`: 질문이었다. 9.4의 6번이다.
+- 메서드의 위치: "private 메서드는 그것을 사용하는 public 메서드의 뒤에 둔다. 여럿이 사용하면 그 가운데 마지막 메서드의 뒤에 둔다"로 적고 Service 19개를 맞췄다. 위치만 옮긴 커밋을 따로 두었다.
+- 시계: 읽음 기록의 `CURRENT_TIMESTAMP`를 삭제하고 `PublishedNoticeService.markRead`가 시각을 넘긴다. SQL에 DB의 시계는 남지 않았다.
+- 추출의 페이지: `PageQuery.forExport(정렬 enum)`과 `forExport()`로 통일했다.
+- 중복 오류의 모양: 둘 다 두기로 했다. 변경하지 않았다.
+
+### 9.4 결정을 기다리는 것
+
+1. 권한 상수의 두 벌(2.4). 권한 상수를 `security` 한 곳에 모으면 `PermissionCatalog`가 문자열을 다시 적지 않아도 되어 두 벌은 없어진다. 다만 "권한 문자열은 모듈의 상수 클래스에 둔다"는 규칙과 어긋나므로 규칙을 "권한 상수는 `security`의 한 곳에 둔다"로 변경해야 한다. 규칙을 그대로 두려면 카탈로그가 모듈의 상수 클래스 18개를 참조해야 하는데, 그러면 `identity`가 모든 모듈에 의존해 순환이 된다.
+2. 이메일의 유일성(2.7). `UNIQUE (LOWER(EMAIL))`은 `USERS` 테이블의 함수 기반 유일 인덱스이다(PostgreSQL: `CREATE UNIQUE INDEX ... ON USERS (LOWER(EMAIL))`). H2는 함수 기반 인덱스를 지원하지 않는다(실행해 확인했다. 생성 컬럼에 `UNIQUE`를 거는 방식은 된다). 저장할 때 이메일을 소문자로 정규화하고 `UNIQUE (EMAIL)`을 그대로 쓰는 안이 더 단순하다.
+3. 시드(3절 1번). 예시 데이터로 보고 그대로 둔다. 남는 점은 권한과 기본 역할(없으면 계정을 생성할 수 없다)이 개발용 계정과 같은 스위치에 있다는 것이다.
+4. `COMMON_SIZE`의 문장(3절 6번). "{max}자 이하여야 합니다"가 목록의 개수 제한 다섯 곳(`DevSurveyCreateRequest`, `DevSurveyUpdateRequest`, `SurveyCreateRequest`, `SurveyUpdateRequest`의 `questions`, `UserRoleReplaceRequest.roleIds`)에도 쓰인다. 문장을 길이와 개수에 모두 맞게 변경하거나, 목록에는 다른 사유 코드를 쓰는 방법이 있다.
+5. SYSTEM 주체의 권한 오류(3절 9번). SYSTEM 주체로 `@RequirePermission` 메서드를 부르면 401이 된다. 지금 그런 호출 경로는 없다(`runAsSystem` 세 곳은 모두 `@RequireSystem` 메서드를 부른다). 403으로 변경하거나, 서버의 오류(500과 오류 로그)로 다루는 방법이 있다.
+6. `classMapper`(4절). 매퍼가 하나면 필드 이름을 `mapper`로 쓴다는 규칙에 대한 지적이고 대상은 basic-modern의 `ClassService`이다. 이 프로젝트의 `ClassService`는 매퍼가 여럿이라 해당하지 않는다.
+7. 이 결정들을 basic-modern에 반영할지는 정하지 않았다.
+
+### 9.5 달라진 동작
+
+- 판단을 묻는 호출은 묻는 사용자의 권한과 상관없이 답한다. 전에는 `class:read`나 `course:read`가 없는 사용자의 요청에서 판단을 묻다가 403이 될 수 있었다.
+- 검색어의 `%`, `_`, `\`는 그 문자로 찾는다. 전에는 `%`만 입력하면 모든 행이 조회되었다.
+- 객관식의 정답과 답안에 앞뒤 공백이 있으면 입력 오류이다. 전에는 공백을 제거하고 저장했다. 단답형과 서술형은 전과 같이 제거하고 저장한다.
+- 저장된 객관식 답안이 숫자가 아니면 제출이 실패하지 않고 그 문항이 오답이 된다.
+- 허용하지 않는 HTTP 메서드는 404가 아니라 405이다.
+- 생성할 때 등록 일시와 수정 일시가 정확히 같은 값이다. 읽음 기록의 시각은 DB가 아니라 애플리케이션의 시계이다.
+- `UserMapper.selectById`와 `selectList`가 반환하는 `UserEntity`의 `passwordHash`는 null이다.
+- API 문서에서 과정 등록 본문의 스키마 이름이 `CoursePublishRequest`에서 `CourseDevProjectPublishRequest`로 달라졌다. API 124개의 경로와 그 밖의 스키마는 같다.
+
+### 9.6 설계 문서에서 수정이 필요한 곳
+
+설계 문서는 수정하지 않았다.
+
+- API 정의서 1.4의 "Service 간 호출" 문장. 다른 모듈이 묻는 판단은 권한을 확인하지 않는 `{Entity}Checker`가 답한다.
+- API 정의서 1.3의 표. 405(`COMMON_METHOD_NOT_ALLOWED`)가 없다.
+
+### 9.7 확인한 것과 확인하지 못한 것
+
+- 전체 빌드: 테스트 1,453개, 실패 0, 건너뜀 0(반영 전 1,433개).
+- 실제 서버(H2): 기동, API 문서 조회, `scripts/smoke/smoke.py`의 확인 643개 통과, 실패 0. 수강 기간 만료 배치의 확인 10개는 스크립트가 한국 시각 0시부터 20시 50분까지만 확인할 수 있어 23시 41분의 실행에서는 건너뛰었다.
+- 검색으로 확인한 것: 엔티티의 필드 초기값 0줄, 권한 선언이 없는 Service 공개 메서드 0개, `security`에서 `identity`를 참조하는 곳 0, `ESCAPE`가 없는 LIKE 0, SQL의 DB 시계 0.
+- 메서드의 위치는 스크립트로 확인했다. 이름과 파라미터 수가 같아 스크립트가 구분하지 못한 32개는 직접 확인했다.
+- 초기값을 삭제한 모듈마다, 생성 유스케이스의 테스트에 확인을 먼저 넣고 초기값만 삭제했을 때 실패하는 것을 본 뒤 Service를 수정했다(작업자의 보고).
+- PostgreSQL에서는 실행하지 않았다. `ESCAPE '\'`와 새 SQL은 H2의 PostgreSQL 모드에서만 확인했다.
+- 개발, 차수, 학습, 설문, 수료 모듈은 여전히 리뷰하지 않았다. 이번에는 결정을 그 모듈들에 일관되게 적용했을 뿐이다.
