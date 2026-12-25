@@ -12,6 +12,7 @@
 - MyBatis(매퍼 인터페이스와 XML), H2 인메모리(PostgreSQL 모드), 운영 DB는 PostgreSQL
 - Spring Security(JWT 리소스 서버, 메서드 보안), Bean Validation, Jackson 3(`tools.jackson`), springdoc, Lombok
 - 기본키는 UUIDv7, 시각은 `Instant`(DB는 `TIMESTAMP WITH TIME ZONE`). 요청은 오프셋을 포함한 ISO 8601로 받고 응답은 UTC(`Z`)로 낸다. 서버는 JVM이나 Jackson의 시간대를 정하지 않는다
+- `UuidV7`은 같은 밀리초에 생성한 값도 생성한 순서대로 커지게 한다. 그래서 목록의 보조 정렬 `ID DESC`가 생성한 순서와 같다. 이 순서는 한 서버(JVM) 안에서만 보장한다.
 
 ## 명령
 
@@ -181,7 +182,7 @@ Service가 주입받는 것은 자기 모듈의 매퍼, 다른 모듈의 Service
 - E2E(`{Entity}E2ETest`, 모듈의 최상위 패키지): 인수 테스트이다. API를 호출해 DB까지 이어지는 주 정상 시나리오만 확인한다. 보안 필터는 켜고 DB는 H2를 쓴다. 공지와 과정의 E2E는 토큰 대신 `authentication(...)`으로 사용자를 요청에 넣는다. 사용자와 역할의 E2E는 기본 데이터를 켜고 실제 토큰으로 호출한다(로그인 API는 `AuthE2ETest`).
 - 매퍼(`{매퍼}Test`, `@MybatisTest`): 매퍼 자체의 기능, 곧 SQL이 거르고 정렬하고 변경하는 것을 확인한다. 변경되지 않는 값의 확인은 줄이되, SELECT에서 컬럼이 빠지면 오류 없이 값만 비므로 모든 필드를 확인하는 테스트를 매퍼마다 하나 둔다.
 - Service(`{Service}Test`): 단위 테스트의 중심이다. 유스케이스의 정상 흐름, 대안 흐름, 예외 흐름을 모두 확인하며 E2E가 확인하는 정상 흐름과 겹쳐도 된다. `@SpringJUnitConfig({ServiceTestConfig.class, ...})`로 권한 확인과 검증의 프록시만 띄우고 DB와 웹은 띄우지 않는다. 매퍼와 다른 모듈의 Service는 `@MockitoBean`으로 대체하고, 접근 판단(`NoticeAccessChecker`)은 실제 클래스를 사용한다. 그래서 권한이 없을 때의 403, 입력 오류의 400, 범위 밖의 404, 업무 규칙을 한 클래스에서 확인한다. 유스케이스마다 `@Nested`와 `@DisplayName`으로 묶는다. 차수는 `ClassServiceTest`가 같은 방식으로 확인한다.
-- 순수 단위: 스프링도 목도 필요 없는 로직(`SortValidatorTest`, `OrderedTest`, `PermissionCheckerTest`, `ErrorCodeTest`)이다.
+- 순수 단위: 스프링도 목도 필요 없는 로직(`SortValidatorTest`, `OrderedTest`, `PermissionCheckerTest`, `ErrorCodeTest`, `UuidV7Test`)이다.
 - 공통 동작: 모든 API에 걸친 것이다. 일시의 형식과 시간대 헤더(`TimeFormatTest`), 검증 실패와 권한 없음의 오류 응답(`ValidationErrorResponseTest`)은 특정 기능에 의존하지 않도록 테스트용 API를 두고 `common.web`에서 확인한다. 공지의 오류 응답과 API 문서는 Service를 `@MockitoBean`으로 대체하고 MockMvc로 확인한다(`NoticeErrorResponseTest`, `NoticeApiDocsTest`). 모든 모듈의 API 문서에 걸친 확인은 최상위 패키지의 `ApiDocsTest`가 전체 컨텍스트를 띄워서 한다(모든 API에 성공 응답이 있는지, 추출 API의 성공 응답이 csv 파일인지).
 - 테스트 클래스는 자기 기능만 확인한다. `PublishedNotice~Test`는 공지 관리(`Notice`)의 기능을 검증하지 않는다.
 - 테스트 메서드의 이름은 한글 문장으로 쓰고(`보관된_공지는_수정할_수_없다`), 본문은 단계 주석(`//1.`, `//2.`)으로 나눈다.
@@ -212,12 +213,11 @@ basic-modern에는 없고 이식하면서 새로 정한 것이다. 기준의 규
 - 문항의 유형(`QuestionType`, `SurveyQuestionType`)과 검사(`course.common.QuestionValidator`)는 과정 모듈에 둔다. 개발, 학습, 설문 모듈이 함께 사용한다.
 - 과정의 등록은 `CourseService.publish(source, request)`이다. 과정 등록 API(API 정의서 2장 ㉖)의 Controller는 개발 모듈에 있다.
 - 이식 작업의 설계와 결정 기록은 `porting-notes/`에 있다(`PORTING-GUIDE.md`, 모듈별 `decisions-*.md`, 진행 기록 `ORCHESTRATION.md`).
-- basic-modern의 파일 가운데 수정한 것은 다음과 같다. `CommonErrorCode`, `messages/common*.properties`, `ApiException`(`validation(List)`), `GlobalExceptionHandler`(파일 업로드의 오류), `JsonUtil`(`toList`), `UserContextUtil`, `AuthContextLoader`, `application.yml`, `NoticeApiDocsTest`(태그 확인), `NoticeController`(`update`의 성공 응답. basic-modern의 `PUT /notices/{noticeId}`는 문서에 성공 응답이 없다).
+- basic-modern의 파일 가운데 수정한 것은 다음과 같다. `CommonErrorCode`, `messages/common*.properties`, `ApiException`(`validation(List)`), `GlobalExceptionHandler`(파일 업로드의 오류), `JsonUtil`(`toList`), `UserContextUtil`, `AuthContextLoader`, `application.yml`, `NoticeApiDocsTest`(태그 확인).
 
 ## 아직 구현하지 않은 것
 
 - 개발, 차수, 학습, 설문, 수료 모듈의 코드는 리뷰하지 않았다. `CODE-REVIEW.md`의 대상은 공지, 공통, 보안, 과정, 사용자와 역할이다.
-- `NoticeE2ETest.공지를_작성하고_수정하고_게시하고_보관한다`가 가끔 실패한다(이력의 순서를 확인하는 89행). 이어진 두 변경의 이력이 같은 밀리초에 저장되면 `CREATED_AT`이 같아 `ID`로 순서가 정해지는데, `UuidV7.next()`는 같은 밀리초 안에서 순서가 무작위이다(`CODE-REVIEW.md` 3절의 3번). Windows에서는 `Instant.now()`의 값이 약 1ms마다 변해 잘 드러난다. basic-modern과 같은 코드이다. basic-modern의 사본에서 이 테스트만 300회 반복하니 23회 실패했고, `UuidV7`이 같은 밀리초 안에서도 생성한 순서대로 커지게 한 사본에서는 300회 모두 통과했다. 모든 엔티티의 ID에 영향을 주는 변경이라 수정하지 않았다.
 - 파일 형식은 csv만 지원한다(xlsx 없음). 감사 로그, 권한 캐시 무효화, 사용자 역할의 변경 이력 추출은 API 정의서에 있으나 구현하지 않았다.
 - PostgreSQL에서는 실행해 보지 않았다. 새 SQL은 H2의 PostgreSQL 모드에서만 확인했다.
 - 모든 공개 메서드에 권한 선언이 있는지 검사하는 수단(ArchUnit 등)이 없다. grep으로만 확인했다.

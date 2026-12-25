@@ -1,0 +1,165 @@
+[
+ {
+  "summary": "UuidV7(작업 트리, sha256 24f0da56...)이 틀렸다고 가정하고 7개 항목을 확인했으나 정확성(비트 구성, 단조 증가, 동시성, H2 정렬, 원래 문제의 해소)에서 틀린 곳은 찾지 못했다. 찾은 것은 minor 3건과 question 1건이다. (1) `RANDOM.nextLong()`이 SecureRandom을 두 번 불러 호출당 시간이 수정 전의 약 2배이다. (2) `UuidV7Test`는 순번 소진과 시계 후퇴 분기를 확인하지 않는다. (3) 시계가 뒤로 간 뒤 과거 시각을 재사용하는 기간에 상한이 없고 Javadoc에 그 설명이 없다. (4) basic-modern의 CLAUDE.md에는 이 변경이 반영되어 있지 않다.\n\n확인 방법은 다음과 같다. 실제 소스에서 시계와 난수만 주입 가능하게 치환한 모델로 약 2억 7천만 호출(상태 전수 286,720건 포함)을 독립 명세와 비교해 실패 0건이었다. 실제 클래스 파일은 리플렉션으로 분기를 강제하고 1~32스레드로 실행했다. H2 2.5.252(프로젝트와 같은 URL 옵션)에 300,000행을 무작위 순서로 넣어 `ORDER BY ID`와 `ORDER BY CREATED_AT DESC, ID DESC`를 비교했다. 두 프로젝트의 호출 지점, 매퍼 XML의 INSERT와 ORDER BY를 읽었다.\n\nPostgreSQL은 실행하지 못해 소스 근거로만 판단했다. 수정 후 E2E 300회 반복은 직접 실행하지 않고 메인 세션의 로그만 읽었다. 측정하는 동안 메인 세션의 gradle 테스트가 같은 PC에서 실행 중이어서 절대값은 흔들린다.\n\n표와 상세 근거는 C:\\Users\\wharu\\AppData\\Local\\Temp\\claude\\s\\873004704476\\scratchpad\\peek\\verify-uuid\\report.md 에 있다. 두 프로젝트와 설계 문서의 파일은 수정하지 않았고 gradle도 실행하지 않았다.",
+  "checked": [
+   "1. 비트 구성: `msb = (millis << 16) | 0x7000 | sequence`, `lsb = (nextLong & 0x3FFF...) | 0x8000...`은 시각 48, 버전 7, 순번 12, 변형 2(10), 무작위 62비트이다. 실제 클래스의 첫 값 `01a2ac73-7e26-7172-a5ef-...`에서 14번째 문자 7, 19번째 문자 a, `version()==7`, `variant()==2`를 확인했다. Javadoc의 비트 설명과 주석 3개는 코드와 맞다.",
+   "1. 순번이 버전 비트를 침범하는 경로: 없다. 순번의 출처는 `nextInt(0x800)`(0~2047), `lastSequence + 1`(조건 `< 0x0FFF`), `0`뿐이다. 리플렉션으로 상태를 (t, 0xFFE)로 두고 실제 클래스를 세 번 호출하니 `...-7fff-...`, `(t+1)-7000-...`, `(t+1)-7001-...`이었다. 새 밀리초의 시작 순번은 200,000회 강제해 최소 0, 최대 2047이었다.",
+   "2. 단조 증가(시각 주입 모델): 상태 전수(lastSequence 0~4095 × 시계 차이 7종 × 시작 순번 5종, 286,720호출), 초기 상태 (0,0), 시계 고정과 k회마다 진행(k 13종, 126,000,000호출), 무작위 시계 28개 구성(전진, 후퇴, 1년 후퇴, 1시간 전진, 128,000,000호출), 상한 확인(20,000,000호출) 모두 실패 0건이다. 분기별 실행은 새 밀리초 1,367만, 같은 밀리초 또는 후퇴 1억 8,058만, 순번 소진 30,908회(D2 제외)이다.",
+   "2. 앞섬의 상한: 시계가 뒤로 가지 않으면 `앞선 ms × 2049 ≤ 시계와 맞은 뒤의 호출 수`가 2,000만 호출에서 유지되었다(최대 비율 0.9995). 50,000개를 한꺼번에 생성해도 최대 약 24ms이다.",
+   "3. 잠금: `lastMillis`, `lastSequence`를 읽고 쓰는 곳은 `synchronized static next()` 안뿐이다(파일 45줄 전체 확인). 잠금 순서는 `UuidV7.class` → SecureRandom 내부 한 방향이라 교착 경로가 없다.",
+   "3. 다중 스레드(실제 클래스, 1/2/4/8/16/32스레드, 합 4,000,000개씩): 앞 64비트 중복 0, 스레드 안에서 줄어든 값 0. 수정 전 구현은 같은 실험에서 중복 86만~133만이었다. 한 스레드 2,000,000개 × 5회에서 정렬 어긋남, 중복, 버전 오류 모두 0이다.",
+   "3. SecureRandom을 잠금 안에서 부르는 비용: 잠금 자체의 비용은 측정되지 않았다(잠금 + `nextBytes(8)` 1회는 283~292ns로 수정 전 277~282ns와 같다). 8스레드에서도 451~454ns 대 470~475ns이다. 수정 전 구현도 2스레드부터 처리량이 3,465 → 2,040개/ms로 떨어져, DRBG 내부에서 이미 직렬화되어 있었다.",
+   "4. H2 정렬: 300,000행(서로 다른 `Instant.now()` 278개)을 무작위 순서로 넣고 `ORDER BY ID`, `ORDER BY ID DESC`, `WHERE NOTICE_ID = ? ORDER BY CREATED_AT DESC, ID DESC`, 오름차순, 기본키가 있는 표와 없는 표, `LIMIT 500 OFFSET k` 40쪽 모두 어긋난 행 0이다. 수정 전 구현은 같은 쿼리에서 299,609~299,820행이 어긋났다.",
+   "4. H2의 UUID 비교는 부호 없는 비교이다. 경계값 8개로 `00 < 7f < 80 < ff`(앞, 뒤 64비트 모두)를 확인했고 소스 `ValueUuid.compareTypeSafe`도 `Long.compareUnsigned(high)` 다음 `Long.compareUnsigned(low)`이다.",
+   "4. PostgreSQL(실행하지 못함, 근거만): `uuid.c`(REL_17_STABLE)의 `uuid_internal_cmp`는 `memcmp(arg1->data, arg2->data, UUID_LEN)`이다. pgjdbc 42.7.14 `PgPreparedStatement.setUuid`는 `Oid.UUID`로 msb, lsb를 빅엔디언으로 쓴다. 두 스키마의 `NOTICE_HISTORY.ID`는 `UUID`이다. (시각, 순번)의 순서와 같다고 판단한다.",
+   "5. 원래 문제: `NoticeHistoryEntity`는 `id`(16행)가 `createdAt`(34행)보다 먼저 초기화되고, 이력 엔티티는 `mapper.update`(행 잠금) 뒤에 `insertHistory`(278~285행)에서 생성한다. 한 JVM에서는 ID가 커지는 순서와 `CREATED_AT`이 줄지 않는 순서가 같으므로 `CREATED_AT DESC, ID DESC`가 생성 순서의 역순이 된다. 메인 세션의 로그는 수정 전 303개 중 23개 실패(`repro-basic-1.log`), 수정 후 두 번의 300회 반복은 `BUILD SUCCESSFUL`에 FAILED 0건(`repro-basic-2.log`, `repro-basic-fixed.log`)이다.",
+   "5. `UuidV7.next()` 호출 지점: basic-modern 6곳(엔티티 필드 초기값 5, `PublishedNoticeService` 84행), 새 프로젝트 37곳(엔티티 필드 초기값 35, `PublishedNoticeService` 84행, `SubmissionFileStorage.createPath` 60행). 두 프로젝트의 main에 `randomUUID`, `gen_random_uuid` 같은 다른 ID 생성은 없다.",
+   "5. 새 프로젝트 매퍼 XML의 INSERT 39개 가운데 ID 컬럼이 있는 36개는 모두 `#{id}`로 받는다. DB가 시각을 생성하는 곳은 `PublishedNoticeMapper.insertRead`의 `READ_AT = CURRENT_TIMESTAMP` 하나이고(두 프로젝트 같음) `NOTICE_READ`는 정렬해 읽지 않는다.",
+   "5. 새 프로젝트에서 ID를 보조 정렬로 쓰는 곳은 grep으로 26곳을 찾았다(`, X.ID DESC` 11, `CREATED_AT DESC, ID DESC` 1, `APPLIED_AT DESC, ID DESC` 4, `SORT_ORDER, ID` 4, 그 밖 6). 순서를 어긋나게 하는 경로는 찾지 못했다. `SubmissionService.resubmit`(241행)은 이력 엔티티를 수정 전에 생성하지만 정렬이 `VERSION_NO DESC, ID DESC`이고 이력마다 `VERSION_NO`가 달라 영향이 없다.",
+   "6. 생성기가 시계보다 앞서는 정도(실제 클래스): 한 스레드 6,000,000개 연속에서 최대 1ms, 4/8스레드에서 0. 50,000개씩 40회에서 끝났을 때 앞섬 0ms, 가장 오래 걸린 회차 29ms. 이 PC의 생성 속도(1,245~1,785개/ms)가 순번 용량(밀리초당 2,049~4,096개)보다 낮다.",
+   "6. 추출(50,000건)은 `ClassExportEntity`, `LessonProgressExportEntity`, `UserExportEntity`, `UserRoleExportEntity`, `ExamAnswerExportEntity`로 읽고 이 클래스들에는 `UuidV7.next()`가 없다. 추출에서는 행마다 `next()`가 불리지 않는다.",
+   "6. 예측 가능성: UuidV7을 토큰이나 비밀 값으로 쓰는 곳은 두 프로젝트에 없다. `JwtService`, `AuthService`는 UuidV7을 쓰지 않고, 제출 파일 경로는 정적 자원으로 제공하는 설정이 없으며 뒤 62비트는 무작위이다. ID에서 시각을 꺼내 쓰는 코드(`getMostSignificantBits`, `timestamp()`)도 main에 없다.",
+   "6. 가상 스레드, devtools: 두 프로젝트의 `application.yml`과 `build.gradle`에 가상 스레드 설정과 devtools가 없다.",
+   "7. 동일성: 두 프로젝트의 `UuidV7.java`는 1,658바이트, sha256 `24f0da560fe471eeaa2573b276a252f618ca89f693aea48580dfc8ea771c2d36`로 같다(LF 45줄, CRLF 0, BOM 없음). `UuidV7Test.java`도 2,202바이트로 같다. 검증을 마친 뒤 다시 읽어 시험한 사본과도 같았다.",
+   "작업 뒤 두 프로젝트의 `git status --short`는 시작할 때와 같다."
+  ],
+  "findings": [
+   {
+    "severity": "minor",
+    "where": "두 프로젝트의 src/main/java/com/example/lms/common/util/UuidV7.java 42행 (`RANDOM.nextLong()`)",
+    "problem": "호출당 시간이 수정 전의 약 2배이다. 원인은 잠금이 아니라 `nextLong()`이다. `java.util.Random.nextLong()`은 `next(32)`를 두 번 부르고, SecureRandom은 그때마다 `nextBytes(4)`를 하므로 DRBG를 두 번 거친다. 수정 전에는 `nextBytes(10)` 한 번이었다. 메인 세션이 적은 '호출당 약 260ns'는 최종 파일에서는 재현되지 않았다. ID를 요청당 몇 개 생성하는 용도에서는 체감할 차이가 아니다.",
+    "evidence": "bench/Bench.java, 한 프로세스에서 번갈아 2,000,000개씩 3회. 1스레드: 수정 전 277~282ns, 현재 563~568ns, 잠금 + `nextBytes(8)` 1회 283~292ns. 8스레드(벽시계): 470~475 / 807~815 / 451~454ns. 실제 클래스 파일(RealCheck.java)은 616~646ns, HEAD의 구현은 310~402ns. SecureRandom 알고리즘은 DRBG(Windows).",
+    "suggestion": "뒤 64비트를 `byte[8]`에 `nextBytes` 한 번으로 받아 long으로 조립하면 수정 전과 같은 속도가 된다. 반영한다면 두 프로젝트의 파일을 함께 수정해야 한다."
+   },
+   {
+    "severity": "minor",
+    "where": "두 프로젝트의 src/test/java/com/example/lms/common/util/UuidV7Test.java",
+    "problem": "순번 소진 분기(`millis = lastMillis + 1; sequence = 0`)와 시계가 뒤로 간 경우를 확인하는 테스트가 없다. 시계를 주입할 수 없어 10,000개를 연달아 생성하는 방식으로는 이 분기에 닿는지가 PC의 속도에 달려 있다. 이 분기를 잘못 수정해도 테스트가 통과할 수 있다.",
+    "evidence": "RealCheck.java에서 테스트와 같은 모양(10,000개 연속)을 200회 실행했을 때 순번 소진 분기에 닿은 회차는 0/200이었다(이 PC는 약 1,600~1,780개/ms이고 분기에 닿으려면 한 밀리초에 2,049개 이상이 필요하다). 2,000,000개 연속에서도 2~6회뿐이었다. 두 분기 자체는 이번에 모델(순번 소진 30,908회, 후퇴 포함 실패 0)과 리플렉션으로 맞음을 확인했다.",
+    "suggestion": "시각을 인자로 받는 package-private 메서드를 두고 `next()`가 그것을 부르게 하면 같은 시각 4,097회와 이전 시각 입력으로 두 분기를 결정적으로 확인할 수 있다. 구조 변경이므로 방향을 정한 뒤 반영한다."
+   },
+   {
+    "severity": "minor",
+    "where": "두 프로젝트의 UuidV7.java 29~32행과 클래스 Javadoc",
+    "problem": "시계가 뒤로 가면 직전 시각을 계속 쓰는데 그 기간에 상한이 없다. 시계가 크게 앞으로 갔다가 바로잡히면 실제 시계가 따라올 때까지(4,096개마다 1ms씩만 전진) ID의 시각이 미래에 머문다. 그 사이 JVM을 다시 시작하면 새 ID가 이전 ID보다 작아진다. Javadoc은 앞 48비트를 '생성한 시각'이라고만 적어, 순번 소진과 시계 후퇴 때 실제 시각보다 뒤일 수 있다는 설명이 없다. RFC 9562가 허용하는 방식이고 현재 코드에 미치는 영향은 없다.",
+    "evidence": "ModelCheck.java의 D 구성에서 시계를 1년 뒤로 돌리면 생성기가 이전 시각에 머물렀다(maxAhead 1.7조 ms까지, 단조 증가 실패는 0). 두 프로젝트의 main에 ID에서 시각을 꺼내는 코드(`getMostSignificantBits`, `timestamp()`)가 없음을 grep으로 확인했다. 정렬의 첫 기준은 `CREATED_AT` 등 별도 컬럼이다.",
+    "suggestion": "Javadoc에 '시계가 뒤로 가거나 한 밀리초의 순번을 다 쓰면 앞 48비트는 실제 시각보다 뒤의 값이다'를 한 문장 추가하는 정도면 충분하다."
+   },
+   {
+    "severity": "question",
+    "where": "D:\\50_dev\\52_repos_npb\\261215_example\\lms-api-basic\\CLAUDE.md 14행, '테스트'의 순수 단위 항목",
+    "problem": "새 프로젝트의 CLAUDE.md에는 UuidV7의 새 성질(15행)과 `UuidV7Test`(185행)가 적혀 있는데 basic-modern의 CLAUDE.md에는 없다. 코드는 두 프로젝트가 같지만 문서는 한쪽만 반영되어 있다. 의도한 차이인지 확인이 필요하다.",
+    "evidence": "`grep -n \"UuidV7\\|UUIDv7\"` 결과: basic-modern CLAUDE.md는 14행('기본키는 UUIDv7') 하나뿐이고, 새 프로젝트 CLAUDE.md는 14, 15, 185행이다. `git status`에서 basic-modern의 CLAUDE.md는 변경되지 않았다.",
+    "suggestion": "basic-modern에도 같은 두 줄을 넣을지 사용자에게 확인한다."
+   }
+  ],
+  "unverified": [
+   "PostgreSQL에서의 실제 정렬: 이 PC에 PostgreSQL과 docker가 없어 실행하지 못했다. PostgreSQL 소스(`uuid_internal_cmp`의 memcmp)와 pgjdbc 소스(`setUuid`)로만 판단했다.",
+   "수정 후 `NoticeE2ETest` 300회 반복은 직접 실행하지 않았다. 메인 세션의 로그(`logs/repro-basic-2.log`, `logs/repro-basic-fixed.log`)에서 `BUILD SUCCESSFUL`과 FAILED 0건만 읽었다.",
+   "`UuidV7Test` 자체는 JUnit으로 실행하지 않았다. 같은 내용을 하니스로 확인했다.",
+   "Linux(기본 NativePRNG)에서의 속도와 SecureRandom의 시드 대기는 측정하지 못했다. 측정은 Windows의 DRBG에서만 했다. 더 빠른 환경에서 생성 속도가 4,096개/ms를 넘으면 연속 생성 중에 생성기의 시각이 앞서는 폭이 커질 수 있으나, 상한(n개에 n/2049 ms)은 모델로 확인했다.",
+   "측정하는 동안 메인 세션의 gradle 테스트가 같은 PC에서 실행 중이어서 호출당 시간과 처리량의 절대값은 흔들린다. 구현끼리의 비교(약 2배)는 한 프로세스에서 번갈아 측정했다.",
+   "RFC 9562 원문은 다시 읽지 않았다. 메인 세션이 확인한 사실을 전제로 했다.",
+   "서버가 둘 이상일 때의 순서는 확인하지 않았다(Javadoc이 보장하지 않는다고 적은 범위이다).",
+   "새 프로젝트의 `new ...Entity()` 54곳을 모두 따라가지는 않았다. 이력(공지, 제출물)과 ID 정렬 쿼리, 정렬이나 비동기 코드(`sorted`, `@Async`, `parallelStream`)의 유무만 확인했다. 엔티티를 생성한 순서와 저장하는 순서가 다른 곳이 더 있는지는 확정하지 못했다.",
+   "목록 조회의 페이지 크기 상한은 확인하지 않았다. 테이블 엔티티를 반환하는 목록 조회가 한 번에 읽는 행 수의 상한은 모른다."
+  ]
+ },
+ {
+  "summary": "변경 범위는 승인된 것과 정확히 같고(basic-modern 4개 파일, 그 밖의 줄 없음, 모두 LF, 두 프로젝트의 UuidV7.java, UuidV7Test.java, NoticeController.java는 sha256이 같다), 올바른 구현에서 UuidV7Test는 실패하지 않는다(새 JVM 300회, 한 JVM 500회 반복, 잡음 스레드 4개와 12개에서 모두 실패 0). 규칙 위반과 쓰지 않는 표현도 없다. 반박되는 것은 하나이다. UuidV7Test는 수정 전 구현(40/40), synchronized 제거(80/80), 변형 비트 오류(120/120)는 확실히 잡지만, 순번 소진 분기와 시계 역행 분기의 결함은 잡지 못한다(MAX_SEQUENCE=0xFFFF 2/80, 시각을 올리지 않음 1/80, 시계 역행 미처리 0/80, 경계 하나 차이 0/80). 테스트가 순번 소진에 이르지 못하기 때문이다(새 JVM에서 10,000개 생성에 약 75ms, 한 밀리초에 최대 1,097개. 소진에는 2,049개 이상이 필요하다). 시계를 가짜로 바꾼 사본에서는 올바른 구현이 순번 소진, 5초 역행, 흔들림을 모두 통과하므로 구현 자체는 맞다. 그 밖에 NoticeApiDocsTest의 새 테스트는 지금 문서에서는 타당하나 기능 확인보다 규칙 검사에 가깝고, basic-modern의 CLAUDE.md에는 틀린 문장은 없고 빠진 것이 세 곳(14행, 160~162행, 173행)이며, 새 프로젝트의 CODE-REVIEW.md 166행과 porting-notes 두 곳에 낡은 문장이 남아 있다. 테스트 목록 표에는 새 테스트 넷이 들어갈 자리가 없다(같은 종류의 기존 테스트도 표에 없다). 측정하는 동안 메인 세션의 전체 테스트가 같은 PC에서 실행 중이었다. 표와 근거는 C:\\Users\\wharu\\AppData\\Local\\Temp\\claude\\s\\873004704476\\scratchpad\\peek\\verify-scope\\report.md 에 있다(원자료는 같은 폴더의 results-mutants.txt, results-orig.txt).",
+  "checked": [
+   "변경 범위(basic-modern): git status --short --untracked-files=all에 UuidV7.java(M), NoticeController.java(M), NoticeApiDocsTest.java(M), UuidV7Test.java(??) 네 개뿐이다. git diff --stat은 +28/-10, +1, +24이고 그 밖의 줄은 없다. git diff --check 통과",
+   "변경 범위(새 프로젝트): git status에 CLAUDE.md(M), CODE-REVIEW.md(M), UuidV7.java(M), UuidV7Test.java(??)가 있다. 그 밖의 파일은 없다",
+   "줄 끝(파이썬으로 바이트 확인): basic-modern의 네 파일과 새 프로젝트의 UuidV7.java, UuidV7Test.java 모두 CRLF 0, CR 0, BOM 없음, 마지막 줄바꿈 있음",
+   "두 프로젝트의 파일 비교(sha256): UuidV7.java, UuidV7Test.java, NoticeController.java 모두 같다",
+   "변이 a(수정 전 구현): 40/40 잡힘(T2 40, T3 40)",
+   "변이 b(synchronized 제거): junit 순서 40/40, T3 단독 40/40 잡힘",
+   "변이 c(MAX_SEQUENCE=0xFFFF): junit 순서 2/40, T2 단독 0/40. 거의 잡히지 않는다",
+   "변이 d(순번 소진 시 시각을 올리지 않음): junit 순서 1/40, T2 단독 0/40. 거의 잡히지 않는다",
+   "변이 e(시계 역행을 처리하지 않고 현재 시각을 사용): 0/40, 0/40. 잡히지 않는다",
+   "변이 f(시작 순번을 0x1000 미만 전체로): 0/40. 잡히지 않으나 가짜 시계 하니스에서 순서와 유일성이 유지되므로 결함이 아니다",
+   "변이 g(변형 비트 제거, 마스크 0x7FFF…, 0xC000…) 세 가지: 각각 40/40 T1이 잡음",
+   "추가 변이: 버전 0x4000은 40/40(T1), millis >= lastMillis는 40/40(T2, T3), lastSequence <= MAX_SEQUENCE는 0/80, 뒤 62비트를 0으로는 0/40, 시작 순번을 항상 0으로는 0/40",
+   "가짜 시계 하니스(System.currentTimeMillis()만 치환한 사본): 올바른 구현은 시계 정지 10,000개(시각이 2ms 앞서감), 5초 역행, 진행, 1ms 흔들림 모두 통과. c, d, e, l은 첫 시나리오에서 실패",
+   "T2와 같은 확인을 개수만 늘린 경우: 100,000개에서 c 1/20, d 2/20, e 3/20, l 0/20. 1,000,000개에서 c 18/20, d 20/20, e 18/20, l 18/20. 개수를 늘려도 확실하지 않다",
+   "오탐: 올바른 구현으로 새 JVM 300회 실패 0, 한 JVM 500회 반복 실패 0, 잡음 스레드 4개에서 100회와 12개에서 50회 실패 0",
+   "오탐 조건: build.gradle에 병렬 설정이 없고 junit-platform.properties가 없다. 시간에 대한 단언이 없다. try-with-resources의 ExecutorService는 Java 25에서 종료를 기다린다",
+   "NoticeApiDocsTest의 판정 코드를 합성 문서로 실행: 400뿐, default뿐, 302뿐은 실패로 판정. 2XX는 통과. 경로 수준 parameters, servers, summary, $ref는 ClassCastException, 경로 수준 확장 객체와 responses 없는 operation은 NullPointerException",
+   "프로젝트의 customizer 셋(CommonErrorResponsesCustomizer, CommonRequestHeadersCustomizer, SortOptionsOperationCustomizer)은 operation만 변경하고 경로 수준 키를 넣지 않는다(코드로 확인)",
+   "basic-modern의 Controller는 NoticeController, PublishedNoticeController 둘뿐이고 테스트 설정이 둘 다 가져오므로 지금은 '모든 API'가 맞다",
+   "규칙 준수: 테스트 이름 네 개가 한글 문장, 단계 주석은 //1. 모양, 추가된 줄에 쓰지 않는 표현(노출, 보내다, 거부, 초안, 고치다, 바꾸다, 만들다, 지우다, 돌려준다)이 없다(두 프로젝트 모두 grep). UuidV7.java의 주석은 Javadoc 2문단과 분기마다 1줄로, 불필요한 것은 없다고 판단했다",
+   "basic-modern CLAUDE.md: 이번 변경으로 틀려진 문장은 없다. 빠진 곳은 14행(UuidV7의 순서 보장), 160~162행(성공 응답 규칙), 173행(순수 단위 목록의 UuidV7Test)이다",
+   "설계 문서: 03. 엔티티 정의서.md 6행, 04. API 정의서.md 13행, 1151행, 1478행(㉖의 응답 NoticeResponse), 1511행(㉙의 정렬) 모두 수정이 필요하지 않다",
+   "새 프로젝트 CLAUDE.md의 변경 네 곳(15행, 185행, 216행, 간헐 실패 항목 삭제)은 이번 변경과 맞다",
+   "테스트 목록 표: 표는 셋(Published Notice, Notice, 공통)이고 SortValidatorTest, OrderedTest, ErrorCodeTest, NoticeApiDocsTest, ClassServiceTest, ClassMapperTest의 테스트는 하나도 실려 있지 않다. 순수 단위로는 PermissionCheckerTest만 공통 표에 있다"
+  ],
+  "findings": [
+   {
+    "severity": "risk",
+    "where": "두 프로젝트의 src/test/java/com/example/lms/common/util/UuidV7Test.java (대상: UuidV7.java 29~36행)",
+    "problem": "순번 소진 분기(33~36행)와 시계 역행 처리(29~32행의 조건)가 테스트되지 않는다. 이 분기를 틀리게 만든 변이 넷이 거의 모두 통과한다. 테스트가 통과해도 '순번을 다 쓰면 다음 밀리초로 넘어간다'와 '시계가 뒤로 가도 커진다'는 확인된 것이 아니다. 구현 자체는 가짜 시계 하니스에서 맞는 것으로 확인했으므로 결함이 아니라 테스트의 공백이다.",
+    "evidence": "새 JVM 40회씩(results-mutants.txt): MAX_SEQUENCE=0xFFFF는 junit 순서 2/40, T2 단독 0/40. 시각을 올리지 않는 변이는 1/40, 0/40. millis != lastMillis 변이는 0/40, 0/40. lastSequence <= MAX_SEQUENCE는 0/40, 0/40. 같은 변이들이 가짜 시계 사본(sim-src/.../SimHarness.java)에서는 첫 시나리오에서 실패하고 올바른 구현은 네 시나리오 모두 통과한다. 원인은 BigRunner로 확인했다: 새 JVM에서 10,000개 생성에 약 75ms, 한 밀리초 최대 1,097개, 20회 가운데 순번 소진 0회(소진에는 2,049~4,096개 필요). 1,000,000개로 늘려도 18~20/20이다.",
+    "suggestion": "결정적으로 확인하려면 시각을 인자로 받는 package-private 메서드를 두고 next()가 System.currentTimeMillis()를 넘기게 한 뒤, 같은 시각으로 10,000개를 생성하는 테스트와 더 이른 시각을 넘기는 테스트를 추가한다. 상태가 static이므로 테스트는 현재 시각 이하만 넘겨야 한다(미래 시각을 넘기면 그 JVM의 이후 ID가 그 시각에 묶인다). 구조 변경이라 사용자와 방향을 먼저 정해야 한다. 그대로 둔다면 이 두 분기는 테스트로 확인되지 않는다는 것을 기록해 둔다."
+   },
+   {
+    "severity": "question",
+    "where": "D:\\50_dev\\52_repos_npb\\261215_example\\lms-api-basic\\src\\test\\java\\com\\example\\lms\\notice\\rest\\NoticeApiDocsTest.java 125~142행, CLAUDE.md 165행",
+    "problem": "API_문서의_모든_API에_성공_응답이_포함된다는 기능 확인과 규칙 검사의 경계에 있고 규칙 검사에 더 가깝다. 같은 파일의 기존 셋은 프로젝트의 코드(customizer 셋)가 문서에 넣은 결과를 확인하는데, 새 테스트가 확인하는 성공 응답은 프로젝트의 코드가 넣는 것이 아니다. 실패하는 원인은 '오류 @ApiResponse를 적은 메서드에 성공 @ApiResponse 한 줄을 빠뜨렸다'뿐이어서, CLAUDE.md가 테스트하지 않겠다고 한 '애너테이션이 붙어 있는지 같은 규칙 준수'와 원인이 같다. 다만 애너테이션의 유무가 아니라 결과(문서)를 확인하고, 기존 테스트에도 post.responses['201']의 존재(120행)를 확인한 선례가 있으며, 실제 결함을 잡았다.",
+    "evidence": "NoticeApiDocsTest.java 53~123행의 기존 셋과 CommonErrorResponsesCustomizer, CommonRequestHeadersCustomizer, SortOptionsOperationCustomizer의 대응을 코드로 확인했다. CLAUDE.md 165행 '테스트는 기능을 확인한다. 애너테이션이 붙어 있는지 같은 규칙 준수와 스프링, Jackson의 기본 동작 … 은 테스트하지 않는다'.",
+    "suggestion": "남길지는 사용자가 정한다. 남긴다면 CLAUDE.md 'API 문서' 절에 규칙(오류를 @ApiResponse로 적으면 성공 응답도 적는다)과 이 테스트가 그것을 확인한다는 문장을 넣어 165행과의 관계를 분명히 한다."
+   },
+   {
+    "severity": "minor",
+    "where": "D:\\50_dev\\52_repos_npb\\261215_example\\lms-api-basic\\CLAUDE.md 14행, 160~162행, 173행",
+    "problem": "이번 변경으로 틀려진 문장은 없으나 빠진 것이 세 곳이다. 14행에 UuidV7이 같은 밀리초에 생성한 값도 생성한 순서대로 커지고 한 JVM 안에서만 보장한다는 것이 없다. 'API 문서' 절(160~162행)에 오류를 @ApiResponse로 적는 메서드에는 성공 응답도 적는다는 규칙이 없다. 173행의 순수 단위 목록에 UuidV7Test가 없다. 174행은 틀리지 않다.",
+    "evidence": "grep -n으로 줄 번호를 확인했다. 새 프로젝트의 CLAUDE.md에는 대응하는 문장이 15행, 173행, 185행에 있다.",
+    "suggestion": "사용자의 승인을 받아 새 프로젝트 CLAUDE.md의 15행, 173행에 해당하는 문장을 넣고 173행에 UuidV7Test를 추가한다."
+   },
+   {
+    "severity": "minor",
+    "where": "D:\\50_dev\\52_repos_npb\\261215_example\\basic-modern-onetime-peek의 CODE-REVIEW.md 166행과 125행, porting-notes/cookbook.md 1100행, porting-notes/W1-NOTES.md 43행",
+    "problem": "낡은 문장이 남았다. CODE-REVIEW.md 166행 'basic-modern(lms-api-basic)과 lms-api-v2는 수정하지 않았다(git status가 비어 있다)'는 같은 문서 125행의 'basic-modern에도 반영'과 어긋난다. 125행의 위치 칸 common/util/UuidV7.java:14-26은 수정 전의 줄 번호이다. cookbook.md 1100행 '나머지는 난수이다 … 같은 밀리초에 생성한 두 ID의 순서는 생성 순서와 같다고 볼 수 없다'와 W1-NOTES.md 43행은 수정 전의 설명이다.",
+    "evidence": "grep -n -E 'UuidV7|같은 밀리초|basic-modern'으로 확인했다. basic-modern의 git status에는 지금 변경 넷이 있다.",
+    "suggestion": "CODE-REVIEW.md 166행에 리뷰 뒤에 사용자의 승인으로 두 곳을 수정했다는 것을 덧붙이고, cookbook.md 1100행을 지금의 구현에 맞게 수정한다. W1-NOTES.md는 작업 당시의 기록이므로 그대로 두어도 된다."
+   },
+   {
+    "severity": "minor",
+    "where": "NoticeApiDocsTest.java 131~139행",
+    "problem": "문서의 경로 항목에 HTTP 메서드가 아닌 키가 생기면 '성공 응답이 없는 API'가 아니라 ClassCastException이나 NullPointerException으로 실패해 원인을 알기 어렵다. 조용히 통과하지는 않는다. 지금의 customizer 셋은 그런 키를 넣지 않으므로 영향이 없다. 응답이 default뿐인 API는 성공 응답이 없는 것으로 판정되는데, 상태 코드를 항상 적는 이 프로젝트의 관례에서는 타당하다.",
+    "evidence": "판정 코드를 그대로 옮긴 docs-src/DocsCheck.java를 json-path 3.0.0으로 실행했다. 경로 수준 parameters는 'JSONArray cannot be cast to class java.util.Map', summary와 $ref는 'String cannot be cast to class java.util.Map', 확장 객체는 NullPointerException, default뿐과 302뿐은 실패 판정, 2XX는 통과.",
+    "suggestion": "지금은 수정하지 않아도 된다. 경로 수준 키를 넣는 customizer를 추가하게 되면 그때 HTTP 메서드인 키만 확인하게 한다."
+   },
+   {
+    "severity": "minor",
+    "where": "UuidV7Test.java 18~28행(T1)",
+    "problem": "뒤 62비트를 무작위가 아닌 0으로 만든 변이가 통과한다(0/40). 한 JVM 안에서는 앞 64비트만으로 유일하므로 드러나지 않지만, 서버가 둘 이상이거나 재시작한 뒤에는 유일성이 시작 순번 11비트에만 기대게 된다.",
+    "evidence": "변이 i: 새 JVM 40회 가운데 실패 0(results-mutants.txt).",
+    "suggestion": "필수는 아니다. 넣는다면 T1에서 10,000개의 뒤 64비트가 서로 다른지 확인하는 한 줄이면 된다."
+   },
+   {
+    "severity": "minor",
+    "where": "NoticeApiDocsTest.java 32행, UuidV7Test.java 40행",
+    "problem": "NoticeApiDocsTest의 클래스 Javadoc이 '공통 오류 응답, 공통 헤더, 페이지 범위와 허용 정렬'만 적고 새로 확인하는 성공 응답이 없다. UuidV7Test의 셋째 테스트 이름은 '순번이 겹치지 않는다'인데 확인하는 것은 시각과 순번을 합친 앞 64비트이다(순번만은 밀리초가 다르면 겹친다. 단계 주석은 정확하다).",
+    "evidence": "두 파일을 읽어 확인했다.",
+    "suggestion": "Javadoc에 성공 응답을 추가한다. 테스트 이름은 그대로 두어도 된다."
+   },
+   {
+    "severity": "minor",
+    "where": "D:\\50_dev\\52_repos_npb\\261215_example\\lms-api-basic\\build\\test-list\\notice-test-summary.html",
+    "problem": "새 테스트 넷이 들어갈 자리가 지금 없다. 표 셋 가운데 '공통' 표의 테스트 열은 NoticeErrorResponseTest, PermissionCheckerTest, ValidationErrorResponseTest, TimeFormatTest뿐이고, 같은 종류인 SortValidatorTest(11), OrderedTest(3), ErrorCodeTest(1), NoticeApiDocsTest의 기존 셋도 표에 없다.",
+    "evidence": "파이썬으로 표의 머리글과 src/test의 모든 테스트 메서드 이름이 표에 있는지 대조했다. 위 클래스들은 클래스 이름과 메서드 이름이 모두 0건이다.",
+    "suggestion": "지금의 관례대로면 넣지 않는 것이 일관된다. 넣는다면 '공통' 표에 열 NoticeApiDocsTest, UuidV7Test를 추가한다. 행은 (모든 API | API 문서를 제공한다 | 정상 | 모든 API의 문서에 성공 응답을 포함한다 | 문서의 모든 API에 2xx 응답이 있다 | 공지 관리와 게시된 공지의 모든 API)와 (ID를 생성하는 모든 기능 | ID를 생성한다 | 정상) 묶음의 셋 '생성한 ID는 UUIDv7이다', '같은 밀리초에 생성한 ID도 생성한 순서대로 커진다', '동시에 생성해도 ID가 겹치지 않는다'이다. 전체 문장은 report.md 7절에 있다. NoticeApiDocsTest 열을 추가하면 기존 셋도 넣어야 한다."
+   }
+  ],
+  "unverified": [
+   "JUnit과 gradle로 실제 테스트를 실행하지 않았다. UuidV7Test.java를 그대로 컴파일해 메서드를 리플렉션으로 호출했고, 순서는 junit-platform-commons 6.1.3에 defaultMethodSorter가 있는 것만 확인한 뒤 이름의 hashCode 순(T1, T3, T2)으로 가정했다.",
+   "NoticeApiDocsTest는 실행하지 않았다(전체 컨텍스트가 필요하다). 판정 코드를 옮긴 하니스로 합성 문서만 확인했다. 실제 문서에서 통과한다는 것과 수정 전에 실패한다는 것은 메인 세션의 확인에 기댄다.",
+   "변이 c, d, e, l의 검출 비율은 메인 세션의 전체 테스트가 같은 PC에서 실행 중일 때 측정했다. 한가한 PC에서는 한 밀리초에 생성되는 개수가 늘어 비율이 더 높을 수 있다. 얼마나 높아지는지는 측정하지 않았다.",
+   "실제 시계가 테스트 도중 조정되는 경우는 재현하지 않았다. 가짜 시계 사본으로만 확인했다.",
+   "H2와 PostgreSQL에서 UUID 컬럼의 정렬이 UuidV7이 보장하는 순서와 같은지는 실행으로 확인하지 않았다.",
+   "springdoc 3.3.0이 경로 수준 키(parameters, summary 등)를 스스로 넣는 경우가 있는지는 확인하지 않았다. 프로젝트의 customizer가 넣지 않는다는 것만 확인했다.",
+   "새 프로젝트의 테스트 목록(build/test-list의 두 파일)과 porting-notes의 나머지 문서는 UuidV7, '같은 밀리초'로 grep한 것 외에는 읽지 않았다.",
+   "테스트 목록 표에 NoticeServiceTest와 PublishedNoticeServiceTest의 공지_ID가_null이면_입력_오류를_반환한다가 없는 것을 보았으나 이번 변경과 무관하여 원인은 확인하지 않았다."
+  ]
+ }
+]

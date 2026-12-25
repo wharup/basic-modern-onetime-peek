@@ -204,3 +204,27 @@ Ultracode on (워크플로 사용, 워크플로 하나는 에이전트 10개 미
 - 17:45: **NoticeE2ETest 간헐 실패를 basic-modern의 사본으로 내가 직접 재현**(`NOTES/repro-basic-run.sh`, 로그 `NOTES/logs/repro-basic-1.log`, `repro-basic-2.log`): basic-modern을 스크래치패드에 복사(원본은 읽기만)해 그 테스트만 `@RepeatedTest(300)` → **300회 중 23회 실패**(모두 89행. 처음 실패는 71회째, 뒤로 갈수록 잦음). 같은 사본에서 `UuidV7`을 같은 밀리초 안에서도 증가하게 바꾸니(`NOTES/repro-basic-uuid.java`: synchronized, rand_a 12비트를 순번으로 사용, 새 밀리초는 11비트 무작위 값에서 시작, 순번을 다 쓰면 다음 밀리초) **300회 모두 통과**. 두 프로젝트 어디에도 반영하지 않았다(사용자 결정 대기). 사본은 삭제.
 - CLAUDE.md(NEW) 갱신: 명령의 smoke 확인 수(653/629), API 문서 절에 성공 응답 규칙 2줄, 테스트 절에 ApiDocsTest, 수정한 basic-modern 파일에 NoticeController, "아직 구현하지 않은 것"에서 47개 항목을 빼고 NoticeE2ETest 간헐 실패를 추가.
 - **사용자에게 물을 것**: basic-modern의 `NoticeController.update`(문서의 성공 응답 한 줄)와 `UuidV7`(같은 밀리초 순서)을 수정할지. 승인 전에는 basic-modern을 수정하지 않는다. 승인되면 UuidV7은 NEW에도 같이 반영한다.
+
+## 18:00 이후: 사용자가 "둘 다 수정"을 선택 (basic-modern 수정 승인: 이 두 가지에 한함)
+
+- 승인 범위: (1) basic-modern `NoticeController.update`의 성공 응답 한 줄, (2) `UuidV7`을 같은 밀리초에도 생성 순서대로 커지게(새 프로젝트에도 반영). **그 밖의 basic-modern 수정과 lms-api-v2 수정은 여전히 금지.** basic-modern의 `CLAUDE.md`는 수정하지 않았다(끝에 사용자에게 물을 것. 테스트 목록 표 `build/test-list/notice-test-summary.html`도 같이).
+- basic-modern에는 커밋하지 않는다(요청 없음). `./gradlew clean` 금지(build/test-list가 지워진다). `--stop` 대신 `--no-daemon`.
+- basic-modern의 파일은 **LF**이다(`grep -c $'\r'`은 이 환경에서 줄 수를 잘못 센다. 파이썬으로 바이트 확인).
+- 한 일(TDD 순서):
+  1. 테스트 먼저: `src/test/java/com/example/lms/common/util/UuidV7Test.java`(새 파일, 테스트 셋: `생성한_값은_UUIDv7이다`, `같은_밀리초에_생성한_값도_생성한_순서대로_커진다`, `여러_스레드가_동시에_생성해도_순번이_겹치지_않는다`), `NoticeApiDocsTest`에 `API_문서의_모든_API에_성공_응답이_포함된다` 추가. 수정 전 실행: 순서·동시 생성·문서 테스트 3개 실패(로그 `NOTES/logs/basic-red.log`. 문서 테스트의 실패 메시지는 `["PUT /api/v1/notices/{noticeId}"]`).
+  2. 수정: `UuidV7.next()`를 synchronized로, 새 밀리초는 `RANDOM.nextInt(0x0800)`에서 순번 시작, 같은 밀리초나 시계 역행은 직전 시각에서 순번 +1, 순번(0x0FFF) 소진 시 다음 밀리초로. lsb는 `RANDOM.nextLong()`. `NoticeController.update`에 200 한 줄(새 프로젝트의 파일과 같아짐). 새 테스트 7개 통과(`NOTES/logs/basic-green.log`).
+  3. 새 프로젝트: 같은 `UuidV7.java`, `UuidV7Test.java` 복사. CLAUDE.md(기술 구성에 UuidV7 순서, 순수 단위 목록에 UuidV7Test, 수정한 파일 목록에서 NoticeController 삭제, "아직 구현하지 않은 것"에서 간헐 실패 항목 삭제), CODE-REVIEW.md 3절 3번에 "리뷰 뒤에 수정함" 추가. 아직 커밋 전.
+- RFC 9562 원문 확인(web-fetch 에이전트): rand_a를 순번으로 쓸 수 있음(Method 1), 순번은 12비트 이상 권장, 새 틱의 무작위 초기화는 서술, 맨 위 비트 guard, 넘침은 "MAY increment the timestamp ahead", 시계 역행은 "MAY reuse the previous timestamp and increment".
+- 하니스(`NOTES/uuid-harness/Harness.java`) 측정: 기존 0/50 정렬, 새 방식 50/50. synchronized 제거 변형은 8×10,000에서 20/20 검출(8×1,000은 3/20). 호출당 약 260ns.
+- 진행 중(18:10 시작): 백그라운드 `bzo04xfhk`(`NOTES/verify-fix-run.sh`: basic 전체 테스트 → 새 프로젝트 cleanTest build → basic 사본 300회 반복 → 새 프로젝트 smoke 배치 포함), 워크플로 `won1faxuo`(Run `wf_ef617581-834`, 검증자 둘: uuid-correctness, tests-and-scope. 읽기 전용. 보고는 `NOTES/verify-uuid/report.md`, `NOTES/verify-scope/report.md`).
+- 끝나면: 지적 반영 → 새 프로젝트 임시 git 커밋 → 원본 확인(v2 무변경, basic은 4파일만) → 사용량 확인 → wrap_up(질문: basic-modern의 CLAUDE.md와 테스트 목록 표에 반영할지).
+- 18:05: **내 확인 모두 통과**(`NOTES/verify-fix-run.sh`의 출력): basic-modern 전체 테스트 **175개 실패 0**(29클래스), 새 프로젝트 `cleanTest build` **1,431개 실패 0**, 수정한 basic-modern의 사본에서 NoticeE2ETest 300회 반복 **303개 실패 0**(수정 전에는 23회 실패), 새 프로젝트 smoke 배치 포함 **653/653**, 서버 ERROR 0. 사본 삭제, 서버 종료.
+- 18:25: **W7 검증 완료**(Run `wf_ef617581-834`, 보고 전문 `NOTES/reports/uuid-w7.json`, `NOTES/verify-uuid/report.md`, `NOTES/verify-scope/report.md`). 구현의 결함 0. 근거: 시각을 주입한 모델로 약 2억 7천만 호출(상태 전수 포함) 실패 0, 실제 클래스 1~32스레드 400만 개씩 중복 0, H2 2.5.252에 30만 행 정렬 일치(H2의 UUID 비교는 부호 없는 비교), PostgreSQL은 소스(memcmp)로만 판단. 변경 범위는 승인된 4파일뿐, LF, 두 프로젝트의 UuidV7.java·UuidV7Test.java·NoticeController.java가 같음. UuidV7Test의 오탐 0(새 JVM 300회, 한 JVM 500회).
+- **지적과 처리**:
+  1. (risk) UuidV7Test가 **순번 소진 분기와 시계 역행 분기를 확인하지 못한다**(이 PC는 한 밀리초에 약 1,100~1,800개 생성, 소진에는 2,049개 이상 필요. 변이 4종이 거의 통과). 구현은 가짜 시계 하니스로 맞음을 확인. 결정적으로 확인하려면 시각을 인자로 받는 package-private 메서드가 필요 → **구조 변경이라 반영하지 않고 사용자에게 묻는다**(내 추천: 추가).
+  2. (minor) `RANDOM.nextLong()`이 SecureRandom을 두 번 불러 호출당 약 0.53µs(내가 측정: 527ns. 수정 전 약 0.25~0.28µs). 한 줄의 단순함을 택해 그대로 둠. 보고에 적는다.
+  3. (question) NoticeApiDocsTest의 새 테스트는 규칙 검사에 가깝다는 의견. 남겨 두고 보고에 적는다(기존 120행에 `post.responses['201']` 확인 선례 있음).
+  4. (minor) NoticeApiDocsTest 클래스 Javadoc에 성공 응답 추가 → 반영함. UuidV7Test 셋째 테스트 이름("순번이 겹치지 않는다")은 그대로.
+  5. (minor) 새 프로젝트 CODE-REVIEW.md 166행, cookbook.md 1100행의 낡은 문장 → 수정함.
+  6. basic-modern CLAUDE.md에 빠진 곳 3곳(14행 UuidV7의 순서, 160~162행 성공 응답 규칙, 173행 순수 단위 목록의 UuidV7Test) → 사용자 승인 전에는 수정하지 않는다.
+  7. 테스트 목록 표(basic-modern): 같은 종류의 기존 테스트(SortValidatorTest 등)도 표에 없으므로 넣지 않는 것이 일관됨 → 그대로.

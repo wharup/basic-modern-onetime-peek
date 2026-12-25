@@ -1097,7 +1097,7 @@ v2의 공지는 자바 21개와 XML 3개이고 테스트가 없다(v2에는 테�
 
 - `JsonUtil.toJson(value)`와 `JsonUtil.toMap(json)`은 코드 안에서 값을 JSON 문자열로 저장하고 읽을 때 쓴다. API의 `JsonMapper` 빈과 별개의 기본 설정이다(`NEW:common/util/JsonUtil.java:14-29`). 일시는 UTC의 ISO 8601 문자열, UUID와 enum은 문자열로 저장된다(`NEWTEST:notice/service/NoticeServiceTest.java:757-763`이 확인한다). 엔티티의 getter가 모두 키가 되므로 값이 아닌 메서드에는 `@JsonIgnore`를 붙인다(1.9).
 - `UuidV7.next()`는 엔티티의 `id` 필드 초기화에서 불린다. 그래서 id는 INSERT할 때가 아니라 `new {Entity}()`를 하는 순간에 정해지고, 생성 일시와 수정 일시도 같다(`NoticeEntity.java:17, 50, 53`). Service는 `insert` 전에 id를 따로 넣지 않고, 저장한 뒤 같은 객체의 id로 응답을 생성한다. 엔티티 없이 넣는 행은 Service가 `UuidV7.next()`를 직접 불러 넘긴다(`PublishedNoticeService.java:84`).
-- UUIDv7은 앞의 48비트가 밀리초 시각이고 나머지는 난수이다(`NEW:common/util/UuidV7.java:14-26`). 같은 밀리초에 생성한 두 ID의 순서는 생성 순서와 같다고 볼 수 없다. 정렬의 끝에 붙이는 `ID DESC`는 순서를 고정하는 용도이고, 테스트에서 순서를 확인할 때는 일시를 다르게 넣는다.
+- UUIDv7은 앞의 48비트가 밀리초 시각, 그다음이 버전과 순번 12비트이고 나머지는 난수이다(`NEW:common/util/UuidV7.java`). 이식이 끝난 뒤 수정해, 한 서버(JVM) 안에서는 같은 밀리초에 생성한 ID도 생성한 순서대로 커진다(이식할 때는 순서가 무작위였고 아래의 주의는 그때 적은 것이다). 정렬의 끝에 붙이는 `ID DESC`는 순서를 고정하는 용도이고, 테스트에서 순서를 확인할 때는 일시를 다르게 넣는다.
 - 수정 일시는 저장 직전에 Service가 `notice.setUpdatedAt(Instant.now())`로 넣는다(`NoticeService.java:164, 194`).
 - `UuidTypeHandler`는 `mybatis.type-handlers-package`(`NEWRES:application.yml:28`)로 자동 등록된다. XML에서 UUID에 `jdbcType`이나 `typeHandler`를 적지 않는다. enum은 MyBatis의 기본 처리로 이름이 저장되고, `Instant`도 따로 적는 것이 없다.
 

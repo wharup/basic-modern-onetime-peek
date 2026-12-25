@@ -122,7 +122,7 @@ c를 권한다. 어느 쪽이든 CLAUDE.md의 문장은 수정해야 한다.
 |---|---|---|---|---|
 | 1 | 높음 | 이식 | 시드가 필수 기준 데이터(권한 89개, 기본 역할 9개)와 개발용 계정 10개를 한 스위치(`app.seed.enabled`)로 묶는다. 기본값이 true라 postgres 프로파일에서도 공통 비밀번호의 관리자 계정이 생성되고, 끄면 역할이 없어 계정 생성이 500이 된다 | `identity/seed/DataSeeder.java:35, 57-78`, `application.yml` |
 | 2 | 중간 | 이식 | `QuestionValidator`가 선택지 번호 `"01"`, `"+1"`, `" 1 "`을 통과시키고 정규화하지 않는다. 정답과 답안을 문자열로 비교하면 채점이 틀린다. 학습 모듈을 이식하기 전에 수정해야 한다 | `course/common/QuestionValidator.java:106-113` |
-| 3 | 중간 | 기준 | `UuidV7.next()`는 같은 밀리초 안에서 순서가 보장되지 않는다. 모든 목록의 보조 정렬 `ID DESC`는 결정적이지만 생성한 순서는 아니다. 이를 생성 순서로 가정한 테스트 하나가 병합 뒤에 실제로 실패해 수정했다 | `common/util/UuidV7.java:14-26` |
+| 3 | 중간 | 기준 | `UuidV7.next()`는 같은 밀리초 안에서 순서가 보장되지 않는다. 모든 목록의 보조 정렬 `ID DESC`는 결정적이지만 생성한 순서는 아니다. 이를 생성 순서로 가정한 테스트 하나가 병합 뒤에 실제로 실패해 수정했다. **리뷰 뒤에 수정함**: `UuidV7`이 같은 밀리초에 생성한 값도 생성한 순서대로 커지게 변경했다(basic-modern에도 반영). `NoticeE2ETest`의 이력 순서 확인이 가끔 실패하던 원인이었다 | `common/util/UuidV7.java:14-26`(수정 전) |
 | 4 | 중간 | 이식 | 마지막 권한 관리자 보호와 이메일 유일성이 동시 요청에서 깨질 수 있다(2.7) | 2.7 참고 |
 | 5 | 중간 | 기반 | 정의서 1.3의 표에 없는 사유 코드 10개를 추가했다(`COMMON_EMAIL`, `PATTERN`, `NOT_EMPTY`, `POSITIVE`, `DECIMAL_MIN`, `DECIMAL_MAX`, `DUPLICATE_VALUE`, `INVALID_REFERENCE`, `NOT_ALLOWED_VALUE`, `LIMIT_EXCEEDED`). 정의서는 수정하지 않았으므로 코드와 정의서가 어긋나 있다. 뒤의 둘은 뜻이 넓어 클라이언트가 이유를 알 수 없다(선택지가 2개 미만이면 `NOT_ALLOWED_VALUE`) | `common/error/CommonErrorCode.java`, `QuestionValidator.java:69-74` |
 | 6 | 낮음 | 기준 | `COMMON_SIZE`의 문장이 "{max}자 이하여야 합니다"인데 목록의 개수 제한(`roleIds` 50개)에도 쓰인다(에이전트가 보고했고 메시지 파일로 확인했다) | `messages/common.properties:20` |
@@ -163,7 +163,7 @@ c를 권한다. 어느 쪽이든 CLAUDE.md의 문장은 수정해야 한다.
 
 - `./gradlew cleanTest build`: 성공, 테스트 436개 통과(H2). 순서에 기대던 테스트를 수정한 뒤 전체 실행 두 번 모두 통과했다.
 - 실제 서버를 띄워 시드 계정으로 호출했다. 로그인, 내 권한 조회, 사용자 10명, 역할 9개, 권한 89개, 권한이 없는 호출의 403과 `details.permission`, 토큰이 없는 호출의 401, 공지 작성 → 게시 → 학습자의 조회 → 읽음 처리, API 문서의 경로 24개.
-- basic-modern(`lms-api-basic`)과 `lms-api-v2`는 수정하지 않았다(`git status`가 비어 있다).
+- basic-modern(`lms-api-basic`)과 `lms-api-v2`는 수정하지 않았다(`git status`가 비어 있다). 리뷰한 시점의 사실이다. 그 뒤 사용자의 승인으로 basic-modern의 `NoticeController.update`(문서의 성공 응답)와 `UuidV7`(같은 밀리초의 순서)을 수정했고 `lms-api-v2`는 그대로이다.
 
 확인하지 못한 것
 
