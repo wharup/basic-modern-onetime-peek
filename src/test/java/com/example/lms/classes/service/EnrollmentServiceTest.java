@@ -450,6 +450,17 @@ class EnrollmentServiceTest {
         }
 
         @Test
+        void 수강_건이_없으면_빈_목록이다() {
+            //1. 수강 건이 없는 차수를 조회
+            PageResponse<EnrollmentResponse> response = enrollmentService.searchByClass(courseClass(30, 0).getId(),
+                    new ClassEnrollmentSearchRequest());
+
+            //2. 오류 없이 빈 목록과 0건인지 확인
+            assertThat(response.getItems()).isEmpty();
+            assertThat(response.getTotalElements()).isZero();
+        }
+
+        @Test
         void 조건을_선택하지_않으면_그_차수의_모든_수강_건을_먼저_신청한_순서로_조회한다() {
             //1. 조건 없이 조회하면 차수로만 한정하는지 확인
             UUID classId = courseClass(30, 1).getId();
@@ -1042,6 +1053,25 @@ class EnrollmentServiceTest {
             //3. 빈자리가 아니므로 승급하지 않고 점유 인원도 그대로인지 확인
             verify(enrollmentMapper, never()).selectFirstWaiting(any());
             verify(classMapper, never()).updateEnrolledCount(any(), anyInt());
+        }
+
+        @Test
+        void 차수를_잠그는_동안_승급된_대기는_신청의_취소로_처리한다() {
+            for (Consumer<UUID> cancel : cancellations()) {
+                //1. 처음 조회할 때는 대기이고 잠근 뒤에는 신청으로 승급된 수강 건 준비
+                EnrollmentEntity waiting = enrollment(CURRENT_USER_ID, EnrollmentStatus.WAITING);
+                EnrollmentEntity promoted = new EnrollmentEntity();
+                promoted.setId(waiting.getId());
+                promoted.setUserId(CURRENT_USER_ID);
+                promoted.setClassId(waiting.getClassId());
+                promoted.setStatus(EnrollmentStatus.APPLIED);
+                when(enrollmentMapper.selectById(waiting.getId())).thenReturn(waiting, promoted);
+
+                //2. 취소하면 신청이 차지하던 자리가 비는지 확인
+                cancel.accept(waiting.getId());
+                verify(enrollmentMapper).update(promoted, EnrollmentStatus.APPLIED);
+                verify(classMapper).updateEnrolledCount(waiting.getClassId(), 9);
+            }
         }
 
         private List<Consumer<UUID>> cancellations() {

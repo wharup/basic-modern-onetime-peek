@@ -1244,6 +1244,21 @@ class ClassServiceTest {
         }
 
         @Test
+        void 이미_한_자리에_지정된_사용자를_다른_자리에도_지정한다() {
+            //1. 운영자가 KIM인 차수 준비
+            UUID classId = courseClass(ClassStatus.DRAFT).getId();
+            staffs(classId, staff(classId, KIM, ClassStaffRole.OPERATOR, "김운영"));
+            assignable(KIM, Roles.COURSE_OPERATOR);
+            assignable(KIM, Roles.COURSE_INSTRUCTOR);
+
+            //2. 운영자는 그대로 두고 강사로도 지정하면 강사 자리만 저장하는지 확인
+            classService.assign(classId, assignRequest(List.of(KIM), List.of(KIM)));
+            assertThat(savedStaffs(1)).extracting(ClassStaffEntity::getUserId, ClassStaffEntity::getStaffRole)
+                    .containsExactly(tuple(KIM, ClassStaffRole.INSTRUCTOR));
+            verify(classMapper, never()).deleteStaff(any(), any(), any());
+        }
+
+        @Test
         void 빈_목록이면_그_자리의_담당자를_모두_해제한다() {
             //1. 운영자와 강사가 있는 차수 준비
             UUID classId = courseClass(ClassStatus.DRAFT).getId();

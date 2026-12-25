@@ -213,8 +213,9 @@ class LessonProgressMapperTest {
         return progress;
     }
 
+    /** ID의 순서는 정렬 순서와 반대이다. ID로 정렬하면 정렬 순서와 다르게 조회된다. */
     private UUID insertLesson(UUID lessonClassId, int sortOrder, String title) {
-        UUID id = UUID.randomUUID();
+        UUID id = new UUID(Long.MAX_VALUE - sortOrder, UUID.randomUUID().getLeastSignificantBits());
         jdbc.update("INSERT INTO LESSON (ID, CLASS_ID, TITLE, SORT_ORDER, DURATION_SEC) VALUES (?, ?, ?, ?, 600)", id,
                 lessonClassId, title, sortOrder);
         return id;
