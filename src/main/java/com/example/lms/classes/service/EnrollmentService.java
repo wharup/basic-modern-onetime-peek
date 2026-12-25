@@ -35,7 +35,6 @@ import com.example.lms.common.file.CsvUtil;
 import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
-import com.example.lms.security.PublicApi;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.RequireSystem;
 import com.example.lms.security.UserContextUtil;
@@ -45,8 +44,9 @@ import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 수강. 학습자가 차수에 신청하고 자기 수강 건을 조회, 취소하며, 운영자가 신청을 승인, 반려하고 수강을 강제로 취소한다. 다른 모듈이
- * 묻는 수강 판단과 시스템 처리(수료, 만료)도 맡는다. 학습 진도의 저장은 {@link LessonProgressService}가 맡는다.
+ * 수강. 학습자가 차수에 신청하고 자기 수강 건을 조회, 취소하며, 운영자가 신청을 승인, 반려하고 수강을 강제로 취소한다. 시스템
+ * 처리(수료, 만료)도 맡는다. 학습 진도의 저장은 {@link LessonProgressService}가, 다른 모듈이 묻는 수강 판단은
+ * {@link EnrollmentChecker}가 맡는다.
  *
  * <p>신청, 취소, 반려, 강제 취소는 정원 점유 인원과 대기 순번을 함께 변경하므로 차수 행을 잠그고 처리한다. 정원을 차지하던 수강
  * 건이 취소되면 대기 1순위가 신청 상태로 승급한다. 수료와 만료는 점유 인원을 줄이지 않는다.
@@ -398,49 +398,7 @@ public class EnrollmentService {
         return response;
     }
 
-    // ---------- 다른 모듈이 묻는 판단 ----------
-
-    /**
-     * 이 사용자가 이 차수를 수강 중(ENROLLED)인가. 다른 모듈이 학습자의 접근 범위를 판단할 때 쓴다. 묻는 사용자에게 수강 조회 권한이
-     * 있는지에 기대지 않도록 권한을 요구하지 않는다. 판단만 답하며, 아닐 때 어떻게 응답할지는 묻는 쪽이 정한다. 차수가 없을 때도
-     * false이다.
-     */
-    @PublicApi
-    @Transactional(readOnly = true)
-    public boolean isEnrolled(@NotNull UUID classId, @NotNull UUID userId) {
-        return enrollmentMapper.existsByStatuses(classId, userId, List.of(EnrollmentStatus.ENROLLED));
-    }
-
-    /** 이 수강 건이 이 사용자의 것이고 이 차수의 것이며 수강 중(ENROLLED)인가. 쓰는 방법은 {@link #isEnrolled}와 같다. */
-    @PublicApi
-    @Transactional(readOnly = true)
-    public boolean isOwnEnrolled(@NotNull UUID enrollmentId, @NotNull UUID userId, @NotNull UUID classId) {
-        EnrollmentEntity enrollment = enrollmentMapper.selectById(enrollmentId);
-        return enrollment != null && enrollment.getUserId().equals(userId) && enrollment.getClassId().equals(classId)
-                && enrollment.isEnrolled();
-    }
-
-    /** 이 수강 건이 이 사용자의 것인가. 수강 상태는 확인하지 않는다. 쓰는 방법은 {@link #isEnrolled}와 같다. */
-    @PublicApi
-    @Transactional(readOnly = true)
-    public boolean isOwner(@NotNull UUID enrollmentId, @NotNull UUID userId) {
-        EnrollmentEntity enrollment = enrollmentMapper.selectById(enrollmentId);
-        return enrollment != null && enrollment.getUserId().equals(userId);
-    }
-
     // ---------- 시스템 처리 ----------
-
-    /** 수료 조건 가운데 진도를 충족하는가. 수강 중이고 진도율이 차수의 수료 최소 진도율 이상이면 true이다. 수강 중이 아니면 false이다. */
-    @RequireSystem
-    @Transactional(readOnly = true)
-    public boolean isProgressSatisfied(@NotNull UUID enrollmentId) {
-        EnrollmentEntity enrollment = enrollmentMapper.selectById(enrollmentId);
-        if (enrollment == null || !enrollment.isEnrolled()) {
-            return false;
-        }
-        ClassEntity courseClass = classMapper.selectById(enrollment.getClassId());
-        return enrollment.getProgressRate().compareTo(courseClass.getMinProgressRate()) >= 0;
-    }
 
     /**
      * 수강 중인 건을 수료로 변경한다. 수료 조건을 모두 충족했는지는 부르는 쪽(completion)이 확인한다. 수강 중이 아니거나 다른 요청이

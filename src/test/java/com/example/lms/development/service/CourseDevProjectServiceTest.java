@@ -46,6 +46,7 @@ import com.example.lms.course.common.CoursePermissions;
 import com.example.lms.course.repository.dto.CourseStatus;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
+import com.example.lms.course.service.CourseChecker;
 import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseAssignmentResponse;
 import com.example.lms.course.service.dto.CourseExamQuestionResponse;
@@ -83,7 +84,7 @@ import com.example.lms.development.service.dto.CourseDevProjectSubmitResponse;
 import com.example.lms.development.service.dto.CourseDevProjectUpdateRequest;
 import com.example.lms.development.service.dto.DevCourseCreateRequest;
 import com.example.lms.development.service.dto.DevCourseUpdateRequest;
-import com.example.lms.identity.service.UserService;
+import com.example.lms.identity.service.UserChecker;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Roles;
@@ -91,7 +92,7 @@ import com.example.lms.security.Roles;
 import jakarta.validation.ConstraintViolationException;
 
 /**
- * 과정 개발 프로젝트의 기능을 유스케이스별로 묶어 확인한다. 매퍼와 다른 모듈의 Service는 목으로 대체하고, 접근 판단은 실제 클래스를
+ * 과정 개발 프로젝트의 기능을 유스케이스별로 묶어 확인한다. 매퍼와 다른 모듈의 Service, Checker는 목으로 대체하고, 접근 판단은 실제 클래스를
  * 사용한다. 넘긴 조건대로 SQL이 거르고 정렬하는지는 {@code CourseDevProjectMapperTest}가, 과정이 생성되는 쪽은 과정 모듈의
  * 테스트가 확인한다. 권한 확인과 검증도 실제로 동작한다({@link ServiceTestConfig}).
  */
@@ -121,7 +122,10 @@ class CourseDevProjectServiceTest {
     private CourseService courseService;
 
     @MockitoBean
-    private UserService userService;
+    private CourseChecker courseChecker;
+
+    @MockitoBean
+    private UserChecker userChecker;
 
     @BeforeEach
     void 과정_개발_관리자이고_저장은_성공한다() {
@@ -409,7 +413,7 @@ class CourseDevProjectServiceTest {
         @Test
         void 과정_코드를_쓰는_과정이_있으면_오류를_반환한다() {
             //1. 과정이 사용 중인 코드로 생성하면 중복 오류를 반환하는지 확인
-            when(courseService.isCodeUsed("SPRING_BASIC")).thenReturn(true);
+            when(courseChecker.isCodeUsed("SPRING_BASIC")).thenReturn(true);
             assertDuplicateCode(() -> courseDevProjectService.create(createRequest()));
             verifyNothingCreated();
         }
@@ -640,7 +644,7 @@ class CourseDevProjectServiceTest {
         void 같은_코드를_쓰는_과정과_개발과정이_있어도_생성된다() {
             //1. 개정할 과정의 코드를 과정과 개발과정이 모두 사용 중인 상태 준비
             CourseResponse target = targetCourse(CourseStatus.ACTIVE);
-            when(courseService.isCodeUsed(any())).thenReturn(true);
+            when(courseChecker.isCodeUsed(any())).thenReturn(true);
             when(projectMapper.existsDevCourseByCode(any())).thenReturn(true);
 
             //2. 생성되는지 확인
@@ -939,8 +943,8 @@ class CourseDevProjectServiceTest {
 
         @BeforeEach
         void 새_담당자는_지정할_수_있는_사용자이다() {
-            when(userService.isAssignable(newDeveloperId, Roles.COURSE_DEVELOPER)).thenReturn(true);
-            when(userService.isAssignable(newReviewerId, Roles.COURSE_DEV_MANAGER)).thenReturn(true);
+            when(userChecker.isAssignable(newDeveloperId, Roles.COURSE_DEVELOPER)).thenReturn(true);
+            when(userChecker.isAssignable(newReviewerId, Roles.COURSE_DEV_MANAGER)).thenReturn(true);
         }
 
         @Test

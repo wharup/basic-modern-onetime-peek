@@ -15,7 +15,7 @@ import org.springframework.validation.annotation.Validated;
 import com.example.lms.classes.common.ClassExceptions;
 import com.example.lms.classes.common.ClassPermissions;
 import com.example.lms.classes.service.ClassService;
-import com.example.lms.classes.service.EnrollmentService;
+import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.classes.service.dto.ClassResponse;
 import com.example.lms.common.error.ApiException.FieldViolation;
 import com.example.lms.common.util.JsonUtil;
@@ -44,7 +44,6 @@ import com.example.lms.learning.service.dto.ExamQuestionUpdateRequest;
 import com.example.lms.learning.service.dto.ExamResponse;
 import com.example.lms.learning.service.dto.ExamUpdateRequest;
 import com.example.lms.security.RequirePermission;
-import com.example.lms.security.RequireSystem;
 import com.example.lms.security.UserContextUtil;
 
 import jakarta.validation.Valid;
@@ -52,8 +51,8 @@ import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 차수의 시험과 문항. 운영자가 등록, 수정, 삭제하고 담당자와 학습자가 조회한다. 차수가 개설될 때 과정의 시험을 복제하는 일과 수료 판정이 묻는
- * 시험 조건도 맡는다. 응시, 답안, 채점은 {@link ExamAttemptService}가 맡는다.
+ * 차수의 시험과 문항. 운영자가 등록, 수정, 삭제하고 담당자와 학습자가 조회한다. 차수가 개설될 때 과정의 시험을 복제하는 일도 맡는다.
+ * 응시, 답안, 채점은 {@link ExamAttemptService}가 맡는다.
  */
 @Service
 @Validated
@@ -69,7 +68,7 @@ public class ExamService {
     private final ExamAttemptMapper attemptMapper;
     private final ExamAccessChecker accessChecker;
     private final ClassService classService;
-    private final EnrollmentService enrollmentService;
+    private final EnrollmentChecker enrollmentChecker;
     private final CourseService courseService;
 
     /** 담당자에게는 미채점 답안의 수를, 학습자에게는 자기 응시 현황을 함께 응답한다. 담당자이면서 수강생이면 담당자로 응답한다. */
@@ -93,7 +92,7 @@ public class ExamService {
         Map<UUID, List<ExamAttemptEntity>> attemptsByExamId = attemptMapper.selectListByEnrollmentId(enrollmentId)
                 .stream()
                 .collect(Collectors.groupingBy(ExamAttemptEntity::getExamId));
-        boolean enrolled = enrollmentService.isEnrolled(classId, currentUserId);
+        boolean enrolled = enrollmentChecker.isEnrolled(classId, currentUserId);
 
         //3. 응답 생성 및 반환
         Instant now = Instant.now();
@@ -384,13 +383,6 @@ public class ExamService {
         question.setPoints(courseQuestion.getPoints());
         question.setSortOrder(courseQuestion.getSortOrder());
         questionMapper.insert(question);
-    }
-
-    /** 이 수강 건이 차수의 필수 시험에 모두 합격했는가. 시험마다 한 번이라도 합격했으면 되고 필수 시험이 없으면 true이다. */
-    @RequireSystem
-    @Transactional(readOnly = true)
-    public boolean isRequiredAllPassed(@NotNull UUID enrollmentId) {
-        return !examMapper.existsRequiredNotPassed(enrollmentId);
     }
 
     private ExamEntity findExamOrThrow(UUID examId) {

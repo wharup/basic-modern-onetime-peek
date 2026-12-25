@@ -117,7 +117,6 @@ class EnrollmentServiceTest {
     @Test
     void ID가_null이면_입력_오류를_반환한다() {
         //1. ID에 null을 넘기면 그 파라미터의 입력 오류를 반환하는지 확인
-        UUID id = UUID.randomUUID();
         assertInvalid(() -> enrollmentService.apply(null), "apply.classId");
         assertInvalid(() -> enrollmentService.get(null), "get.enrollmentId");
         assertInvalid(() -> enrollmentService.searchByClass(null, new ClassEnrollmentSearchRequest()),
@@ -129,15 +128,9 @@ class EnrollmentServiceTest {
         assertInvalid(() -> enrollmentService.reject(null, rejectRequest("사유")), "reject.enrollmentId");
         assertInvalid(() -> enrollmentService.forceCancel(null, forceCancelRequest("사유")),
                 "forceCancel.enrollmentId");
-        assertInvalid(() -> enrollmentService.isEnrolled(null, null), "isEnrolled.classId", "isEnrolled.userId");
-        assertInvalid(() -> enrollmentService.isOwnEnrolled(null, null, null), "isOwnEnrolled.enrollmentId",
-                "isOwnEnrolled.userId", "isOwnEnrolled.classId");
-        assertInvalid(() -> enrollmentService.isOwner(id, null), "isOwner.userId");
-        assertInvalid(() -> enrollmentService.isOwner(null, id), "isOwner.enrollmentId");
 
         //2. 시스템 처리도 같은지 확인
         SystemContextUtil.runAsSystem(() -> {
-            assertInvalid(() -> enrollmentService.isProgressSatisfied(null), "isProgressSatisfied.enrollmentId");
             assertInvalid(() -> enrollmentService.complete(null), "complete.enrollmentId");
             assertInvalid(() -> enrollmentService.expire(null), "expire.today");
         });
@@ -1082,95 +1075,8 @@ class EnrollmentServiceTest {
     }
 
     @Nested
-    @DisplayName("다른 모듈이 묻는 수강 판단")
-    class Judgment {
-
-        @Test
-        void 수강_중인지는_그_차수에_수강_중인_건이_있는지로_판단한다() {
-            //1. KIM이 수강 중인 차수 준비
-            UUID classId = UUID.randomUUID();
-            when(enrollmentMapper.existsByStatuses(classId, KIM, List.of(EnrollmentStatus.ENROLLED)))
-                    .thenReturn(true);
-
-            //2. 그 사용자와 그 차수만 참인지 확인
-            assertThat(enrollmentService.isEnrolled(classId, KIM)).isTrue();
-            assertThat(enrollmentService.isEnrolled(classId, LEE)).isFalse();
-            assertThat(enrollmentService.isEnrolled(UUID.randomUUID(), KIM)).isFalse();
-        }
-
-        @Test
-        void 자기_수강_건인지는_사용자와_차수와_수강_중인_상태가_모두_맞아야_한다() {
-            //1. KIM의 수강 중인 건 준비
-            EnrollmentEntity enrolled = enrollment(KIM, EnrollmentStatus.ENROLLED);
-            UUID classId = enrolled.getClassId();
-
-            //2. 모두 맞으면 참이고 하나라도 다르면 거짓인지 확인
-            assertThat(enrollmentService.isOwnEnrolled(enrolled.getId(), KIM, classId)).isTrue();
-            assertThat(enrollmentService.isOwnEnrolled(enrolled.getId(), LEE, classId)).isFalse();
-            assertThat(enrollmentService.isOwnEnrolled(enrolled.getId(), KIM, UUID.randomUUID())).isFalse();
-            assertThat(enrollmentService.isOwnEnrolled(UUID.randomUUID(), KIM, classId)).isFalse();
-
-            //3. 수강 중이 아닌 상태는 모두 거짓인지 확인
-            for (EnrollmentStatus status : EnrollmentStatus.values()) {
-                if (status != EnrollmentStatus.ENROLLED) {
-                    EnrollmentEntity other = enrollment(KIM, status);
-                    assertThat(enrollmentService.isOwnEnrolled(other.getId(), KIM, other.getClassId())).isFalse();
-                }
-            }
-        }
-
-        @Test
-        void 수강_건의_본인인지는_상태와_상관없이_판단한다() {
-            //1. KIM의 취소된 수강 건은 KIM만 참인지 확인
-            UUID canceled = enrollment(KIM, EnrollmentStatus.CANCELED).getId();
-            assertThat(enrollmentService.isOwner(canceled, KIM)).isTrue();
-            assertThat(enrollmentService.isOwner(canceled, LEE)).isFalse();
-
-            //2. 없는 수강 건은 거짓인지 확인
-            assertThat(enrollmentService.isOwner(UUID.randomUUID(), KIM)).isFalse();
-        }
-
-        @Test
-        void 수강_권한이_없는_사용자의_요청에서도_판단한다() {
-            //1. 아무 권한이 없는 사용자로 로그인
-            login(Roles.LEARNER, Set.of());
-
-            //2. 오류 없이 판단하는지 확인
-            EnrollmentEntity enrolled = enrollment(KIM, EnrollmentStatus.ENROLLED);
-            assertThat(enrollmentService.isEnrolled(enrolled.getClassId(), LEE)).isFalse();
-            assertThat(enrollmentService.isOwnEnrolled(enrolled.getId(), KIM, enrolled.getClassId())).isTrue();
-            assertThat(enrollmentService.isOwner(enrolled.getId(), KIM)).isTrue();
-        }
-    }
-
-    @Nested
-    @DisplayName("수료 판정, 수강 기간 만료 처리")
+    @DisplayName("수료 처리, 수강 기간 만료 처리")
     class SystemProcess {
-
-        @Test
-        void 진도율이_수료_최소_진도율_이상이면_진도를_충족한다() {
-            //1. 최소 진도율이 80%인 차수의 수강 건 준비
-            EnrollmentEntity enrolled = enrollment(KIM, EnrollmentStatus.ENROLLED);
-
-            //2. 80%부터 충족하는지 확인
-            enrolled.setProgressRate(new BigDecimal("79.99"));
-            assertThat(isProgressSatisfied(enrolled.getId())).isFalse();
-            enrolled.setProgressRate(new BigDecimal("80.00"));
-            assertThat(isProgressSatisfied(enrolled.getId())).isTrue();
-            enrolled.setProgressRate(new BigDecimal("100.00"));
-            assertThat(isProgressSatisfied(enrolled.getId())).isTrue();
-        }
-
-        @Test
-        void 수강_중이_아니거나_없는_수강_건은_진도를_충족하지_않는다() {
-            //1. 진도율이 100%여도 수강 중이 아니면 거짓인지 확인
-            EnrollmentEntity expired = enrollment(KIM, EnrollmentStatus.EXPIRED);
-            expired.setProgressRate(new BigDecimal("100.00"));
-            assertThat(isProgressSatisfied(expired.getId())).isFalse();
-
-            //2. 없는 수강 건도 거짓인지 확인
-            assertThat(isProgressSatisfied(UUID.randomUUID())).isFalse();
-        }
 
         @Test
         void 수강_중인_건을_수료로_변경하고_수료_일시를_남긴다() {
@@ -1217,7 +1123,6 @@ class EnrollmentServiceTest {
             //1. 모든 수강 권한을 가진 과정 총괄 관리자도 403인지 확인
             UUID enrollmentId = enrollment(KIM, EnrollmentStatus.ENROLLED).getId();
             for (ThrowingCallable call : List.<ThrowingCallable>of(
-                    () -> enrollmentService.isProgressSatisfied(enrollmentId),
                     () -> enrollmentService.complete(enrollmentId),
                     () -> enrollmentService.expire(LocalDate.now()))) {
                 assertThatThrownBy(call).isInstanceOfSatisfying(ApiException.class,
@@ -1225,11 +1130,6 @@ class EnrollmentServiceTest {
             }
             verify(enrollmentMapper, never()).update(any(), any());
             verify(enrollmentMapper, never()).updateExpired(any(), any());
-        }
-
-        private boolean isProgressSatisfied(UUID enrollmentId) {
-            return SystemContextUtil.<Boolean>callAsSystem(
-                    () -> enrollmentService.isProgressSatisfied(enrollmentId));
         }
     }
 
@@ -1307,7 +1207,7 @@ class EnrollmentServiceTest {
         return new String(file.getContent(), StandardCharsets.UTF_8).substring(1).lines().toList();
     }
 
-    /** 신청을 받는 모집 중인 차수를 준비한다. 수료 최소 진도율은 80%이다. */
+    /** 신청을 받는 모집 중인 차수를 준비한다. */
     private ClassEntity courseClass(int capacity, int enrolledCount) {
         ClassEntity courseClass = new ClassEntity();
         courseClass.setStatus(ClassStatus.OPEN);
@@ -1315,7 +1215,6 @@ class EnrollmentServiceTest {
         courseClass.setApplyEndAt(Instant.now().plusSeconds(3600));
         courseClass.setCapacity(capacity);
         courseClass.setEnrolledCount(enrolledCount);
-        courseClass.setMinProgressRate(new BigDecimal("80.00"));
         when(classMapper.selectById(courseClass.getId())).thenReturn(courseClass);
         when(classMapper.selectByIdForUpdate(courseClass.getId())).thenReturn(courseClass);
         return courseClass;

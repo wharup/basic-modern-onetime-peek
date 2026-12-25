@@ -19,6 +19,7 @@ import com.example.lms.common.util.JsonUtil;
 import com.example.lms.course.common.CoursePermissions;
 import com.example.lms.course.common.QuestionValidator;
 import com.example.lms.course.repository.dto.CourseStatus;
+import com.example.lms.course.service.CourseChecker;
 import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseAssignmentResponse;
 import com.example.lms.course.service.dto.CourseExamQuestionResponse;
@@ -60,7 +61,7 @@ import com.example.lms.development.service.dto.DevCourseCreateRequest;
 import com.example.lms.development.service.dto.DevCourseResponse;
 import com.example.lms.development.service.dto.DevCourseUpdateRequest;
 import com.example.lms.development.service.dto.DevCurriculumCountsResponse;
-import com.example.lms.identity.service.UserService;
+import com.example.lms.identity.service.UserChecker;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.Roles;
 import com.example.lms.security.UserContextUtil;
@@ -85,7 +86,8 @@ public class CourseDevProjectService {
     private final CourseDevProjectMapper projectMapper;
     private final DevCurriculumMapper curriculumMapper;
     private final CourseService courseService;
-    private final UserService userService;
+    private final CourseChecker courseChecker;
+    private final UserChecker userChecker;
     private final CourseDevProjectAccessChecker accessChecker;
 
     @RequirePermission(DevProjectPermissions.READ)
@@ -127,7 +129,7 @@ public class CourseDevProjectService {
         UUID targetCourseId = request.getTargetCourseId();
         CourseResponse targetCourse = targetCourseId == null ? null : courseService.get(targetCourseId);
         //1.1 신규 개발이면 과정 코드의 중복 확인
-        if (targetCourse == null && (courseService.isCodeUsed(code) || projectMapper.existsDevCourseByCode(code))) {
+        if (targetCourse == null && (courseChecker.isCodeUsed(code) || projectMapper.existsDevCourseByCode(code))) {
             throw CourseDevProjectExceptions.duplicateCode();
         }
         //1.2 개정이면 개정할 과정의 상태와 과정 코드 확인
@@ -359,7 +361,7 @@ public class CourseDevProjectService {
 
     /** 담당자를 비우거나 그대로 두는 것은 언제나 할 수 있다. 새로 지정하는 사용자는 활성이고 그 역할을 가져야 한다. */
     private boolean canAssign(UUID userId, UUID currentAssigneeId, String roleCode) {
-        return userId == null || userId.equals(currentAssigneeId) || userService.isAssignable(userId, roleCode);
+        return userId == null || userId.equals(currentAssigneeId) || userChecker.isAssignable(userId, roleCode);
     }
 
     /** 개발과정과 개발 커리큘럼을 함께 삭제한다. 과정을 등록한 프로젝트는 승인된 상태이므로 상태만 확인하면 된다. */

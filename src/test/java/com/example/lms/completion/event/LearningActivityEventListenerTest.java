@@ -20,14 +20,15 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
 import com.example.lms.classes.common.LearningActivityEvent;
+import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.classes.service.EnrollmentService;
 import com.example.lms.completion.service.CompletionService;
-import com.example.lms.learning.service.AssignmentService;
-import com.example.lms.learning.service.ExamService;
+import com.example.lms.learning.service.AssignmentChecker;
+import com.example.lms.learning.service.ExamChecker;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Roles;
-import com.example.lms.survey.service.SurveyService;
+import com.example.lms.survey.service.SurveyChecker;
 
 /**
  * 학습 활동의 이벤트를 받으면 SYSTEM 주체로 수료를 판정하는지 확인한다. {@link CompletionService}는 실제 클래스를 사용하므로 SYSTEM
@@ -43,13 +44,16 @@ class LearningActivityEventListenerTest {
     private EnrollmentService enrollmentService;
 
     @MockitoBean
-    private AssignmentService assignmentService;
+    private EnrollmentChecker enrollmentChecker;
 
     @MockitoBean
-    private ExamService examService;
+    private AssignmentChecker assignmentChecker;
 
     @MockitoBean
-    private SurveyService surveyService;
+    private ExamChecker examChecker;
+
+    @MockitoBean
+    private SurveyChecker surveyChecker;
 
     @AfterEach
     void clear() {
@@ -64,10 +68,10 @@ class LearningActivityEventListenerTest {
         Authentication authentication = AuthContextLoader.authenticationOf(learner);
         SecurityContextHolder.getContext().setAuthentication(authentication);
         UUID enrollmentId = UUID.randomUUID();
-        when(enrollmentService.isProgressSatisfied(enrollmentId)).thenReturn(true);
-        when(assignmentService.isRequiredAllSubmitted(enrollmentId)).thenReturn(true);
-        when(examService.isRequiredAllPassed(enrollmentId)).thenReturn(true);
-        when(surveyService.isRequiredAllSubmitted(enrollmentId)).thenReturn(true);
+        when(enrollmentChecker.isProgressSatisfied(enrollmentId)).thenReturn(true);
+        when(assignmentChecker.isRequiredAllSubmitted(enrollmentId)).thenReturn(true);
+        when(examChecker.isRequiredAllPassed(enrollmentId)).thenReturn(true);
+        when(surveyChecker.isRequiredAllSubmitted(enrollmentId)).thenReturn(true);
 
         //2. 이벤트를 발행하면 오류 없이 그 수강 건을 수료로 변경하는지 확인
         eventPublisher.publishEvent(new LearningActivityEvent(enrollmentId));

@@ -4,7 +4,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import com.example.lms.classes.service.ClassService;
+import com.example.lms.classes.service.ClassChecker;
 import com.example.lms.notice.repository.dto.NoticeEntity;
 import com.example.lms.security.Roles;
 import com.example.lms.security.UserContextUtil;
@@ -16,14 +16,14 @@ import lombok.RequiredArgsConstructor;
  * 범위), 운영자는 운영하는 차수의 공지를(담당 범위) 다룬다. 운영자는 전체 공지(차수가 null)를 다룰 수 없다.
  *
  * <p>
- * 판단만 하고 boolean을 반환한다. 다룰 수 없을 때의 응답(404, 403)은 묻는 Service의 본문이 정한다. 운영자인지는 차수
- * Service에 물어야 하므로 빈이다. 이 기능을 쓸 수 있는가(권한)는 {@code @RequirePermission}이 따로 확인한다.
+ * 판단만 하고 boolean을 반환한다. 다룰 수 없을 때의 응답(404, 403)은 묻는 Service의 본문이 정한다. 운영자인지는
+ * {@link ClassChecker}에 물어야 하므로 빈이다. 이 기능을 쓸 수 있는가(권한)는 {@code @RequirePermission}이 따로 확인한다.
  */
 @Component
 @RequiredArgsConstructor
 public class NoticeAccessChecker {
 
-    private final ClassService classService;
+    private final ClassChecker classChecker;
 
     /** 모든 공지를 다루는 전체 범위인가. 목록 조회가 조회 조건을 한정할지 정할 때도 묻는다. */
     public boolean isNoticeManager() {
@@ -53,6 +53,6 @@ public class NoticeAccessChecker {
         if (classId == null) {
             return false;
         }
-        return classService.isOperator(classId, UserContextUtil.getCurrentUserId());
+        return classChecker.isOperator(classId, UserContextUtil.getCurrentUserId());
     }
 }

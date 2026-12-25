@@ -42,8 +42,8 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.example.lms.ServiceTestConfig;
 import com.example.lms.classes.common.EnrollmentErrorCode;
 import com.example.lms.classes.common.LearningActivityEvent;
-import com.example.lms.classes.service.ClassService;
-import com.example.lms.classes.service.EnrollmentService;
+import com.example.lms.classes.service.ClassChecker;
+import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.common.error.ApiException;
 import com.example.lms.common.error.ApiException.FieldViolation;
 import com.example.lms.common.error.CommonErrorCode;
@@ -73,7 +73,7 @@ import com.example.lms.survey.service.dto.SurveySummaryResponse;
 import jakarta.validation.ConstraintViolationException;
 
 /**
- * 설문 응답의 제출과 집계를 유스케이스별로 묶어 확인한다. 매퍼와 다른 모듈의 Service는 목으로 대체하고 접근 판단
+ * 설문 응답의 제출과 집계를 유스케이스별로 묶어 확인한다. 매퍼와 다른 모듈의 Checker는 목으로 대체하고 접근 판단
  * ({@link SurveyAccessChecker})은 실제 클래스를 사용한다. 권한 확인과 검증도 실제로 동작한다({@link ServiceTestConfig}). 값별 건수와 서술
  * 답변을 세고 고르는 일은 SQL이 하므로 {@code SurveyResponseMapperTest}가 확인한다.
  */
@@ -96,10 +96,10 @@ class SurveyResponseServiceTest {
     private SurveyMapper surveyMapper;
 
     @MockitoBean
-    private ClassService classService;
+    private ClassChecker classChecker;
 
     @MockitoBean
-    private EnrollmentService enrollmentService;
+    private EnrollmentChecker enrollmentChecker;
 
     @BeforeEach
     void 설문_관리자이고_저장은_성공한다() {
@@ -277,7 +277,7 @@ class SurveyResponseServiceTest {
         @Test
         void 수강_중이_아닌_수강_건으로는_응답할_수_없다() {
             //1. 본인의 수강 건이지만 수강 중이 아닌 상황 준비
-            when(enrollmentService.isOwnEnrolled(enrollmentId, CURRENT_USER_ID, classId)).thenReturn(false);
+            when(enrollmentChecker.isOwnEnrolled(enrollmentId, CURRENT_USER_ID, classId)).thenReturn(false);
 
             //2. 제출하면 오류를 반환하는지 확인
             assertRejected(EnrollmentErrorCode.ENROLLMENT_NOT_ENROLLED, "enrollmentId", enrollmentId);
@@ -383,7 +383,7 @@ class SurveyResponseServiceTest {
         @Test
         void 본인의_수강_건이_아니면_없는_수강_건과_같은_404이다() {
             //1. 다른 학습자의 수강 건 준비
-            when(enrollmentService.isOwner(enrollmentId, CURRENT_USER_ID)).thenReturn(false);
+            when(enrollmentChecker.isOwner(enrollmentId, CURRENT_USER_ID)).thenReturn(false);
 
             //2. 제출하면 수강 건 ID를 담은 404인지 확인
             assertNotFound(() -> surveyResponseService.create(survey.getId(), request()), "enrollmentId",
@@ -429,8 +429,8 @@ class SurveyResponseServiceTest {
 
         /** 현재 사용자가 그 설문의 차수를 수강 중인 수강 건 */
         private void enroll(UUID id, SurveyEntity survey) {
-            when(enrollmentService.isOwner(id, CURRENT_USER_ID)).thenReturn(true);
-            when(enrollmentService.isOwnEnrolled(id, CURRENT_USER_ID, survey.getClassId())).thenReturn(true);
+            when(enrollmentChecker.isOwner(id, CURRENT_USER_ID)).thenReturn(true);
+            when(enrollmentChecker.isOwnEnrolled(id, CURRENT_USER_ID, survey.getClassId())).thenReturn(true);
             when(surveyMapper.selectByIdAndEnrollmentId(survey.getId(), id)).thenReturn(survey);
         }
 
@@ -594,7 +594,7 @@ class SurveyResponseServiceTest {
 
             //2. 집계가 조회되고 차수의 담당 여부는 묻지 않았는지 확인
             assertThat(surveyResponseService.getSummary(surveyId).getResponseCount()).isEqualTo(3);
-            verifyNoInteractions(classService);
+            verifyNoInteractions(classChecker);
         }
 
         @Test
@@ -816,7 +816,7 @@ class SurveyResponseServiceTest {
     /** 현재 사용자가 운영자로 지정된 차수 */
     private UUID operatingClass() {
         UUID classId = UUID.randomUUID();
-        when(classService.isOperator(classId, CURRENT_USER_ID)).thenReturn(true);
+        when(classChecker.isOperator(classId, CURRENT_USER_ID)).thenReturn(true);
         return classId;
     }
 

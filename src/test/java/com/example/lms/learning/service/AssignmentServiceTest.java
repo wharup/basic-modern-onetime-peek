@@ -36,6 +36,7 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
 import com.example.lms.classes.common.ClassPermissions;
+import com.example.lms.classes.service.ClassChecker;
 import com.example.lms.classes.service.ClassService;
 import com.example.lms.classes.service.dto.ClassResponse;
 import com.example.lms.common.error.ApiException;
@@ -57,13 +58,12 @@ import com.example.lms.learning.service.dto.MySubmissionResponse;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Roles;
-import com.example.lms.security.SystemContextUtil;
 
 import jakarta.validation.ConstraintViolationException;
 
 /**
- * 과제의 기능을 유스케이스별로 묶어 확인한다. 매퍼와 다른 모듈의 Service는 목으로 대체하고, Service가 매퍼에 무엇을 넘기고 응답에
- * 무엇을 담는지를 확인한다. 과제의 순서, 제출 건수, 학습자의 수강 건과 수료 조건을 읽는 SQL은 {@code AssignmentMapperTest}가
+ * 과제의 기능을 유스케이스별로 묶어 확인한다. 매퍼와 다른 모듈의 Service, Checker는 목으로 대체하고, Service가 매퍼에 무엇을 넘기고 응답에
+ * 무엇을 담는지를 확인한다. 과제의 순서, 제출 건수, 학습자의 수강 건을 읽는 SQL은 {@code AssignmentMapperTest}가
  * 확인한다. 권한 확인, 검증, 접근 판단도 실제로 동작한다({@link ServiceTestConfig}).
  */
 @SpringJUnitConfig({ServiceTestConfig.class, AssignmentService.class, AssignmentAccessChecker.class})
@@ -86,6 +86,9 @@ class AssignmentServiceTest {
 
     @MockitoBean
     private ClassService classService;
+
+    @MockitoBean
+    private ClassChecker classChecker;
 
     @MockitoBean
     private CourseService courseService;
@@ -112,10 +115,6 @@ class AssignmentServiceTest {
         assertInvalid(() -> assignmentService.delete(null), "delete.assignmentId");
         assertInvalid(() -> assignmentService.copyFromCourse(null, id), "copyFromCourse.classId");
         assertInvalid(() -> assignmentService.copyFromCourse(id, null), "copyFromCourse.courseId");
-
-        //2. 시스템 처리도 같은지 확인
-        SystemContextUtil.runAsSystem(() -> assertInvalid(() -> assignmentService.isRequiredAllSubmitted(null),
-                "isRequiredAllSubmitted.enrollmentId"));
     }
 
     @Nested
@@ -187,7 +186,7 @@ class AssignmentServiceTest {
 
             //3. 운영자나 강사로 지정된 차수의 과제도 같은지 확인
             login(Roles.COURSE_INSTRUCTOR);
-            when(classService.isStaff(classId, CURRENT_USER_ID)).thenReturn(true);
+            when(classChecker.isStaff(classId, CURRENT_USER_ID)).thenReturn(true);
             assertThat(assignmentService.search(classId)).singleElement().satisfies(response -> {
                 assertThat(response.getSubmissionCount()).isEqualTo(7);
                 assertThat(response.getMySubmission()).isNull();
@@ -655,36 +654,6 @@ class AssignmentServiceTest {
         }
     }
 
-    @Nested
-    @DisplayName("수료 조건의 확인")
-    class IsRequiredAllSubmitted {
-
-        private final UUID enrollmentId = UUID.randomUUID();
-
-        @Test
-        void 제출하지_않은_필수_과제가_없어야_충족한다() {
-            //1. 제출하지 않은 필수 과제가 없으면 참인지 확인
-            assertThat(isRequiredAllSubmitted()).isTrue();
-
-            //2. 남아 있으면 거짓인지 확인
-            when(assignmentMapper.existsRequiredNotSubmitted(enrollmentId)).thenReturn(true);
-            assertThat(isRequiredAllSubmitted()).isFalse();
-        }
-
-        @Test
-        void 사용자는_호출할_수_없다() {
-            //1. 과제의 모든 권한을 가진 과정 총괄 관리자도 403인지 확인
-            assertThatThrownBy(() -> assignmentService.isRequiredAllSubmitted(enrollmentId))
-                    .isInstanceOfSatisfying(ApiException.class,
-                            e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
-        }
-
-        private boolean isRequiredAllSubmitted() {
-            return SystemContextUtil.<Boolean>callAsSystem(
-                    () -> assignmentService.isRequiredAllSubmitted(enrollmentId));
-        }
-    }
-
     /**
      * 운영자로 로그인해 강사로만 지정된 차수의 과제, 다른 운영자의 차수의 과제, 없는 과제가 모두 같은 404인지 확인한다. 변경하는 묶음마다 한
      * 번씩 부른다.
@@ -777,16 +746,16 @@ class AssignmentServiceTest {
     private UUID operatingClass() {
         login(Roles.COURSE_OPERATOR);
         UUID classId = UUID.randomUUID();
-        when(classService.isOperator(classId, CURRENT_USER_ID)).thenReturn(true);
-        when(classService.isStaff(classId, CURRENT_USER_ID)).thenReturn(true);
+        when(classChecker.isOperator(classId, CURRENT_USER_ID)).thenReturn(true);
+        when(classChecker.isStaff(classId, CURRENT_USER_ID)).thenReturn(true);
         return classId;
     }
 
     /** 현재 사용자가 강사로만 지정된 차수 */
     private UUID teachingClass() {
         UUID classId = UUID.randomUUID();
-        when(classService.isInstructor(classId, CURRENT_USER_ID)).thenReturn(true);
-        when(classService.isStaff(classId, CURRENT_USER_ID)).thenReturn(true);
+        when(classChecker.isInstructor(classId, CURRENT_USER_ID)).thenReturn(true);
+        when(classChecker.isStaff(classId, CURRENT_USER_ID)).thenReturn(true);
         return classId;
     }
 

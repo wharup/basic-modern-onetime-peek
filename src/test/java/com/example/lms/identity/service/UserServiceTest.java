@@ -157,8 +157,6 @@ class UserServiceTest {
         assertInvalid(() -> userService.replaceRoles(null, replaceRequest(List.of())), "replaceRoles.userId");
         assertInvalid(() -> userService.revokeRole(null, UUID.randomUUID()), "revokeRole.userId");
         assertInvalid(() -> userService.revokeRole(UUID.randomUUID(), null), "revokeRole.roleId");
-        assertInvalid(() -> userService.isAssignable(null, Roles.COURSE_OPERATOR), "isAssignable.userId");
-        assertInvalid(() -> userService.isAssignable(UUID.randomUUID(), null), "isAssignable.roleCode");
     }
 
     @Nested
@@ -1162,24 +1160,6 @@ class UserServiceTest {
             userRole.setGrantedAt(CREATED_AT);
             userRole.setGrantedBy(grantedBy);
             return userRole;
-        }
-    }
-
-    @Nested
-    @DisplayName("담당자로 지정할 수 있는 사용자 확인")
-    class IsAssignable {
-
-        @Test
-        void 묻는_사용자의_권한과_관계없이_그_역할을_가진_활성_사용자인지_반환한다() {
-            //1. 권한이 없는 사용자로 로그인하고, 운영자 역할을 가진 활성 사용자 준비
-            login(Set.of());
-            UUID userId = UUID.randomUUID();
-            when(userMapper.existsActiveByRole(userId, Roles.COURSE_OPERATOR)).thenReturn(true);
-
-            //2. 그 사용자의 그 역할만 true인지 확인
-            assertThat(userService.isAssignable(userId, Roles.COURSE_OPERATOR)).isTrue();
-            assertThat(userService.isAssignable(userId, Roles.COURSE_INSTRUCTOR)).isFalse();
-            assertThat(userService.isAssignable(UUID.randomUUID(), Roles.COURSE_OPERATOR)).isFalse();
         }
     }
 

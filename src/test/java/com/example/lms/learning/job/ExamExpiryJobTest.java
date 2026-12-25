@@ -18,8 +18,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
-import com.example.lms.classes.service.ClassService;
-import com.example.lms.classes.service.EnrollmentService;
+import com.example.lms.classes.service.ClassChecker;
+import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.learning.repository.ExamAnswerMapper;
 import com.example.lms.learning.repository.ExamAttemptMapper;
 import com.example.lms.learning.repository.ExamMapper;
@@ -53,10 +53,10 @@ class ExamExpiryJobTest {
     private ExamQuestionMapper questionMapper;
 
     @MockitoBean
-    private ClassService classService;
+    private ClassChecker classChecker;
 
     @MockitoBean
-    private EnrollmentService enrollmentService;
+    private EnrollmentChecker enrollmentChecker;
 
     @BeforeEach
     void 로그인한_사용자는_없고_저장은_성공한다() {

@@ -49,7 +49,6 @@ import com.example.lms.identity.service.dto.UserRoleResponse;
 import com.example.lms.identity.service.dto.UserSearchRequest;
 import com.example.lms.identity.service.dto.UserSort;
 import com.example.lms.identity.service.dto.UserUpdateRequest;
-import com.example.lms.security.PublicApi;
 import com.example.lms.security.RequirePermission;
 import com.example.lms.security.Roles;
 import com.example.lms.security.UserContextUtil;
@@ -363,17 +362,6 @@ public class UserService {
         return Arrays.asList(userRole.getUserId(), userRole.getUserEmail(), userRole.getUserName(),
                 userRole.getRoleId(), userRole.getRoleCode(), userRole.getRoleName(), userRole.getGrantedAt(),
                 userRole.getGrantedBy());
-    }
-
-    /**
-     * 이 역할이 필요한 담당자로 지정할 수 있는 사용자인가. 활성 사용자이고 그 역할을 가졌으면 true이다. 다른 모듈이 담당자를 지정할 때
-     * 묻는다. 묻는 사용자에게 사용자 조회 권한이 있는지에 기대지 않도록 권한을 요구하지 않는다. 판단만 답하며, 아닐 때 어떻게 응답할지는
-     * 묻는 쪽이 정한다. 사용자가 없을 때도 false이다.
-     */
-    @PublicApi
-    @Transactional(readOnly = true)
-    public boolean isAssignable(@NotNull UUID userId, @NotNull String roleCode) {
-        return userMapper.existsActiveByRole(userId, roleCode);
     }
 
     private UserEntity findUserOrThrow(UUID userId) {

@@ -41,8 +41,8 @@ import org.springframework.web.multipart.MultipartFile;
 import com.example.lms.ServiceTestConfig;
 import com.example.lms.classes.common.EnrollmentErrorCode;
 import com.example.lms.classes.common.LearningActivityEvent;
-import com.example.lms.classes.service.ClassService;
-import com.example.lms.classes.service.EnrollmentService;
+import com.example.lms.classes.service.ClassChecker;
+import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.common.error.ApiException;
 import com.example.lms.common.error.CommonErrorCode;
 import com.example.lms.common.error.ErrorCode;
@@ -77,7 +77,7 @@ import com.example.lms.security.Roles;
 import jakarta.validation.ConstraintViolationException;
 
 /**
- * 과제 제출의 기능을 유스케이스별로 묶어 확인한다. 매퍼, 다른 모듈의 Service, 파일 저장은 목으로 대체하고, Service가 매퍼에 무엇을
+ * 과제 제출의 기능을 유스케이스별로 묶어 확인한다. 매퍼, 다른 모듈의 Checker, 파일 저장은 목으로 대체하고, Service가 매퍼에 무엇을
  * 넘기고 응답에 무엇을 담는지를 확인한다. 넘긴 조건대로 SQL이 거르고 정렬하는지는 {@code SubmissionMapperTest}가, 파일의 확장자,
  * 크기, 이름의 규칙은 {@code SubmissionFileStorageTest}가 확인한다. 권한 확인, 검증, 접근 판단도 실제로 동작한다
  * ({@link ServiceTestConfig}).
@@ -106,10 +106,10 @@ class SubmissionServiceTest {
     private AssignmentMapper assignmentMapper;
 
     @MockitoBean
-    private ClassService classService;
+    private ClassChecker classChecker;
 
     @MockitoBean
-    private EnrollmentService enrollmentService;
+    private EnrollmentChecker enrollmentChecker;
 
     @MockitoBean
     private SubmissionFileStorage fileStorage;
@@ -394,7 +394,7 @@ class SubmissionServiceTest {
             //1. 채점된 본인의 제출물 조회
             // 본인의 수강 건인지만 확인하므로 수강이 끝난 뒤에도 조회된다
             SubmissionEntity mine = mySubmission(SubmissionStatus.GRADED);
-            when(enrollmentService.isOwnEnrolled(any(), any(), any())).thenReturn(false);
+            when(enrollmentChecker.isOwnEnrolled(any(), any(), any())).thenReturn(false);
             SubmissionResponse response = submissionService.get(mine.getAssignmentId(), mine.getId());
 
             //2. 모든 항목이 담겼는지 확인
@@ -595,7 +595,7 @@ class SubmissionServiceTest {
         @Test
         void 수강_중이_아니면_제출할_수_없다() {
             //1. 본인의 수강 건이지만 수강 중이 아니면 오류를 반환하는지 확인
-            when(enrollmentService.isOwnEnrolled(enrollmentId, CURRENT_USER_ID, classId)).thenReturn(false);
+            when(enrollmentChecker.isOwnEnrolled(enrollmentId, CURRENT_USER_ID, classId)).thenReturn(false);
             assertRejected(() -> submissionService.submit(assignmentId, createRequest(enrollmentId)),
                     EnrollmentErrorCode.ENROLLMENT_NOT_ENROLLED, "enrollmentId", enrollmentId);
             verify(submissionMapper, never()).insert(any());
@@ -635,7 +635,7 @@ class SubmissionServiceTest {
 
             //2. 수강 중이 아니어도 같은 404인지 확인
             // 과제가 있는지를 수강 상태보다 먼저 확인한다
-            when(enrollmentService.isOwnEnrolled(enrollmentId, CURRENT_USER_ID, classId)).thenReturn(false);
+            when(enrollmentChecker.isOwnEnrolled(enrollmentId, CURRENT_USER_ID, classId)).thenReturn(false);
             assertNotFound(() -> submissionService.submit(otherClass, createRequest(enrollmentId)), "assignmentId",
                     otherClass);
         }
@@ -782,7 +782,7 @@ class SubmissionServiceTest {
         void 수강_중이_아니면_재제출할_수_없다() {
             //1. 수료했거나 만료된 수강 건의 제출물이면 오류를 반환하는지 확인
             SubmissionEntity mine = mySubmission(SubmissionStatus.GRADED);
-            when(enrollmentService.isOwnEnrolled(any(), any(), any())).thenReturn(false);
+            when(enrollmentChecker.isOwnEnrolled(any(), any(), any())).thenReturn(false);
             assertRejected(() -> submissionService.resubmit(mine.getAssignmentId(), mine.getId(), updateRequest()),
                     EnrollmentErrorCode.ENROLLMENT_NOT_ENROLLED, "enrollmentId", mine.getEnrollmentId());
             verify(submissionMapper, never()).update(any(), any());
@@ -969,7 +969,7 @@ class SubmissionServiceTest {
         void 강사로_지정된_차수의_채점_전인_제출물이_있다() {
             login(Roles.COURSE_INSTRUCTOR);
             classId = UUID.randomUUID();
-            when(classService.isInstructor(classId, CURRENT_USER_ID)).thenReturn(true);
+            when(classChecker.isInstructor(classId, CURRENT_USER_ID)).thenReturn(true);
             submission = submission(classId, SubmissionStatus.SUBMITTED);
         }
 
@@ -1095,7 +1095,7 @@ class SubmissionServiceTest {
         void 강사로_지정되지_않은_차수의_과제는_없는_과제와_같은_404이다() {
             //1. 운영자로만 지정된 차수와 다른 강사의 차수의 과제가 404인지 확인
             UUID operating = staffClass();
-            when(classService.isOperator(operating, CURRENT_USER_ID)).thenReturn(true);
+            when(classChecker.isOperator(operating, CURRENT_USER_ID)).thenReturn(true);
             SubmissionEntity operated = submission(operating, SubmissionStatus.SUBMITTED);
             SubmissionEntity others = submission(UUID.randomUUID(), SubmissionStatus.SUBMITTED);
             for (SubmissionEntity target : List.of(operated, others)) {
@@ -1278,8 +1278,8 @@ class SubmissionServiceTest {
     /** 현재 사용자가 이 차수를 수강 중인 수강 건 */
     private UUID myEnrollment(UUID classId) {
         UUID enrollmentId = UUID.randomUUID();
-        when(enrollmentService.isOwner(enrollmentId, CURRENT_USER_ID)).thenReturn(true);
-        when(enrollmentService.isOwnEnrolled(enrollmentId, CURRENT_USER_ID, classId)).thenReturn(true);
+        when(enrollmentChecker.isOwner(enrollmentId, CURRENT_USER_ID)).thenReturn(true);
+        when(enrollmentChecker.isOwnEnrolled(enrollmentId, CURRENT_USER_ID, classId)).thenReturn(true);
         return enrollmentId;
     }
 
@@ -1317,7 +1317,7 @@ class SubmissionServiceTest {
     /** 현재 사용자가 담당자(운영자 또는 강사)로 지정된 차수 */
     private UUID staffClass() {
         UUID classId = UUID.randomUUID();
-        when(classService.isStaff(classId, CURRENT_USER_ID)).thenReturn(true);
+        when(classChecker.isStaff(classId, CURRENT_USER_ID)).thenReturn(true);
         return classId;
     }
 

@@ -24,7 +24,6 @@ import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseSurveyResponse;
 import com.example.lms.security.RequirePermission;
-import com.example.lms.security.RequireSystem;
 import com.example.lms.security.UserContextUtil;
 import com.example.lms.survey.common.SurveyExceptions;
 import com.example.lms.survey.common.SurveyPermissions;
@@ -45,7 +44,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 설문. 차수의 설문과 문항을 조회하고 등록, 수정, 삭제한다. 차수를 개설할 때의 복제와 수료 조건의 판단도 맡는다. 응답의 제출과 집계는
+ * 설문. 차수의 설문과 문항을 조회하고 등록, 수정, 삭제한다. 차수를 개설할 때의 복제도 맡는다. 응답의 제출과 집계는
  * {@link SurveyResponseService}가 맡는다.
  *
  * <p>응답이 한 건이라도 있으면 문항을 변경하거나 설문을 삭제할 수 없다. 조회와 수정, 삭제는 응답 기간과 무관하게 할 수 있다.
@@ -257,15 +256,6 @@ public class SurveyService {
         survey.setCloseAt(courseClass.getEndDate().atTime(CLOSE_TIME).atZone(timeZone).toInstant());
         surveyMapper.insert(survey);
         return survey;
-    }
-
-    // ---------- 시스템 처리 ----------
-
-    /** 수료 조건 가운데 설문을 충족하는가. 수강 건의 차수에 있는 필수 설문에 모두 응답했으면 true이다. 필수 설문이 없어도 true이다. */
-    @RequireSystem
-    @Transactional(readOnly = true)
-    public boolean isRequiredAllSubmitted(@NotNull UUID enrollmentId) {
-        return !surveyMapper.existsRequiredUnsubmitted(enrollmentId);
     }
 
     // ---------- 내부 ----------

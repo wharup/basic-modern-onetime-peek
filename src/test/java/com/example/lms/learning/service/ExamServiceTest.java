@@ -40,8 +40,9 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
 import com.example.lms.classes.common.ClassPermissions;
+import com.example.lms.classes.service.ClassChecker;
 import com.example.lms.classes.service.ClassService;
-import com.example.lms.classes.service.EnrollmentService;
+import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.classes.service.dto.ClassResponse;
 import com.example.lms.common.error.ApiException;
 import com.example.lms.common.error.ApiException.FieldViolation;
@@ -70,12 +71,11 @@ import com.example.lms.learning.service.dto.ExamUpdateRequest;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Roles;
-import com.example.lms.security.SystemContextUtil;
 
 import jakarta.validation.ConstraintViolationException;
 
 /**
- * 시험과 문항의 기능을 유스케이스별로 묶어 확인한다. 매퍼와 다른 모듈의 Service는 목으로 대체하고, Service가 매퍼에 무엇을 넘기고 응답에
+ * 시험과 문항의 기능을 유스케이스별로 묶어 확인한다. 매퍼와 다른 모듈의 Service, Checker는 목으로 대체하고, Service가 매퍼에 무엇을 넘기고 응답에
  * 무엇을 담는지를 확인한다. SQL이 거르고 정렬하는지는 {@code ExamMapperTest}와 {@code ExamQuestionMapperTest}가, 응시와 채점은
  * {@code ExamAttemptServiceTest}가 확인한다. 권한 확인과 검증, 접근 판단도 실제로 동작한다({@link ServiceTestConfig}).
  */
@@ -106,7 +106,10 @@ class ExamServiceTest {
     private ClassService classService;
 
     @MockitoBean
-    private EnrollmentService enrollmentService;
+    private ClassChecker classChecker;
+
+    @MockitoBean
+    private EnrollmentChecker enrollmentChecker;
 
     @MockitoBean
     private CourseService courseService;
@@ -136,10 +139,6 @@ class ExamServiceTest {
         assertInvalid(() -> examService.deleteQuestion(id, null), "deleteQuestion.examQuestionId");
         assertInvalid(() -> examService.copyFromCourse(null, null), "copyFromCourse.classId",
                 "copyFromCourse.courseId");
-
-        //2. 시스템 처리도 같은지 확인
-        SystemContextUtil.runAsSystem(() -> assertInvalid(() -> examService.isRequiredAllPassed(null),
-                "isRequiredAllPassed.enrollmentId"));
     }
 
     @Nested
@@ -279,7 +278,7 @@ class ExamServiceTest {
         void 수료한_수강생에게도_시험이_조회되지만_응시할_수는_없다() {
             //1. 수강 중이 아니라 수료한 수강생으로 로그인
             UUID enrollmentId = loginAsLearner();
-            when(enrollmentService.isEnrolled(CLASS_ID, CURRENT_USER_ID)).thenReturn(false);
+            when(enrollmentChecker.isEnrolled(CLASS_ID, CURRENT_USER_ID)).thenReturn(false);
             ExamOverviewEntity exam = openExam(2);
             exams(exam);
             when(attemptMapper.selectListByEnrollmentId(enrollmentId)).thenReturn(List.of(graded(exam, 90, true)));
@@ -358,7 +357,7 @@ class ExamServiceTest {
             UUID enrollmentId = UUID.randomUUID();
             login(Roles.LEARNER);
             when(examMapper.selectLearningEnrollmentId(CLASS_ID, CURRENT_USER_ID)).thenReturn(enrollmentId);
-            when(enrollmentService.isEnrolled(CLASS_ID, CURRENT_USER_ID)).thenReturn(true);
+            when(enrollmentChecker.isEnrolled(CLASS_ID, CURRENT_USER_ID)).thenReturn(true);
             return enrollmentId;
         }
     }
@@ -728,7 +727,7 @@ class ExamServiceTest {
             //1. 그 차수를 수강 중인 학습자로 로그인
             UUID examId = exam().getId();
             login(Roles.LEARNER);
-            when(enrollmentService.isEnrolled(CLASS_ID, CURRENT_USER_ID)).thenReturn(true);
+            when(enrollmentChecker.isEnrolled(CLASS_ID, CURRENT_USER_ID)).thenReturn(true);
             when(examMapper.selectLearningEnrollmentId(CLASS_ID, CURRENT_USER_ID)).thenReturn(UUID.randomUUID());
 
             //2. 조회 권한이 있어도 404인지 확인
@@ -1219,34 +1218,6 @@ class ExamServiceTest {
         }
     }
 
-    @Nested
-    @DisplayName("수료 판정의 시험 조건")
-    class IsRequiredAllPassed {
-
-        @Test
-        void 합격하지_않은_필수_시험이_없으면_충족하고_있으면_충족하지_않는다() {
-            //1. 합격하지 않은 필수 시험이 있는 수강 건 준비
-            UUID notPassed = UUID.randomUUID();
-            when(examMapper.existsRequiredNotPassed(notPassed)).thenReturn(true);
-
-            //2. 시스템 주체로 조건을 확인
-            assertThat(isRequiredAllPassed(notPassed)).isFalse();
-            assertThat(isRequiredAllPassed(UUID.randomUUID())).isTrue();
-        }
-
-        @Test
-        void 사용자는_시스템_처리를_실행할_수_없다() {
-            //1. 모든 권한을 가진 사용자가 불러도 403인지 확인
-            assertThatThrownBy(() -> examService.isRequiredAllPassed(UUID.randomUUID()))
-                    .isInstanceOfSatisfying(ApiException.class,
-                            e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
-        }
-
-        private boolean isRequiredAllPassed(UUID enrollmentId) {
-            return SystemContextUtil.<Boolean>callAsSystem(() -> examService.isRequiredAllPassed(enrollmentId));
-        }
-    }
-
     private static void assertExam(ExamResponse response, ExamOverviewEntity exam) {
         assertThat(response.getId()).isEqualTo(exam.getId());
         assertThat(response.getClassId()).isEqualTo(exam.getClassId());
@@ -1462,9 +1433,9 @@ class ExamServiceTest {
     }
 
     private void staff(boolean operator, boolean instructor) {
-        when(classService.isOperator(CLASS_ID, CURRENT_USER_ID)).thenReturn(operator);
-        when(classService.isInstructor(CLASS_ID, CURRENT_USER_ID)).thenReturn(instructor);
-        when(classService.isStaff(CLASS_ID, CURRENT_USER_ID)).thenReturn(true);
+        when(classChecker.isOperator(CLASS_ID, CURRENT_USER_ID)).thenReturn(operator);
+        when(classChecker.isInstructor(CLASS_ID, CURRENT_USER_ID)).thenReturn(instructor);
+        when(classChecker.isStaff(CLASS_ID, CURRENT_USER_ID)).thenReturn(true);
     }
 
     /** 시험의 권한을 모두 가진 사용자로 로그인한다. 역할은 다룰 수 있는 범위만 정한다. */

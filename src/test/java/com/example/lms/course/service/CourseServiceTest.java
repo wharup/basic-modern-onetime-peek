@@ -1173,50 +1173,6 @@ class CourseServiceTest {
         }
     }
 
-    @Nested
-    @DisplayName("과정 코드와 프로젝트의 등록 여부 확인")
-    class Usage {
-
-        @Test
-        void 과정_코드를_쓰는_과정이_있는지_확인한다() {
-            //1. 사용 중인 과정 코드 준비
-            when(courseMapper.existsByCode("SPRING_BASIC")).thenReturn(true);
-
-            //2. 그 코드만 사용 중인지 확인
-            assertThat(courseService.isCodeUsed("SPRING_BASIC")).isTrue();
-            assertThat(courseService.isCodeUsed("JAVA_BASIC")).isFalse();
-        }
-
-        @Test
-        void 프로젝트로_등록한_과정이_있는지_확인한다() {
-            //1. 과정을 등록한 프로젝트 준비
-            UUID courseDevProjectId = UUID.randomUUID();
-            when(courseMapper.existsBySourceProjectId(courseDevProjectId)).thenReturn(true);
-
-            //2. 그 프로젝트만 등록되었는지 확인
-            assertThat(courseService.isPublished(courseDevProjectId)).isTrue();
-            assertThat(courseService.isPublished(UUID.randomUUID())).isFalse();
-        }
-
-        @Test
-        void 과정_코드나_프로젝트_ID가_누락된_경우_오류를_반환한다() {
-            //1. null이나 공백을 넘기면 입력 오류를 반환하는지 확인
-            assertInvalid(() -> courseService.isCodeUsed(null), "isCodeUsed.code");
-            assertInvalid(() -> courseService.isCodeUsed(" "), "isCodeUsed.code");
-            assertInvalid(() -> courseService.isPublished(null), "isPublished.courseDevProjectId");
-        }
-
-        @Test
-        void 조회_권한이_없으면_403이다() {
-            //1. 조회 권한이 없는 사용자로 로그인
-            loginWithout(CoursePermissions.READ);
-
-            //2. 두 기능 모두 403인지 확인
-            assertForbidden(() -> courseService.isCodeUsed("SPRING_BASIC"), CoursePermissions.READ);
-            assertForbidden(() -> courseService.isPublished(UUID.randomUUID()), CoursePermissions.READ);
-        }
-    }
-
     /** 표준 구성과 차수의 건수를 제외한 과정의 정보가 응답에 담겼는지 확인한다. */
     private static void assertBasicInfo(CourseResponse response, CourseEntity course) {
         assertThat(response.getId()).isEqualTo(course.getId());

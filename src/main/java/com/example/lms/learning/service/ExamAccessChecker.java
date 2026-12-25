@@ -4,8 +4,8 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import com.example.lms.classes.service.ClassService;
-import com.example.lms.classes.service.EnrollmentService;
+import com.example.lms.classes.service.ClassChecker;
+import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.learning.repository.dto.ExamAttemptEntity;
 import com.example.lms.learning.repository.dto.ExamEntity;
 import com.example.lms.security.Roles;
@@ -24,17 +24,17 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ExamAccessChecker {
 
-    private final ClassService classService;
-    private final EnrollmentService enrollmentService;
+    private final ClassChecker classChecker;
+    private final EnrollmentChecker enrollmentChecker;
 
     /** 이 차수에 시험을 등록할 수 있는가. 과정 총괄 관리자이거나 그 차수의 운영자이면 true이다. */
     public boolean canCreate(UUID classId) {
-        return isCourseManager() || classService.isOperator(classId, UserContextUtil.getCurrentUserId());
+        return isCourseManager() || classChecker.isOperator(classId, UserContextUtil.getCurrentUserId());
     }
 
     /** 이 차수의 시험을 정답과 응시 현황까지 조회할 수 있는가. 과정 총괄 관리자이거나 그 차수의 운영자 또는 강사이면 true이다. */
     public boolean canReadByClass(UUID classId) {
-        return isCourseManager() || classService.isStaff(classId, UserContextUtil.getCurrentUserId());
+        return isCourseManager() || classChecker.isStaff(classId, UserContextUtil.getCurrentUserId());
     }
 
     /** 이 시험의 문항(정답 포함), 응시 현황, 답안을 조회하고 추출할 수 있는가. 응시자는 자기 응시로만 문항을 조회한다. */
@@ -49,12 +49,12 @@ public class ExamAccessChecker {
 
     /** 이 시험의 답안을 채점할 수 있는가. 채점은 강사로 지정된 차수에서만 하므로 과정 총괄 관리자와 운영자도 강사가 아니면 false이다. */
     public boolean canGrade(ExamEntity exam) {
-        return classService.isInstructor(exam.getClassId(), UserContextUtil.getCurrentUserId());
+        return classChecker.isInstructor(exam.getClassId(), UserContextUtil.getCurrentUserId());
     }
 
     /** 이 응시의 문항을 조회하고 답안을 저장하고 제출할 수 있는가. 응시자 본인이면 true이다. */
     public boolean canWrite(ExamAttemptEntity attempt) {
-        return enrollmentService.isOwner(attempt.getEnrollmentId(), UserContextUtil.getCurrentUserId());
+        return enrollmentChecker.isOwner(attempt.getEnrollmentId(), UserContextUtil.getCurrentUserId());
     }
 
     /** 이 응시의 결과를 조회할 수 있는가. 응시자 본인이거나 그 시험의 응시 현황을 조회할 수 있으면 true이다. */

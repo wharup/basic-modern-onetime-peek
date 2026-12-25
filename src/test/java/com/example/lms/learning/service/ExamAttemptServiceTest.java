@@ -39,8 +39,8 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.example.lms.ServiceTestConfig;
 import com.example.lms.classes.common.EnrollmentErrorCode;
 import com.example.lms.classes.common.LearningActivityEvent;
-import com.example.lms.classes.service.ClassService;
-import com.example.lms.classes.service.EnrollmentService;
+import com.example.lms.classes.service.ClassChecker;
+import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.common.error.ApiException;
 import com.example.lms.common.error.ApiException.FieldViolation;
 import com.example.lms.common.error.CommonErrorCode;
@@ -92,7 +92,7 @@ import com.example.lms.security.SystemContextUtil;
 import jakarta.validation.ConstraintViolationException;
 
 /**
- * 응시, 답안, 채점의 기능을 유스케이스별로 묶어 확인한다. 매퍼와 다른 모듈의 Service는 목으로 대체하고, Service가 매퍼에 무엇을 넘기고
+ * 응시, 답안, 채점의 기능을 유스케이스별로 묶어 확인한다. 매퍼와 다른 모듈의 Checker는 목으로 대체하고, Service가 매퍼에 무엇을 넘기고
  * 응답에 무엇을 담는지를 확인한다. SQL이 거르고 정렬하는지는 {@code ExamAttemptMapperTest}와 {@code ExamAnswerMapperTest}가,
  * 겹친 요청의 처리는 {@code ExamE2ETest}가 확인한다. 권한 확인과 검증, 접근 판단도 실제로 동작한다({@link ServiceTestConfig}).
  */
@@ -124,10 +124,10 @@ class ExamAttemptServiceTest {
     private ExamQuestionMapper questionMapper;
 
     @MockitoBean
-    private ClassService classService;
+    private ClassChecker classChecker;
 
     @MockitoBean
-    private EnrollmentService enrollmentService;
+    private EnrollmentChecker enrollmentChecker;
 
     /** 저장된 답안. 채점은 저장한 답안을 다시 조회하므로 매퍼의 목이 저장한 것을 함께 반환하게 한다 */
     private final List<ExamAnswerEntity> savedAnswers = new ArrayList<>();
@@ -135,8 +135,8 @@ class ExamAttemptServiceTest {
     @BeforeEach
     void 수강_중인_학습자이고_저장은_성공한다() {
         login(Roles.LEARNER);
-        when(enrollmentService.isOwner(ENROLLMENT_ID, CURRENT_USER_ID)).thenReturn(true);
-        when(enrollmentService.isOwnEnrolled(ENROLLMENT_ID, CURRENT_USER_ID, CLASS_ID)).thenReturn(true);
+        when(enrollmentChecker.isOwner(ENROLLMENT_ID, CURRENT_USER_ID)).thenReturn(true);
+        when(enrollmentChecker.isOwnEnrolled(ENROLLMENT_ID, CURRENT_USER_ID, CLASS_ID)).thenReturn(true);
         when(attemptMapper.update(any(), any())).thenReturn(1);
         when(attemptMapper.insert(any())).thenAnswer(invocation -> {
             stub(invocation.getArgument(0));
@@ -302,7 +302,7 @@ class ExamAttemptServiceTest {
         @Test
         void 수강_중이_아닌_수강_건으로는_시작할_수_없다() {
             //1. 수료, 만료, 취소되어 수강 중이 아닌 본인의 수강 건
-            when(enrollmentService.isOwnEnrolled(ENROLLMENT_ID, CURRENT_USER_ID, CLASS_ID)).thenReturn(false);
+            when(enrollmentChecker.isOwnEnrolled(ENROLLMENT_ID, CURRENT_USER_ID, CLASS_ID)).thenReturn(false);
             assertRejected(() -> start(exam()), EnrollmentErrorCode.ENROLLMENT_NOT_ENROLLED,
                     Map.of("enrollmentId", ENROLLMENT_ID));
             assertNotStarted();
@@ -313,7 +313,7 @@ class ExamAttemptServiceTest {
             //1. 처음에는 수강 중이었으나 자동 제출한 뒤에는 수강 중이 아닌 상황 준비
             ExamEntity exam = exam();
             attempts(exam, expiredAttempt(exam));
-            when(enrollmentService.isOwnEnrolled(ENROLLMENT_ID, CURRENT_USER_ID, CLASS_ID)).thenReturn(true, false);
+            when(enrollmentChecker.isOwnEnrolled(ENROLLMENT_ID, CURRENT_USER_ID, CLASS_ID)).thenReturn(true, false);
 
             //2. 시작하면 오류를 반환하고 새 응시를 저장하지 않는지 확인
             assertRejected(() -> start(exam), EnrollmentErrorCode.ENROLLMENT_NOT_ENROLLED,
@@ -333,7 +333,7 @@ class ExamAttemptServiceTest {
         @Test
         void 다른_사용자의_수강_건은_없는_수강_건과_같은_404이다() {
             //1. 본인의 것이 아닌 수강 건
-            when(enrollmentService.isOwner(ENROLLMENT_ID, CURRENT_USER_ID)).thenReturn(false);
+            when(enrollmentChecker.isOwner(ENROLLMENT_ID, CURRENT_USER_ID)).thenReturn(false);
             assertNotFound(() -> start(exam()), "enrollmentId", ENROLLMENT_ID);
             assertNotStarted();
         }
@@ -341,7 +341,7 @@ class ExamAttemptServiceTest {
         @Test
         void 수강_건의_차수에_속하지_않는_시험은_없는_시험과_같은_404이다() {
             //1. 수강 중이 아니어도 수강 상태보다 먼저 404인지 확인
-            when(enrollmentService.isOwnEnrolled(ENROLLMENT_ID, CURRENT_USER_ID, CLASS_ID)).thenReturn(false);
+            when(enrollmentChecker.isOwnEnrolled(ENROLLMENT_ID, CURRENT_USER_ID, CLASS_ID)).thenReturn(false);
             UUID examId = UUID.randomUUID();
             assertNotFound(() -> examAttemptService.start(examId, startRequest()), "examId", examId);
             assertNotStarted();
@@ -969,8 +969,8 @@ class ExamAttemptServiceTest {
         @Test
         void 수강이_취소된_뒤에도_본인의_결과가_조회된다() {
             //1. 수강 중이 아닌 본인의 수강 건 준비
-            when(enrollmentService.isOwnEnrolled(ENROLLMENT_ID, CURRENT_USER_ID, CLASS_ID)).thenReturn(false);
-            when(enrollmentService.isEnrolled(CLASS_ID, CURRENT_USER_ID)).thenReturn(false);
+            when(enrollmentChecker.isOwnEnrolled(ENROLLMENT_ID, CURRENT_USER_ID, CLASS_ID)).thenReturn(false);
+            when(enrollmentChecker.isEnrolled(CLASS_ID, CURRENT_USER_ID)).thenReturn(false);
 
             //2. 결과가 조회되는지 확인
             assertThat(examAttemptService.getResult(gradedAttempt(exam(), 90, true).getId()).getScore())
@@ -1928,10 +1928,10 @@ class ExamAttemptServiceTest {
 
     /** 담당 여부를 정한다. 담당자와 관리자는 그 차수의 수강생이 아니다 */
     private void staff(boolean operator, boolean instructor) {
-        when(classService.isOperator(CLASS_ID, CURRENT_USER_ID)).thenReturn(operator);
-        when(classService.isInstructor(CLASS_ID, CURRENT_USER_ID)).thenReturn(instructor);
-        when(classService.isStaff(CLASS_ID, CURRENT_USER_ID)).thenReturn(operator || instructor);
-        when(enrollmentService.isOwner(ENROLLMENT_ID, CURRENT_USER_ID)).thenReturn(false);
+        when(classChecker.isOperator(CLASS_ID, CURRENT_USER_ID)).thenReturn(operator);
+        when(classChecker.isInstructor(CLASS_ID, CURRENT_USER_ID)).thenReturn(instructor);
+        when(classChecker.isStaff(CLASS_ID, CURRENT_USER_ID)).thenReturn(operator || instructor);
+        when(enrollmentChecker.isOwner(ENROLLMENT_ID, CURRENT_USER_ID)).thenReturn(false);
     }
 
     /** 응시와 답안의 권한을 모두 가진 사용자로 로그인한다. 역할은 다룰 수 있는 범위만 정한다. */

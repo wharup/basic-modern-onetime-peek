@@ -4,7 +4,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import com.example.lms.classes.service.ClassService;
+import com.example.lms.classes.service.ClassChecker;
 import com.example.lms.security.Roles;
 import com.example.lms.security.UserContextUtil;
 import com.example.lms.survey.repository.SurveyMapper;
@@ -17,14 +17,14 @@ import lombok.RequiredArgsConstructor;
  * 차수의 설문을(담당 범위) 다룬다. 학습자는 수강 중이거나 수료한 차수의 설문을 조회만 한다(본인 범위). 강사로 지정된 차수는 설문의
  * 접근 범위가 아니다.
  *
- * <p>판단만 하고 boolean을 반환한다. 다룰 수 없을 때의 응답(404)은 묻는 Service의 본문이 정한다. 설문 관리자에게는 차수 조회 권한이
- * 없으므로 전체 범위인지를 먼저 확인한다. 응답을 제출할 수강 건이 본인의 것인지는 수강 Service에 묻는다.
+ * <p>판단만 하고 boolean을 반환한다. 다룰 수 없을 때의 응답(404)은 묻는 Service의 본문이 정한다. 응답을 제출할 수강 건이 본인의
+ * 것인지는 수강 모듈의 {@code EnrollmentChecker}에 묻는다.
  */
 @Component
 @RequiredArgsConstructor
 public class SurveyAccessChecker {
 
-    private final ClassService classService;
+    private final ClassChecker classChecker;
     private final SurveyMapper surveyMapper;
 
     /** 이 설문과 그 문항을 조회할 수 있는가. */
@@ -55,6 +55,6 @@ public class SurveyAccessChecker {
     /** 설문 관리자이거나 그 차수의 운영자인가. 설문 관리자면 차수의 담당자인지 묻지 않는다. */
     private boolean isInScope(UUID classId) {
         return UserContextUtil.getCurrentUser().hasRole(Roles.SURVEY_MANAGER)
-                || classService.isOperator(classId, UserContextUtil.getCurrentUserId());
+                || classChecker.isOperator(classId, UserContextUtil.getCurrentUserId());
     }
 }
