@@ -91,6 +91,7 @@ public class ExamAttemptController {
 
     @Operation(summary = "제출",
             description = "응시를 제출하고 객관식과 단답형을 자동 채점한다. 종료 시각이 지났어도 그때까지 저장된 답안으로 제출한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 이미 제출된 응시임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping("/exam-attempts/{examAttemptId}/submit")
@@ -100,6 +101,7 @@ public class ExamAttemptController {
 
     @Operation(summary = "결과 조회",
             description = "제출한 응시의 점수와 문항별 채점 결과를 조회한다. 정답은 응답하지 않는다. 채점이 끝나지 않았으면 점수와 합격 여부는 null이다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 아직 제출하지 않은 응시임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @GetMapping("/exam-attempts/{examAttemptId}/result")
@@ -117,6 +119,8 @@ public class ExamAttemptController {
 
     @Operation(summary = "응시, 점수 추출",
             description = "시험 응시 현황과 같은 조건의 응시를 csv 파일로 추출한다.")
+    @ApiResponse(responseCode = "200", description = "첨부 파일. UTF-8(BOM 포함) 형식이고 첫 줄은 열 이름임",
+            content = @Content(mediaType = "text/csv", schema = @Schema(type = "string", format = "binary")))
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`(필드 `format`): 지원하지 않는 형식이거나 추출할 행이 50,000건을 초과함",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @GetMapping("/exams/{examId}/exam-attempts/export")
@@ -135,6 +139,8 @@ public class ExamAttemptController {
 
     @Operation(summary = "문항별 답안 추출",
             description = "제출된 응시의 답안을 응시와 문항마다 한 행으로 csv 파일로 추출한다. 모든 유형의 문항을 포함하고 정답은 포함하지 않는다.")
+    @ApiResponse(responseCode = "200", description = "첨부 파일. UTF-8(BOM 포함) 형식이고 첫 줄은 열 이름임",
+            content = @Content(mediaType = "text/csv", schema = @Schema(type = "string", format = "binary")))
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`(필드 `format`): 지원하지 않는 형식이거나 추출할 행이 50,000건을 초과함",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @GetMapping("/exams/{examId}/exam-answers/export")
@@ -145,6 +151,7 @@ public class ExamAttemptController {
 
     @Operation(summary = "서술형 채점",
             description = "서술형 답안에 점수와 피드백을 저장한다. 그 차수의 강사만 채점한다. 응시의 모든 서술형이 채점되면 점수와 합격 여부가 확정된다. 이미 채점한 답안도 다시 채점할 수 있다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 서술형 문항의 답안이 아니거나 응시가 아직 제출되지 않음. `COMMON_VALIDATION_FAILED`(필드 `score`): 점수가 문항의 배점을 초과함",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping("/exam-answers/{examAnswerId}/grade")

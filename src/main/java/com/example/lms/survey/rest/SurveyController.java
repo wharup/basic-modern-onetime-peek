@@ -77,6 +77,7 @@ public class SurveyController {
 
     @Operation(summary = "설문 수정",
             description = "설문을 문항과 함께 전체 교체한다. 응답이 있는 설문은 제목, 필수 여부, 응답 기간만 변경할 수 있고 문항은 저장된 것과 같아야 한다. 응답이 없는 설문은 문항을 다시 등록하므로 문항의 ID가 변경된다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 응답이 있는 설문의 문항을 변경함, 설문을 조회한 뒤 다른 요청이 설문을 변경함. `COMMON_VALIDATION_FAILED`: 설문 등록과 같음",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/surveys/{surveyId}")

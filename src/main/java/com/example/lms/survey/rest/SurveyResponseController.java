@@ -68,6 +68,8 @@ public class SurveyResponseController {
 
     @Operation(summary = "설문 집계 추출",
             description = "응답 집계와 같은 내용을 csv 파일로 추출한다. 문항마다 평균, 값별 건수, 서술 답변이 한 행씩이다.")
+    @ApiResponse(responseCode = "200", description = "첨부 파일. UTF-8(BOM 포함) 형식이고 첫 줄은 열 이름임",
+            content = @Content(mediaType = "text/csv", schema = @Schema(type = "string", format = "binary")))
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`(필드 `format`): 지원하지 않는 형식임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @GetMapping("/surveys/{surveyId}/survey-responses/summary/export")

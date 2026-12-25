@@ -71,6 +71,7 @@ public class ExamController {
 
     @Operation(summary = "시험 수정",
             description = "시험을 수정한다. 응시 기록이 있으면 제목의 수정과 응시 종료 일시의 연장만 할 수 있다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 응시 기록이 있는 시험의 응시 조건, 합격 점수를 변경하거나 응시 종료 일시를 앞당김",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/exams/{examId}")
@@ -109,6 +110,7 @@ public class ExamController {
 
     @Operation(summary = "시험 문항 수정",
             description = "시험의 문항을 수정한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 응시 기록이 있는 시험. `COMMON_VALIDATION_FAILED`(필드 `choices`, `answer`): 유형별 선택지, 정답이 규칙에 어긋남. `COMMON_VALIDATION_FAILED`(필드 `sortOrder`): 같은 시험의 다른 문항이 이미 사용 중인 정렬 순서임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/exams/{examId}/exam-questions/{examQuestionId}")

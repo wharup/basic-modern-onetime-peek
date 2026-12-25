@@ -87,6 +87,7 @@ public class CourseDevProjectController {
 
     @Operation(summary = "프로젝트 기본 정보 수정",
             description = "프로젝트명과 개발과정의 메타 정보를 전체 교체한다. 과정 코드와 개정 대상은 변경할 수 없다. 반려된 프로젝트를 수정하면 상태가 `DEVELOPING`으로 전이한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 검수 중(`REVIEWING`)이거나 승인된(`APPROVED`) 프로젝트임. `details.courseDevProjectId`는 프로젝트 ID임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/course-dev-projects/{courseDevProjectId}")
@@ -98,6 +99,7 @@ public class CourseDevProjectController {
 
     @Operation(summary = "과정 개발자, 검수자 지정",
             description = "과정 개발자와 검수자를 함께 교체한다. null이면 그 담당자를 비운다. 이미 지정되어 있는 담당자는 역할을 다시 확인하지 않는다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`: 지정할 수 없는 사용자임(없거나 비활성이거나 필요한 역할이 없음)\n\n`COMMON_INVALID_STATE`: 승인된(`APPROVED`) 프로젝트임. `details.courseDevProjectId`는 프로젝트 ID임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/course-dev-projects/{courseDevProjectId}/assignees")
@@ -119,6 +121,7 @@ public class CourseDevProjectController {
 
     @Operation(summary = "검수 요청",
             description = "개발 커리큘럼이 완성되었는지 확인하고 상태를 `REVIEWING`으로 변경한다. 차시가 한 건 이상 있고 모든 시험과 설문에 문항이 한 건 이상 있어야 한다. 이전 반려 사유는 삭제된다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`: 개발 커리큘럼이 완성되지 않음. `errors`는 부족한 항목 전체이며 필드는 `lessons`, `exams[0].questions`처럼 개발 커리큘럼 조회 응답의 위치임\n\n`COMMON_INVALID_STATE`: 검수 중(`REVIEWING`)이거나 승인된(`APPROVED`) 프로젝트임. `details.courseDevProjectId`는 프로젝트 ID임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping("/course-dev-projects/{courseDevProjectId}/submit")
@@ -129,6 +132,7 @@ public class CourseDevProjectController {
 
     @Operation(summary = "검수 승인",
             description = "검수 중인 프로젝트를 승인한다. 승인된 프로젝트는 변경할 수 없다. 과정 개발자가 자신이 담당하는 프로젝트를 승인하면 403 오류를 반환하며 `details.courseDevProjectId`는 프로젝트 ID이다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 검수 중(`REVIEWING`)인 프로젝트가 아님. `details.courseDevProjectId`는 프로젝트 ID임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping("/course-dev-projects/{courseDevProjectId}/approve")
@@ -140,6 +144,7 @@ public class CourseDevProjectController {
 
     @Operation(summary = "검수 반려",
             description = "검수 중인 프로젝트를 사유와 함께 반려한다. 반려된 프로젝트는 다시 수정하고 검수를 요청할 수 있다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 검수 중(`REVIEWING`)인 프로젝트가 아님. `details.courseDevProjectId`는 프로젝트 ID임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping("/course-dev-projects/{courseDevProjectId}/reject")

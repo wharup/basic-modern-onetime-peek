@@ -75,6 +75,7 @@ public class NoticeController {
 
     @Operation(summary = "공지 수정",
             description = "공지의 내용을 전체 교체한다. 요청에 포함하지 않은 선택 필드는 기본값 또는 null로 저장된다. 공지의 대상(전체 또는 차수)과 상태는 변경되지 않는다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 보관된 공지는 수정할 수 없음",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/notices/{noticeId}")

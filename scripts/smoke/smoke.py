@@ -1249,6 +1249,10 @@ with urllib.request.urlopen(BASE.removesuffix("/api/v1") + "/v3/api-docs") as re
 # 정의서의 API 123개와 로그인이다
 operations = sum(m in ("get", "post", "put", "delete") for p in docs["paths"].values() for m in p)
 check("api docs operations", (res.status, {"operations": operations}), 200, lambda b: b["operations"] == 124)
+without_success = [f"{m.upper()} {path}" for path, p in docs["paths"].items() for m in p
+                   if m in ("get", "post", "put", "delete") and not any(c.startswith("2") for c in p[m]["responses"])]
+check("api docs success responses", (res.status, {"without_success": without_success}), 200,
+      lambda b: b["without_success"] == [])
 
 print()
 print("구간별 결과(통과/확인)")

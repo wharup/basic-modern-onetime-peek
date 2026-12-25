@@ -56,6 +56,7 @@ public class LessonProgressController {
 
     @Operation(summary = "진도 저장",
             description = "재생 위치를 저장하고 실제로 시청한 구간을 시청 시간에 더한다. 직전 저장에서 5초가 지나지 않았으면 저장하지 않고 저장되어 있는 값을 응답한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`ENROLLMENT_NOT_ENROLLED`: 수강 중이 아님. `COMMON_VALIDATION_FAILED`(필드 `positionSec`): 재생 위치가 차시의 재생 시간을 초과함",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/enrollments/{enrollmentId}/lesson-progresses/{lessonId}")
@@ -67,6 +68,8 @@ public class LessonProgressController {
 
     @Operation(summary = "진도 추출",
             description = "차수에서 승인된 적이 있는 수강 건과 차시마다 한 행으로 진도를 csv 파일로 추출한다.")
+    @ApiResponse(responseCode = "200", description = "첨부 파일. UTF-8(BOM 포함) 형식이고 첫 줄은 열 이름임",
+            content = @Content(mediaType = "text/csv", schema = @Schema(type = "string", format = "binary")))
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`(필드 `format`): 지원하지 않는 형식이거나 추출할 행이 50,000건을 초과함",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @GetMapping("/classes/{classId}/lesson-progresses/export")

@@ -35,6 +35,8 @@ public class UserRoleController {
 
     @Operation(summary = "사용자 역할 부여 현황 추출",
             description = "모든 사용자의 역할 부여 현황을 csv 파일로 추출한다. 지금 부여되어 있는 역할만 포함하며 회수한 역할은 포함하지 않는다.")
+    @ApiResponse(responseCode = "200", description = "첨부 파일. UTF-8(BOM 포함) 형식이고 첫 줄은 열 이름임",
+            content = @Content(mediaType = "text/csv", schema = @Schema(type = "string", format = "binary")))
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`(필드 `format`): 지원하지 않는 형식이거나 추출할 행이 50,000건을 초과함",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @GetMapping("/user-roles/export")
