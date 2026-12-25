@@ -111,8 +111,8 @@
         WHERE T.EXAM_ID = #{examId}
         <if test="status != null">AND T.STATUS = #{status}</if>
         <if test="keyword != null and !keyword.isBlank()">
-            <bind name="keywordPattern" value="'%' + keyword.trim().toLowerCase() + '%'"/>
-            AND LOWER(U.NAME) LIKE #{keywordPattern}
+            <bind name="keywordPattern" value="@com.example.lms.common.util.LikeUtil@contains(keyword)"/>
+            AND LOWER(U.NAME) LIKE #{keywordPattern} ESCAPE '\'
         </if>
     </sql>
 

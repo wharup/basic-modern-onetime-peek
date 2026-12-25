@@ -14,6 +14,6 @@ public class ExamAnswerSaveRequest {
 
     @NotBlank
     @Size(max = 5000)
-    @Schema(description = "답안. `MULTIPLE`은 1부터 시작하는 선택지 번호, `SHORT`는 1~500자, `ESSAY`는 1~5,000자이다. 앞뒤 공백은 제거하고 저장한다", example = "2")
+    @Schema(description = "답안. `MULTIPLE`은 1부터 시작하는 선택지 번호, `SHORT`는 1~500자, `ESSAY`는 1~5,000자이다. `SHORT`와 `ESSAY`의 앞뒤 공백은 제거하고 저장한다", example = "2")
     private String answerText;
 }

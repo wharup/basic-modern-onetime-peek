@@ -17,6 +17,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.example.lms.common.paging.PageQuery;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.learning.repository.dto.SubmissionEntity;
 import com.example.lms.learning.repository.dto.SubmissionHistoryEntity;
 import com.example.lms.learning.repository.dto.SubmissionOverviewEntity;
@@ -147,6 +148,19 @@ class SubmissionMapperTest {
 
         //3. 공백뿐이면 검색 조건을 적용하지 않는지 확인
         assertThat(names(criteria -> criteria.setKeyword("  "))).hasSize(2);
+    }
+
+    @Test
+    void selectList는_검색어의_퍼센트와_밑줄을_그_문자로_찾는다() {
+        //1. 퍼센트나 밑줄이 든 이름과, 그 자리에 다른 문자가 든 이름의 제출물 저장
+        insert("수강생50%", s -> { });
+        insert("수강생500", s -> { });
+        insert("user_name", s -> { });
+        insert("user-name", s -> { });
+
+        //2. 퍼센트와 밑줄을 임의의 문자가 아니라 그 문자로 찾는지 확인
+        assertThat(names(criteria -> criteria.setKeyword("50%"))).containsExactly("수강생50%");
+        assertThat(names(criteria -> criteria.setKeyword("r_n"))).containsExactly("user_name");
     }
 
     @Test
@@ -370,9 +384,12 @@ class SubmissionMapperTest {
     /** 채점 전인 제출물. 저장하지는 않는다. */
     private SubmissionEntity submission(UUID enrollmentId) {
         SubmissionEntity submission = new SubmissionEntity();
+        submission.setId(UuidV7.next());
         submission.setAssignmentId(assignmentId);
         submission.setEnrollmentId(enrollmentId);
         submission.setContent("내용");
+        submission.setStatus(SubmissionStatus.SUBMITTED);
+        submission.setVersionNo(1);
         submission.setSubmittedAt(BASE);
         submission.setUpdatedAt(BASE);
         return submission;
@@ -388,6 +405,7 @@ class SubmissionMapperTest {
 
     private static SubmissionHistoryEntity history(UUID submissionId, int versionNo) {
         SubmissionHistoryEntity history = new SubmissionHistoryEntity();
+        history.setId(UuidV7.next());
         history.setSubmissionId(submissionId);
         history.setVersionNo(versionNo);
         history.setContent("이력 내용");

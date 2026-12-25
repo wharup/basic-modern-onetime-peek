@@ -19,6 +19,7 @@ import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.classes.service.dto.ClassResponse;
 import com.example.lms.common.error.ApiException.FieldViolation;
 import com.example.lms.common.util.JsonUtil;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.common.web.RequestContextUtil;
 import com.example.lms.course.common.QuestionValidator;
 import com.example.lms.course.repository.dto.QuestionType;
@@ -143,7 +144,9 @@ public class ExamService {
     }
 
     private ExamEntity insert(UUID classId, ExamCreateRequest request) {
+        Instant now = Instant.now();
         ExamEntity exam = new ExamEntity();
+        exam.setId(UuidV7.next());
         exam.setClassId(classId);
         exam.setTitle(request.getTitle().trim());
         exam.setTimeLimitMin(request.getTimeLimitMin());
@@ -152,6 +155,8 @@ public class ExamService {
         exam.setRequired(request.isRequired());
         exam.setOpenAt(request.getOpenAt());
         exam.setCloseAt(request.getCloseAt());
+        exam.setCreatedAt(now);
+        exam.setUpdatedAt(now);
         examMapper.insert(exam);
         return exam;
     }
@@ -268,6 +273,7 @@ public class ExamService {
 
     private ExamQuestionEntity insertQuestion(UUID examId, ExamQuestionCreateRequest request) {
         ExamQuestionEntity question = new ExamQuestionEntity();
+        question.setId(UuidV7.next());
         question.setExamId(examId);
         question.setType(request.getType());
         question.setQuestion(request.getQuestion());
@@ -275,6 +281,7 @@ public class ExamService {
         question.setAnswer(toAnswer(request.getType(), request.getAnswer()));
         question.setPoints(request.getPoints());
         question.setSortOrder(request.getSortOrder());
+        question.setCreatedAt(Instant.now());
         questionMapper.insert(question);
         return question;
     }
@@ -360,7 +367,9 @@ public class ExamService {
     }
 
     private ExamEntity insertCopy(UUID classId, CourseExamResponse courseExam, Instant openAt, Instant closeAt) {
+        Instant now = Instant.now();
         ExamEntity exam = new ExamEntity();
+        exam.setId(UuidV7.next());
         exam.setClassId(classId);
         exam.setTitle(courseExam.getTitle());
         exam.setTimeLimitMin(courseExam.getTimeLimitMin());
@@ -369,12 +378,15 @@ public class ExamService {
         exam.setRequired(courseExam.isRequired());
         exam.setOpenAt(openAt);
         exam.setCloseAt(closeAt);
+        exam.setCreatedAt(now);
+        exam.setUpdatedAt(now);
         examMapper.insert(exam);
         return exam;
     }
 
     private void insertQuestionCopy(UUID examId, CourseExamQuestionResponse courseQuestion) {
         ExamQuestionEntity question = new ExamQuestionEntity();
+        question.setId(UuidV7.next());
         question.setExamId(examId);
         question.setType(courseQuestion.getType());
         question.setQuestion(courseQuestion.getQuestion());
@@ -382,6 +394,7 @@ public class ExamService {
         question.setAnswer(courseQuestion.getAnswer());
         question.setPoints(courseQuestion.getPoints());
         question.setSortOrder(courseQuestion.getSortOrder());
+        question.setCreatedAt(Instant.now());
         questionMapper.insert(question);
     }
 

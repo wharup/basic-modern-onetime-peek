@@ -18,6 +18,7 @@ import com.example.lms.common.file.CsvUtil;
 import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.learning.common.AssignmentExceptions;
 import com.example.lms.learning.common.SubmissionExceptions;
 import com.example.lms.learning.common.SubmissionPermissions;
@@ -132,13 +133,12 @@ public class SubmissionService {
         return CsvUtil.toExportFile(request.getFormat(), "submissions", EXPORT_HEADER, rows);
     }
 
-    /** 상한을 초과했는지 확인할 수 있도록 상한보다 한 건 많게 조회한다. */
     private static SubmissionQueryCriteria createQueryCriteria(UUID assignmentId, SubmissionExportRequest request) {
         SubmissionQueryCriteria queryCriteria = new SubmissionQueryCriteria();
         queryCriteria.setAssignmentId(assignmentId);
         queryCriteria.setStatus(request.getStatus());
         queryCriteria.setKeyword(request.getKeyword());
-        queryCriteria.setPage(PageQuery.of(0, ExportFile.MAX_ROWS + 1, SubmissionSort.class, null));
+        queryCriteria.setPage(PageQuery.forExport(SubmissionSort.class));
         return queryCriteria;
     }
 
@@ -206,9 +206,12 @@ public class SubmissionService {
     private static SubmissionEntity createSubmission(UUID assignmentId, SubmissionCreateRequest request,
             Instant now) {
         SubmissionEntity submission = new SubmissionEntity();
+        submission.setId(UuidV7.next());
         submission.setAssignmentId(assignmentId);
         submission.setEnrollmentId(request.getEnrollmentId());
         setBody(submission, request.getContent(), request.getFile());
+        submission.setStatus(SubmissionStatus.SUBMITTED);
+        submission.setVersionNo(1);
         submission.setSubmittedAt(now);
         submission.setUpdatedAt(now);
         return submission;
@@ -259,6 +262,7 @@ public class SubmissionService {
 
     private static SubmissionHistoryEntity createHistory(SubmissionEntity submission, Instant now) {
         SubmissionHistoryEntity history = new SubmissionHistoryEntity();
+        history.setId(UuidV7.next());
         history.setSubmissionId(submission.getId());
         history.setVersionNo(submission.getVersionNo());
         history.setContent(submission.getContent());

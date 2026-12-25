@@ -15,6 +15,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.example.lms.classes.repository.dto.EnrollmentStatus;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.learning.repository.dto.AttemptStatus;
 import com.example.lms.learning.repository.dto.ExamEntity;
@@ -89,7 +90,7 @@ class ExamMapperTest {
     @Test
     void update는_소속_차수와_생성_일시를_뺀_모든_값을_변경한다() {
         //1. 시험 둘 저장
-        ExamEntity before = insert("중간 시험", e -> { });
+        ExamEntity before = insert("중간 시험", e -> e.setRequired(false));
         ExamEntity other = insert("기말 시험", e -> { });
 
         //2. 모든 필드를 변경하여 저장
@@ -234,12 +235,13 @@ class ExamMapperTest {
     /** 모든 필드를 기본값과 다르게 채운 시험. 저장하지 않은 상태로 반환한다. */
     private ExamEntity fullExam() {
         ExamEntity exam = new ExamEntity();
+        exam.setId(UuidV7.next());
         exam.setClassId(classId);
         exam.setTitle("모든 필드");
         exam.setTimeLimitMin(45);
         exam.setPassScore(65);
         exam.setMaxAttempts(3);
-        exam.setRequired(false);
+        exam.setRequired(true);
         exam.setOpenAt(BASE.plusSeconds(10));
         exam.setCloseAt(BASE.plusSeconds(20));
         exam.setCreatedAt(BASE.plusSeconds(30));
@@ -250,10 +252,13 @@ class ExamMapperTest {
     /** 필수 시험에서 필요한 값만 변경하여 저장한다. */
     private ExamEntity insert(String title, Consumer<ExamEntity> values) {
         ExamEntity exam = new ExamEntity();
+        exam.setId(UuidV7.next());
         exam.setClassId(classId);
         exam.setTitle(title);
         exam.setTimeLimitMin(30);
         exam.setPassScore(70);
+        exam.setMaxAttempts(1);
+        exam.setRequired(true);
         exam.setOpenAt(BASE);
         exam.setCloseAt(BASE.plusSeconds(3600));
         exam.setCreatedAt(BASE);

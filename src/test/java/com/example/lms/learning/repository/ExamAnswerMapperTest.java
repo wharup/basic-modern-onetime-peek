@@ -17,6 +17,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.example.lms.common.paging.PageQuery;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.learning.repository.dto.AttemptStatus;
 import com.example.lms.learning.repository.dto.EssayAnswerEntity;
@@ -193,7 +194,7 @@ class ExamAnswerMapperTest {
         insert(insertAttempt(examId, "박학습", 1, AttemptStatus.IN_PROGRESS, BASE), essay, a -> { });
 
         //2. 먼저 시작한 응시부터 문항의 순서대로 모든 필드가 조회되는지 확인
-        assertThat(answerMapper.selectExportList(examId, null, 10))
+        assertThat(answerMapper.selectExportList(examId, null, PageQuery.of(0, 10)))
                 .extracting(ExamAnswerExportEntity::getAttemptId, ExamAnswerExportEntity::getUserName,
                         ExamAnswerExportEntity::getAttemptNo, ExamAnswerExportEntity::getQuestionOrder,
                         ExamAnswerExportEntity::getType, ExamAnswerExportEntity::getQuestion,
@@ -203,11 +204,15 @@ class ExamAnswerMapperTest {
                         tuple(kim, "김학습", 2, 2, QuestionType.ESSAY, "서술하라", "답", null, 55, 60),
                         tuple(lee, "이학습", 1, 2, QuestionType.ESSAY, "서술하라", null, null, null, 60));
 
-        //3. 채점 여부와 건수의 상한이 적용되는지 확인
-        assertThat(answerMapper.selectExportList(examId, true, 10)).hasSize(2);
-        assertThat(answerMapper.selectExportList(examId, false, 10)).extracting(ExamAnswerExportEntity::getAttemptId)
+        //3. 채점 여부와 조회 범위가 적용되는지 확인
+        assertThat(answerMapper.selectExportList(examId, true, PageQuery.of(0, 10))).hasSize(2);
+        assertThat(answerMapper.selectExportList(examId, false, PageQuery.of(0, 10)))
+                .extracting(ExamAnswerExportEntity::getAttemptId)
                 .containsExactly(lee);
-        assertThat(answerMapper.selectExportList(examId, null, 1)).hasSize(1);
+        assertThat(answerMapper.selectExportList(examId, null, PageQuery.of(0, 1))).hasSize(1);
+        assertThat(answerMapper.selectExportList(examId, null, PageQuery.of(1, 1)))
+                .extracting(ExamAnswerExportEntity::getAttemptId, ExamAnswerExportEntity::getQuestionOrder)
+                .containsExactly(tuple(kim, 2));
     }
 
     /** 채점 여부에 일치하는 서술형 답안의 ID. 건수도 같은 조건으로 세는지 함께 확인한다. */
@@ -229,6 +234,7 @@ class ExamAnswerMapperTest {
     /** 모든 필드를 채운 답안. 저장하지 않은 상태로 반환한다. */
     private ExamAnswerEntity fullAnswer() {
         ExamAnswerEntity answer = new ExamAnswerEntity();
+        answer.setId(UuidV7.next());
         answer.setAttemptId(kim);
         answer.setQuestionId(essay);
         answer.setAnswerText("모든 필드");
@@ -244,6 +250,7 @@ class ExamAnswerMapperTest {
     /** 채점하지 않은 답안에서 필요한 값만 변경하여 저장한다. */
     private ExamAnswerEntity insert(UUID attemptId, UUID questionId, Consumer<ExamAnswerEntity> values) {
         ExamAnswerEntity answer = new ExamAnswerEntity();
+        answer.setId(UuidV7.next());
         answer.setAttemptId(attemptId);
         answer.setQuestionId(questionId);
         answer.setAnswerText("답");

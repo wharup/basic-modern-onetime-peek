@@ -203,9 +203,10 @@ class ExamE2ETest {
         UUID last = insertExpiredAttempt(examId, insertEnrollment(insertUser("최학습", Roles.LEARNER)), question, "2",
                 1);
 
-        //2. 두 응시 사이에 처리할 응시의 객관식 답안에 숫자가 아닌 값을 저장해 채점이 실패하게 한다
-        UUID failing = insertExpiredAttempt(examId, insertEnrollment(insertUser("이학습", Roles.LEARNER)), question,
-                "가", 2);
+        //2. 두 응시 사이에 처리할 응시는 정답이 저장되지 않은 단답형 문항에 답해 채점이 실패하게 한다
+        UUID brokenExamId = insertExam();
+        UUID failing = insertExpiredAttempt(brokenExamId, insertEnrollment(insertUser("이학습", Roles.LEARNER)),
+                insertQuestion(brokenExamId, QuestionType.SHORT, 100, 1), "답", 2);
 
         //3. 배치를 실행하면 두 응시가 100점으로 확정되고 제출 일시가 종료 시각인지 확인
         examExpiryJob.submitExpiredAttempts();

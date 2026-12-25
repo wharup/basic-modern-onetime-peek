@@ -32,7 +32,7 @@ public class ExamQuestionUpdateRequest {
     private List<String> choices;
 
     @Size(max = 500)
-    @Schema(description = "정답. `MULTIPLE`은 1부터 시작하는 선택지 번호, `SHORT`는 1~500자이며 두 유형에서는 필수이다. `ESSAY`이면 저장하지 않는다. 앞뒤 공백은 제거하고 저장한다", nullable = true)
+    @Schema(description = "정답. `MULTIPLE`은 1부터 시작하는 선택지 번호, `SHORT`는 1~500자이며 두 유형에서는 필수이다. `ESSAY`이면 저장하지 않는다. `SHORT`의 앞뒤 공백은 제거하고 저장한다", nullable = true)
     private String answer;
 
     @NotNull

@@ -131,7 +131,7 @@
         JOIN USERS U ON U.ID = E.USER_ID
         WHERE <include refid="submittedWhere"/>
         ORDER BY T.STARTED_AT, T.ID, Q.SORT_ORDER
-        LIMIT #{limit}
+        LIMIT #{page.size} OFFSET #{page.offset}
     </select>
 
 </mapper>

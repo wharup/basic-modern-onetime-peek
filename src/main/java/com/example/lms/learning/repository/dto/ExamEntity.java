@@ -3,8 +3,6 @@ package com.example.lms.learning.repository.dto;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,7 +12,7 @@ import lombok.Setter;
 public class ExamEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 차수 */
     private UUID classId;
@@ -29,10 +27,10 @@ public class ExamEntity {
     private int passScore;
 
     /** 최대 응시 횟수(1~10) */
-    private int maxAttempts = 1;
+    private int maxAttempts;
 
     /** 수료 조건 포함 여부. true이면 수료하려면 합격해야 한다 */
-    private boolean required = true;
+    private boolean required;
 
     /** 응시 시작 일시 */
     private Instant openAt;
@@ -41,10 +39,10 @@ public class ExamEntity {
     private Instant closeAt;
 
     /** 생성 일시 */
-    private Instant createdAt = Instant.now();
+    private Instant createdAt;
 
     /** 수정 일시 */
-    private Instant updatedAt = Instant.now();
+    private Instant updatedAt;
 
     // 상태를 묻는 메서드이다.
 

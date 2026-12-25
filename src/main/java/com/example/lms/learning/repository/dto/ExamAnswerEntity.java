@@ -3,8 +3,6 @@ package com.example.lms.learning.repository.dto;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,7 +12,7 @@ import lombok.Setter;
 public class ExamAnswerEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 시험 응시 */
     private UUID attemptId;
@@ -38,8 +36,8 @@ public class ExamAnswerEntity {
     private UUID gradedBy;
 
     /** 답안 저장 일시 */
-    private Instant answeredAt = Instant.now();
+    private Instant answeredAt;
 
     /** 수정 일시 */
-    private Instant updatedAt = Instant.now();
+    private Instant updatedAt;
 }

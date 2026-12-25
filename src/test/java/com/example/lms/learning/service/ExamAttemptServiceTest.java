@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -185,6 +184,7 @@ class ExamAttemptServiceTest {
         void 응시를_시작하면_진행_중인_응시가_생성된다() {
             //1. 응시한 적이 없는 시험의 응시 시작
             ExamEntity exam = exam();
+            Instant before = Instant.now();
             ExamAttemptResponse response = start(exam);
 
             //2. 첫 회차가 진행 중으로 저장되었는지 확인
@@ -193,7 +193,9 @@ class ExamAttemptServiceTest {
             assertThat(saved.getEnrollmentId()).isEqualTo(ENROLLMENT_ID);
             assertThat(saved.getAttemptNo()).isEqualTo(1);
             assertThat(saved.getStatus()).isEqualTo(AttemptStatus.IN_PROGRESS);
-            assertThat(saved.getStartedAt()).isNotNull();
+            assertThat(saved.getId()).isNotNull();
+            assertThat(saved.getStartedAt()).isBetween(before, Instant.now());
+            assertThat(saved.getUpdatedAt()).isEqualTo(saved.getStartedAt());
             assertThat(saved.getScore()).isNull();
             assertThat(saved.getPassed()).isNull();
             assertThat(saved.getSubmittedAt()).isNull();
@@ -464,6 +466,7 @@ class ExamAttemptServiceTest {
             ExamQuestionEntity essay = essay(40);
             questions(exam, multiple, shortAnswer, essay);
             UUID attemptId = attempt(exam, AttemptStatus.IN_PROGRESS).getId();
+            Instant before = Instant.now();
             examAttemptService.saveAnswer(attemptId, multiple.getId(), saveRequest("1"));
             examAttemptService.saveAnswer(attemptId, shortAnswer.getId(), saveRequest(" 부산 "));
             examAttemptService.saveAnswer(attemptId, essay.getId(), saveRequest("서술"));
@@ -474,6 +477,13 @@ class ExamAttemptServiceTest {
                     .containsExactly(tuple(attemptId, multiple.getId(), "1", null, null),
                             tuple(attemptId, shortAnswer.getId(), "부산", null, null),
                             tuple(attemptId, essay.getId(), "서술", null, null));
+
+            //3. 답안마다 다른 ID를 생성하고 저장 일시와 수정 일시에 같은 시각을 넣었는지 확인
+            assertThat(savedAnswers).extracting(ExamAnswerEntity::getId).doesNotContainNull().doesNotHaveDuplicates();
+            assertThat(savedAnswers).allSatisfy(saved -> {
+                assertThat(saved.getAnsweredAt()).isBetween(before, Instant.now());
+                assertThat(saved.getUpdatedAt()).isEqualTo(saved.getAnsweredAt());
+            });
         }
 
         @Test
@@ -650,6 +660,7 @@ class ExamAttemptServiceTest {
             answer(attempt, word, " SEOUL ");
 
             //2. 제출
+            Instant before = Instant.now();
             examAttemptService.submit(attempt.getId());
 
             //3. 문항마다 정답 여부와 점수가 저장되었는지 확인. 답하지 않은 문항에는 빈 답안이 저장된다
@@ -660,7 +671,31 @@ class ExamAttemptServiceTest {
             for (ExamAnswerEntity answered : savedAnswers.subList(0, 3)) {
                 verify(answerMapper).update(answered);
             }
-            verify(answerMapper).insert(savedAnswers.get(3));
+            ExamAnswerEntity empty = savedAnswers.get(3);
+            verify(answerMapper).insert(empty);
+
+            //4. 빈 답안에 ID를 생성하고 저장 일시와 수정 일시에 같은 시각을 넣었는지 확인
+            assertThat(empty.getId()).isNotNull();
+            assertThat(empty.getAnsweredAt()).isBetween(before, Instant.now());
+            assertThat(empty.getUpdatedAt()).isEqualTo(empty.getAnsweredAt());
+        }
+
+        @Test
+        void 저장된_객관식_답안이_숫자가_아니면_오류_없이_오답으로_채점한다() {
+            //1. 저장할 때의 형식 검사를 거치지 않은 답안이 있는 응시 준비
+            ExamEntity exam = exam();
+            ExamQuestionEntity broken = multiple("2", 40);
+            ExamQuestionEntity right = multiple("2", 60);
+            questions(exam, broken, right);
+            ExamAttemptEntity attempt = attempt(exam, AttemptStatus.IN_PROGRESS);
+            ExamAnswerEntity brokenAnswer = answer(attempt, broken, "나");
+            answer(attempt, right, "2");
+
+            //2. 제출하면 그 문항만 0점이고 점수가 확정되는지 확인
+            examAttemptService.submit(attempt.getId());
+            assertThat(brokenAnswer.getCorrect()).isFalse();
+            assertThat(brokenAnswer.getScore()).isZero();
+            assertGraded(attempt, 60, false);
         }
 
         @Test
@@ -1189,7 +1224,7 @@ class ExamAttemptServiceTest {
             assertThat(criteria.getStatus()).isEqualTo(AttemptStatus.GRADED);
             assertThat(criteria.getKeyword()).isEqualTo("김");
             assertThat(criteria.getPage())
-                    .isEqualTo(new PageQuery<>(0, ExportFile.MAX_ROWS + 1, ExamAttemptSort.SUBMITTED_AT_DESC));
+                    .isEqualTo(PageQuery.forExport(ExamAttemptSort.class));
         }
 
         @Test
@@ -1354,7 +1389,7 @@ class ExamAttemptServiceTest {
             multiple.setCorrect(true);
             multiple.setScore(50);
             ExamAnswerExportEntity essay = exportEntity(2, QuestionType.ESSAY);
-            when(answerMapper.selectExportList(any(), any(), anyInt())).thenReturn(List.of(multiple, essay));
+            when(answerMapper.selectExportList(any(), any(), any())).thenReturn(List.of(multiple, essay));
 
             //2. 추출
             ExportFile file = examAttemptService.exportAnswers(exam().getId(), new ExamAnswerExportRequest());
@@ -1377,7 +1412,7 @@ class ExamAttemptServiceTest {
             examAttemptService.exportAnswers(examId, request);
 
             //2. 선택한 조건을 넘기고 상한보다 한 건 많게 조회했는지 확인
-            verify(answerMapper).selectExportList(examId, true, ExportFile.MAX_ROWS + 1);
+            verify(answerMapper).selectExportList(examId, true, PageQuery.forExport());
         }
 
         @Test
@@ -1391,7 +1426,7 @@ class ExamAttemptServiceTest {
                     CommonErrorCode.COMMON_NOT_ALLOWED_VALUE);
 
             //2. 답안이 상한보다 한 건 많은 경우
-            when(answerMapper.selectExportList(any(), any(), anyInt())).thenReturn(
+            when(answerMapper.selectExportList(any(), any(), any())).thenReturn(
                     Collections.nCopies(ExportFile.MAX_ROWS + 1, exportEntity(1, QuestionType.ESSAY)));
             assertViolation(() -> examAttemptService.exportAnswers(examId, new ExamAnswerExportRequest()), "format",
                     CommonErrorCode.COMMON_LIMIT_EXCEEDED);
@@ -1787,11 +1822,13 @@ class ExamAttemptServiceTest {
     /** 지금이 응시 기간이고 제한 시간 30분, 합격 점수 70, 최대 2회인 시험 */
     private ExamEntity exam() {
         ExamEntity exam = new ExamEntity();
+        exam.setId(UUID.randomUUID());
         exam.setClassId(CLASS_ID);
         exam.setTitle("중간 시험");
         exam.setTimeLimitMin(30);
         exam.setPassScore(70);
         exam.setMaxAttempts(2);
+        exam.setRequired(true);
         exam.setOpenAt(Instant.now().minus(1, ChronoUnit.HOURS));
         exam.setCloseAt(Instant.now().plus(1, ChronoUnit.HOURS));
         when(examMapper.selectById(exam.getId())).thenReturn(exam);
@@ -1825,6 +1862,7 @@ class ExamAttemptServiceTest {
 
     private ExamQuestionEntity question(QuestionType type, String answer, int points) {
         ExamQuestionEntity question = new ExamQuestionEntity();
+        question.setId(UUID.randomUUID());
         question.setType(type);
         question.setQuestion("문항");
         question.setAnswer(answer);
@@ -1862,12 +1900,14 @@ class ExamAttemptServiceTest {
     /** 본인의 첫 회차 응시. 종료 시각까지 20분이 남았다 */
     private ExamAttemptEntity attempt(ExamEntity exam, AttemptStatus status) {
         ExamAttemptEntity attempt = new ExamAttemptEntity();
+        attempt.setId(UUID.randomUUID());
         attempt.setExamId(exam.getId());
         attempt.setEnrollmentId(ENROLLMENT_ID);
         attempt.setAttemptNo(1);
         attempt.setStatus(status);
         attempt.setStartedAt(Instant.now().minus(10, ChronoUnit.MINUTES));
         attempt.setExpiresAt(Instant.now().plus(20, ChronoUnit.MINUTES));
+        attempt.setUpdatedAt(attempt.getStartedAt());
         stub(attempt);
         return attempt;
     }
@@ -1898,9 +1938,12 @@ class ExamAttemptServiceTest {
     /** 저장된 답안. answerText가 null이면 답하지 않은 문항의 빈 답안이다 */
     private ExamAnswerEntity answer(ExamAttemptEntity attempt, ExamQuestionEntity question, String answerText) {
         ExamAnswerEntity answer = new ExamAnswerEntity();
+        answer.setId(UUID.randomUUID());
         answer.setAttemptId(attempt.getId());
         answer.setQuestionId(question.getId());
         answer.setAnswerText(answerText);
+        answer.setAnsweredAt(attempt.getStartedAt());
+        answer.setUpdatedAt(attempt.getStartedAt());
         savedAnswers.add(answer);
         when(answerMapper.selectById(answer.getId())).thenReturn(answer);
         when(answerMapper.selectByAttemptIdAndQuestionId(attempt.getId(), question.getId())).thenReturn(answer);

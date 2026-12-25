@@ -13,6 +13,7 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.learning.repository.dto.ExamQuestionEntity;
 
@@ -139,6 +140,7 @@ class ExamQuestionMapperTest {
     /** 모든 필드를 채운 문항. 저장하지 않은 상태로 반환한다. */
     private static ExamQuestionEntity fullQuestion(UUID examId, int sortOrder) {
         ExamQuestionEntity question = new ExamQuestionEntity();
+        question.setId(UuidV7.next());
         question.setExamId(examId);
         question.setType(QuestionType.MULTIPLE);
         question.setQuestion("문항");

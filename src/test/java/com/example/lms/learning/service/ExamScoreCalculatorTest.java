@@ -3,6 +3,7 @@ package com.example.lms.learning.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -45,6 +46,21 @@ class ExamScoreCalculatorTest {
         assertThat(isCorrect(QuestionType.MULTIPLE, "2", "2")).isTrue();
         assertThat(isCorrect(QuestionType.MULTIPLE, "2", "02")).isTrue();
         assertThat(isCorrect(QuestionType.MULTIPLE, "2", "1")).isFalse();
+    }
+
+    @Test
+    void 객관식_답안의_앞뒤_공백은_무시하고_비교한다() {
+        //1. 앞뒤에 공백이 있어도 같은 번호이면 정답이고 다른 번호이면 오답인지 확인
+        assertThat(isCorrect(QuestionType.MULTIPLE, "2", " 2 ")).isTrue();
+        assertThat(isCorrect(QuestionType.MULTIPLE, "2", " 1 ")).isFalse();
+    }
+
+    @Test
+    void 숫자가_아닌_객관식_답안은_오답이다() {
+        //1. 글자, 빈 문자열, 공백, 소수, int의 범위를 초과하는 수가 예외 없이 오답인지 확인
+        for (String answerText : List.of("가", "2번", "", " ", "2.0", "99999999999")) {
+            assertThat(isCorrect(QuestionType.MULTIPLE, "2", answerText)).as(answerText).isFalse();
+        }
     }
 
     @Test
