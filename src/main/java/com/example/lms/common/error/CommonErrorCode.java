@@ -29,5 +29,21 @@ public enum CommonErrorCode implements ErrorCode {
     COMMON_MIN,
     COMMON_MAX,
     COMMON_ORDERED,
-    COMMON_SORT_NOT_ALLOWED
+    COMMON_SORT_NOT_ALLOWED,
+    COMMON_EMAIL,
+    COMMON_PATTERN,
+    COMMON_NOT_EMPTY,
+    COMMON_POSITIVE,
+    COMMON_DECIMAL_MIN,
+    COMMON_DECIMAL_MAX,
+
+    // 본문에서 확인하는 검증 실패 사유. {Entity}Exceptions가 ApiException.validation으로 생성한다
+    /** 이미 사용 중인 값이거나 목록 안에서 중복된 값 */
+    COMMON_DUPLICATE_VALUE,
+    /** 없거나 지정할 수 없는 대상의 ID */
+    COMMON_INVALID_REFERENCE,
+    /** 허용하지 않는 값(형식, 선택지 밖의 값) */
+    COMMON_NOT_ALLOWED_VALUE,
+    /** 상한 초과(건수, 크기, 점수) */
+    COMMON_LIMIT_EXCEEDED
 }

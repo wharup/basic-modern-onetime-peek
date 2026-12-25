@@ -105,6 +105,12 @@ public class ApiException extends RuntimeException {
                 List.of(new FieldViolation(field, value, reason, params)));
     }
 
+    /** 여러 필드에 대한 검증 실패(400). 완결성 검사나 가져오기처럼 위반을 모아서 반환할 때 쓴다. */
+    public static ApiException validation(List<FieldViolation> violations) {
+        return new ApiException(HttpStatus.BAD_REQUEST, CommonErrorCode.COMMON_VALIDATION_FAILED,
+                List.copyOf(violations));
+    }
+
     /** 검증에 실패한 필드, 들어온 값, 사유. */
     public record FieldViolation(String field, Object value, ErrorCode reason, Map<String, ?> params) {
     }

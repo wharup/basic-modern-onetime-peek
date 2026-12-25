@@ -22,6 +22,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.example.lms.common.error.ApiException;
@@ -166,6 +168,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MissingServletRequestParameterException.class)
     ResponseEntity<ErrorResponse> handle(MissingServletRequestParameterException e) {
         return validation(e.getParameterName(), null, CommonErrorCode.COMMON_REQUIRED);
+    }
+
+    /** 멀티파트 요청에 파일이 없다. */
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    ResponseEntity<ErrorResponse> handle(MissingServletRequestPartException e) {
+        return validation(e.getRequestPartName(), null, CommonErrorCode.COMMON_REQUIRED);
+    }
+
+    /** 요청의 파일이 서버가 받는 크기의 상한을 넘었다. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<ErrorResponse> handle(MaxUploadSizeExceededException e) {
+        return validation("file", null, CommonErrorCode.COMMON_LIMIT_EXCEEDED);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

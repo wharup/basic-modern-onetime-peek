@@ -1,5 +1,6 @@
 package com.example.lms.common.util;
 
+import java.util.List;
 import java.util.Map;
 
 import tools.jackson.core.type.TypeReference;
@@ -26,5 +27,13 @@ public final class JsonUtil {
     /** JSON 객체를 맵으로 읽는다. 속성의 순서는 JSON에 적힌 순서이다. */
     public static Map<String, Object> toMap(String json) {
         return MAPPER.readValue(json, MAP);
+    }
+
+    /** JSON 배열을 목록으로 읽는다. null이면 빈 목록이다. */
+    public static <T> List<T> toList(String json, Class<T> elementType) {
+        if (json == null) {
+            return List.of();
+        }
+        return MAPPER.readValue(json, MAPPER.getTypeFactory().constructCollectionType(List.class, elementType));
     }
 }

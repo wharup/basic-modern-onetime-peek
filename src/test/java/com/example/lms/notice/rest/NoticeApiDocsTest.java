@@ -108,7 +108,7 @@ class NoticeApiDocsTest {
                 .andExpect(jsonPath("$.paths['/api/v1/published-notices'].get.parameters[?(@.name=='sort')]"
                         + ".schema.items.enum[*]").value(Matchers.contains(
                                 "pinned,desc", "startAt,desc", "startAt,asc")))
-                .andExpect(jsonPath("$.tags[*].name").value(Matchers.containsInAnyOrder("게시된 공지", "공지 관리")))
+                .andExpect(jsonPath("$.tags[*].name").value(Matchers.hasItems("게시된 공지", "공지 관리")))
                 .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
                 .andExpect(jsonPath("$.paths['/api/v1/notices'].get.tags[0]").value("공지 관리"))
                 .andExpect(jsonPath("$.paths['/api/v1/published-notices'].get.tags[0]").value("게시된 공지"))

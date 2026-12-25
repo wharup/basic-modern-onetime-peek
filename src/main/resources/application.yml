@@ -3,7 +3,7 @@ spring:
     name: lms
   # 오류 메시지. 업무 영역마다 파일을 나눈다. 기본 파일은 한국어이고 _en은 영어이다.
   messages:
-    basename: messages/common,messages/notice
+    basename: messages/common,messages/notice,messages/enrollment,messages/assignment,messages/exam,messages/survey
     fallback-to-system-locale: false
   datasource:
     # H2 인메모리 DB를 PostgreSQL 호환 모드로 사용한다.
@@ -48,6 +48,11 @@ app:
     # 시드 계정 공통 초기 비밀번호(개발용)
     password: ${APP_SEED_PASSWORD:lms1234!}
   upload-dir: ./data/uploads
+  job:
+    # 수강 기간 만료 처리를 실행하는 시각(cron). 시간대는 default-time-zone이다.
+    enrollment-expiry-cron: "0 10 0 * * *"
+    # 시험 만료 자동 제출을 실행하는 간격(밀리초)
+    exam-expiry-delay-ms: 60000
 
 ---
 # 실제 PostgreSQL에 연결할 때 쓰는 프로파일 (--spring.profiles.active=postgres)
