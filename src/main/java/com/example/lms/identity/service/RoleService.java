@@ -122,14 +122,6 @@ public class RoleService {
         return role;
     }
 
-    private void insertRolePermission(UUID roleId, UUID permissionId) {
-        RolePermissionEntity rolePermission = new RolePermissionEntity();
-        rolePermission.setRoleId(roleId);
-        rolePermission.setPermissionId(permissionId);
-        rolePermission.setCreatedAt(Instant.now());
-        mapper.insertRolePermission(rolePermission);
-    }
-
     /** 전체 교체이다. 코드와 시스템 역할 여부는 변경하지 않는다. 이미 부여한 권한은 부여한 일시를 유지한다. */
     @RequirePermission(RolePermissions.UPDATE)
     public RoleResponse update(@NotNull UUID roleId, @Valid RoleUpdateRequest request) {
@@ -186,6 +178,14 @@ public class RoleService {
 
     private static Set<UUID> toIds(List<PermissionEntity> permissions) {
         return permissions.stream().map(PermissionEntity::getId).collect(Collectors.toSet());
+    }
+
+    private void insertRolePermission(UUID roleId, UUID permissionId) {
+        RolePermissionEntity rolePermission = new RolePermissionEntity();
+        rolePermission.setRoleId(roleId);
+        rolePermission.setPermissionId(permissionId);
+        rolePermission.setCreatedAt(Instant.now());
+        mapper.insertRolePermission(rolePermission);
     }
 
     /** 시스템 역할과 사용자에게 부여된 역할은 삭제할 수 없다. */

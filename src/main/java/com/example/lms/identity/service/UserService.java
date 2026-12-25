@@ -119,40 +119,6 @@ public class UserService {
         return toResponse(user, userRoles);
     }
 
-    /** 계정을 저장하고 학습자 역할을 부여한다. 자동으로 부여한 역할이므로 부여자는 없다. */
-    private UserEntity insert(UserCreateRequest request, RoleEntity learnerRole) {
-        Instant now = Instant.now();
-        UserEntity user = new UserEntity();
-        user.setId(UuidV7.next());
-        user.setEmail(request.getEmail());
-        user.setPasswordHash(passwordEncoder.encode(request.getInitialPassword()));
-        user.setName(request.getName().trim());
-        user.setStatus(UserStatus.ACTIVE);
-        user.setCreatedAt(now);
-        user.setUpdatedAt(now);
-        userMapper.insert(user);
-        insertRole(user.getId(), learnerRole.getId(), null);
-        return user;
-    }
-
-    private void insertRole(UUID userId, UUID roleId, UUID grantedBy) {
-        UserRoleEntity userRole = new UserRoleEntity();
-        userRole.setUserId(userId);
-        userRole.setRoleId(roleId);
-        userRole.setGrantedAt(Instant.now());
-        userRole.setGrantedBy(grantedBy);
-        userMapper.insertRole(userRole);
-    }
-
-    /** 학습자 역할은 삭제할 수 없는 기본 역할이다. 없으면 기본 데이터가 없는 DB이므로 서버 오류이다. */
-    private RoleEntity findLearnerRoleOrThrow() {
-        RoleEntity role = roleMapper.selectByCode(Roles.LEARNER);
-        if (role == null) {
-            throw new IllegalStateException("기본 역할이 없다: " + Roles.LEARNER);
-        }
-        return role;
-    }
-
     /** 이름과 상태만 수정한다. 이메일, 비밀번호, 역할은 변경하지 않는다. */
     @RequirePermission(UserPermissions.UPDATE)
     public UserResponse update(@NotNull UUID userId, @Valid UserUpdateRequest request) {
@@ -286,6 +252,31 @@ public class UserService {
         return error;
     }
 
+    /** 계정을 저장하고 학습자 역할을 부여한다. 자동으로 부여한 역할이므로 부여자는 없다. */
+    private UserEntity insert(UserCreateRequest request, RoleEntity learnerRole) {
+        Instant now = Instant.now();
+        UserEntity user = new UserEntity();
+        user.setId(UuidV7.next());
+        user.setEmail(request.getEmail());
+        user.setPasswordHash(passwordEncoder.encode(request.getInitialPassword()));
+        user.setName(request.getName().trim());
+        user.setStatus(UserStatus.ACTIVE);
+        user.setCreatedAt(now);
+        user.setUpdatedAt(now);
+        userMapper.insert(user);
+        insertRole(user.getId(), learnerRole.getId(), null);
+        return user;
+    }
+
+    /** 학습자 역할은 삭제할 수 없는 기본 역할이다. 없으면 기본 데이터가 없는 DB이므로 서버 오류이다. */
+    private RoleEntity findLearnerRoleOrThrow() {
+        RoleEntity role = roleMapper.selectByCode(Roles.LEARNER);
+        if (role == null) {
+            throw new IllegalStateException("기본 역할이 없다: " + Roles.LEARNER);
+        }
+        return role;
+    }
+
     @RequirePermission(UserRolePermissions.READ)
     @Transactional(readOnly = true)
     public List<UserRoleResponse> searchRoles(@NotNull UUID userId) {
@@ -339,6 +330,15 @@ public class UserService {
         before.stream().filter(id -> !roleIds.contains(id)).forEach(id -> userMapper.deleteRole(userId, id));
         UUID currentUserId = UserContextUtil.getCurrentUserId();
         roleIds.stream().filter(id -> !before.contains(id)).forEach(id -> insertRole(userId, id, currentUserId));
+    }
+
+    private void insertRole(UUID userId, UUID roleId, UUID grantedBy) {
+        UserRoleEntity userRole = new UserRoleEntity();
+        userRole.setUserId(userId);
+        userRole.setRoleId(roleId);
+        userRole.setGrantedAt(Instant.now());
+        userRole.setGrantedBy(grantedBy);
+        userMapper.insertRole(userRole);
     }
 
     @RequirePermission(UserRolePermissions.DELETE)
