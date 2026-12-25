@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.lms.survey.repository.SurveyMapper">
+
+    <insert id="insert">
+        INSERT INTO SURVEY (
+            ID,
+            CLASS_ID,
+            TITLE,
+            REQUIRED,
+            OPEN_AT,
+            CLOSE_AT,
+            CREATED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{classId},
+            #{title},
+            #{required},
+            #{openAt},
+            #{closeAt},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <!-- 차수는 등록한 뒤 변경되지 않으므로 저장하지 않는다. 설문을 조회한 뒤 다른 요청이 수정했으면(expectedUpdatedAt과 다르면) 한 행도
+         변경하지 않는다. -->
+    <update id="update">
+        UPDATE SURVEY SET
+            TITLE = #{survey.title},
+            REQUIRED = #{survey.required},
+            OPEN_AT = #{survey.openAt},
+            CLOSE_AT = #{survey.closeAt},
+            UPDATED_AT = #{survey.updatedAt}
+        WHERE ID = #{survey.id} AND UPDATED_AT = #{expectedUpdatedAt}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM SURVEY WHERE ID = #{id}
+    </delete>
+
+    <sql id="select">
+        SELECT S.ID,
+               S.CLASS_ID,
+               S.TITLE,
+               S.REQUIRED,
+               S.OPEN_AT,
+               S.CLOSE_AT,
+               S.CREATED_AT,
+               S.UPDATED_AT
+        FROM SURVEY S
+    </sql>
+
+    <select id="selectById" resultType="com.example.lms.survey.repository.dto.SurveyEntity">
+        <include refid="select"/>
+        WHERE S.ID = #{id}
+    </select>
+
+    <select id="selectByIdAndEnrollmentId" resultType="com.example.lms.survey.repository.dto.SurveyEntity">
+        <include refid="select"/>
+        JOIN ENROLLMENT E ON E.CLASS_ID = S.CLASS_ID
+        WHERE S.ID = #{id} AND E.ID = #{enrollmentId}
+    </select>
+
+    <!-- 제출 여부는 현재 사용자가 수강 중이거나 수료한 가장 최근의 수강 건을 기준으로 한다. 다시 수강하면 새 수강 건으로 응답할 수 있기
+         때문이다. -->
+    <sql id="selectOverview">
+        SELECT S.ID,
+               S.CLASS_ID,
+               S.TITLE,
+               S.REQUIRED,
+               S.OPEN_AT,
+               S.CLOSE_AT,
+               (SELECT COUNT(*) FROM SURVEY_RESPONSE R WHERE R.SURVEY_ID = S.ID) AS RESPONSE_COUNT,
+               EXISTS (
+                   SELECT 1 FROM SURVEY_RESPONSE R
+                   WHERE R.SURVEY_ID = S.ID
+                     AND R.ENROLLMENT_ID = (SELECT E.ID FROM ENROLLMENT E WHERE E.CLASS_ID = S.CLASS_ID AND E.USER_ID = #{currentUserId} AND E.STATUS IN ('ENROLLED', 'COMPLETED') ORDER BY E.APPLIED_AT DESC, E.ID DESC LIMIT 1)
+               ) AS SUBMITTED
+        FROM SURVEY S
+    </sql>
+
+    <select id="selectOverviewById" resultType="com.example.lms.survey.repository.dto.SurveyOverviewEntity">
+        <include refid="selectOverview"/>
+        WHERE S.ID = #{id}
+    </select>
+
+    <select id="selectListByClassId" resultType="com.example.lms.survey.repository.dto.SurveyOverviewEntity">
+        <include refid="selectOverview"/>
+        WHERE S.CLASS_ID = #{classId}
+        ORDER BY S.OPEN_AT, S.ID
+    </select>
+
+    <select id="existsLearner" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM ENROLLMENT WHERE CLASS_ID = #{classId} AND USER_ID = #{userId} AND STATUS IN ('ENROLLED', 'COMPLETED'))
+    </select>
+
+    <select id="existsRequiredUnsubmitted" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM SURVEY S
+            JOIN ENROLLMENT E ON E.CLASS_ID = S.CLASS_ID
+            WHERE E.ID = #{enrollmentId}
+              AND S.REQUIRED
+              AND NOT EXISTS (SELECT 1 FROM SURVEY_RESPONSE R WHERE R.SURVEY_ID = S.ID AND R.ENROLLMENT_ID = E.ID)
+        )
+    </select>
+
+    <!-- 문항 -->
+
+    <insert id="insertQuestion">
+        INSERT INTO SURVEY_QUESTION (
+            ID,
+            SURVEY_ID,
+            TYPE,
+            QUESTION,
+            CHOICES_JSON,
+            SORT_ORDER,
+            CREATED_AT
+        )
+        VALUES (
+            #{id},
+            #{surveyId},
+            #{type},
+            #{question},
+            #{choicesJson},
+            #{sortOrder},
+            #{createdAt}
+        )
+    </insert>
+
+    <delete id="deleteQuestionsBySurveyId">
+        DELETE FROM SURVEY_QUESTION WHERE SURVEY_ID = #{surveyId}
+    </delete>
+
+    <select id="selectQuestionsBySurveyId" resultType="com.example.lms.survey.repository.dto.SurveyQuestionEntity">
+        SELECT ID,
+               SURVEY_ID,
+               TYPE,
+               QUESTION,
+               CHOICES_JSON,
+               SORT_ORDER,
+               CREATED_AT
+        FROM SURVEY_QUESTION
+        WHERE SURVEY_ID = #{surveyId}
+        ORDER BY SORT_ORDER, ID
+    </select>
+
+</mapper>
