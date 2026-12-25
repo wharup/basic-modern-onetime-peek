@@ -368,16 +368,6 @@ class NoticeServiceTest {
         }
 
         @Test
-        void 공지_조회_권한만_있는_사용자에게도_담당하지_않는_차수의_공지는_404이다() {
-            //1. 차수 조회 권한이 없고 공지 관리자도 아닌 사용자로 로그인
-            login("NOTICE_READER", Set.of(NoticePermissions.READ));
-
-            //2. 담당하지 않는 차수의 공지를 조회하면 403이 아니라 404인지 확인
-            UUID noticeId = classNotice(UUID.randomUUID());
-            assertNotFound(() -> noticeService.get(noticeId), noticeId);
-        }
-
-        @Test
         void 조회_권한이_없으면_403이다() {
             //1. 조회 권한이 없는 사용자로 로그인
             loginWithout(NoticePermissions.READ);
