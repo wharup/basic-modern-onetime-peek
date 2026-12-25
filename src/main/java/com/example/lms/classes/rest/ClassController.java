@@ -64,6 +64,7 @@ public class ClassController {
 
     @Operation(summary = "차수 목록 추출",
             description = "검색 조건에 해당하는 차수를 csv 파일로 추출한다. 과정 총괄 관리자가 아니면 담당하는 차수만 추출한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`(필드 `format`): 지원하지 않는 형식이거나 추출할 차수가 50,000건을 초과함",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @GetMapping("/classes/export")
@@ -90,6 +91,7 @@ public class ClassController {
 
     @Operation(summary = "차수 수정",
             description = "차수의 내용을 전체 교체한다. 모집 중인 차수는 과정명, 설명, 신청 종료 일시(연장만), 정원, 학습 종료일(연장만)만 변경할 수 있다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`: 정원이 점유 인원보다 적음, 모집 중인 차수의 기간을 단축하거나 변경할 수 없는 필드를 변경함. `COMMON_INVALID_STATE`: 마감된 차수임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/classes/{classId}")
@@ -100,6 +102,7 @@ public class ClassController {
 
     @Operation(summary = "차수 오픈",
             description = "준비 상태의 차수를 모집 중으로 변경한다. 강사가 없으면 경고(`INSTRUCTOR_NOT_ASSIGNED`)를 함께 응답한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 준비 상태가 아님, 차시가 없음, 신청 기간이 끝남",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping("/classes/{classId}/open")
@@ -109,6 +112,7 @@ public class ClassController {
 
     @Operation(summary = "차수 마감",
             description = "모집 중인 차수를 마감한다. 신규 신청만 막으며 수강 중인 학습은 학습 종료일까지 유지된다. 처리하지 않은 신청이나 대기가 있으면 경고(`PENDING_ENROLLMENTS_EXIST`)를 함께 응답한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 모집 중이 아님",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping("/classes/{classId}/close")
@@ -118,6 +122,7 @@ public class ClassController {
 
     @Operation(summary = "담당자 지정",
             description = "차수의 운영자와 강사를 요청의 두 목록으로 전체 교체한다. 과정 총괄 관리자만 지정할 수 있다. 이미 지정된 담당자는 지정 일시가 유지된다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`(필드 `operatorIds`, `instructorIds`): 해당 역할을 가진 활성 사용자가 아니거나 중복됨",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/classes/{classId}/assignees")

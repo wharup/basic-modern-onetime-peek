@@ -71,6 +71,7 @@ public class LessonController {
 
     @Operation(summary = "차시 수정",
             description = "차시를 전체 교체한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`(필드 `sortOrder`, 사유 `COMMON_DUPLICATE_VALUE`): 차수에 이미 있는 정렬 순서임. `COMMON_INVALID_STATE`: 마감된 차수임, 진도 기록이 있는 차시의 재생 시간을 변경함",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/classes/{classId}/lessons/{lessonId}")
@@ -92,6 +93,7 @@ public class LessonController {
 
     @Operation(summary = "차시 일괄 가져오기",
             description = "csv 파일의 행마다 차시를 등록한다. 준비 상태의 차수에만 가져올 수 있다. `validate`는 행별 오류를 응답하고 저장하지 않는다. `commit`은 모든 행이 유효할 때만 저장한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`: 파일의 형식이나 크기가 올바르지 않음, `commit`인데 오류 행이 있음(필드는 `rows[행 번호].열 이름`). `COMMON_INVALID_STATE`: 준비 상태가 아닌 차수임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping(value = "/classes/{classId}/lessons/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

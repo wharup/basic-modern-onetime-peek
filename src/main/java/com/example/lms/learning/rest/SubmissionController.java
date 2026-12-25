@@ -68,6 +68,7 @@ public class SubmissionController {
 
     @Operation(summary = "제출물, 성적 추출",
             description = "검색 조건에 해당하는 과제의 제출물과 점수를 csv 파일로 추출한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`(필드 `format`): 지원하지 않는 형식이거나 추출할 제출물이 50,000건을 초과함",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @GetMapping("/assignments/{assignmentId}/submissions/export")
@@ -97,6 +98,7 @@ public class SubmissionController {
 
     @Operation(summary = "재제출",
             description = "본인의 제출물을 전체 교체한다. 파일이 누락된 경우 기존 첨부 파일이 제출물에서 제거된다. 채점되었거나 반려된 제출물은 다시 제출 상태가 된다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`: 내용과 파일이 모두 누락됨, 파일의 확장자나 크기가 올바르지 않음. `ENROLLMENT_NOT_ENROLLED`: 수강 중이 아님. `ASSIGNMENT_DUE_DATE_PASSED`: 마감 일시가 지남. `COMMON_INVALID_STATE`: 조회한 뒤 다른 요청이 제출물의 상태를 변경함",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping(value = "/assignments/{assignmentId}/submissions/{submissionId}",
@@ -118,6 +120,7 @@ public class SubmissionController {
 
     @Operation(summary = "과제 채점, 반려",
             description = "제출물에 점수와 피드백을 저장하고 채점 완료나 반려 상태로 변경한다. 같은 요청을 반복하면 값을 덮어쓴다. 반려된 제출물은 수료 조건에서 제출한 것으로 계산하지 않는다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`: 점수가 과제의 만점을 초과함(필드 `score`, 사유 `COMMON_MAX`), 상태가 채점 완료나 반려가 아님(필드 `status`, 사유 `COMMON_NOT_ALLOWED_VALUE`). `COMMON_INVALID_STATE`: 조회한 뒤 다른 요청이 제출물을 재제출함",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping("/assignments/{assignmentId}/submissions/{submissionId}/grade")

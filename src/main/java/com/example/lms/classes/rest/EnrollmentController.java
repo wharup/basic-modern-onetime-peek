@@ -89,6 +89,7 @@ public class EnrollmentController {
 
     @Operation(summary = "신청, 수강 현황 추출",
             description = "검색 조건에 해당하는 차수의 수강 건을 csv 파일로 추출한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`(필드 `format`): 지원하지 않는 형식이거나 추출할 수강 건이 50,000건을 초과함",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @GetMapping("/classes/{classId}/enrollments/export")
@@ -109,6 +110,7 @@ public class EnrollmentController {
 
     @Operation(summary = "승인",
             description = "신청을 승인해 수강 중으로 변경한다. 대기자는 신청 상태로 승급된 뒤에 승인할 수 있다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 신청 상태가 아님",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping("/enrollments/{enrollmentId}/approve")
@@ -118,6 +120,7 @@ public class EnrollmentController {
 
     @Operation(summary = "반려",
             description = "신청이나 대기를 사유와 함께 반려한다. 정원을 차지하던 신청이었으면 대기 1순위가 승급한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 신청이나 대기 상태가 아님",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping("/enrollments/{enrollmentId}/reject")
@@ -128,6 +131,7 @@ public class EnrollmentController {
 
     @Operation(summary = "강제 취소",
             description = "신청, 대기, 수강 중인 건을 사유와 함께 취소한다. 학습 기록은 남는다. 정원을 차지하던 건이었으면 대기 1순위가 승급한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 신청, 대기, 수강 중이 아님",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping("/enrollments/{enrollmentId}/force-cancel")

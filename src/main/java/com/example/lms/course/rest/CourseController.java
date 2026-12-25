@@ -77,6 +77,7 @@ public class CourseController {
 
     @Operation(summary = "과정 메타 정보 수정",
             description = "과정명, 교육 목표, 설명, 기본 최소 진도율을 전체 교체한다. 요청에 포함하지 않은 선택 필드는 null로 저장된다. 과정 코드, 버전, 표준 구성은 변경되지 않으며 이미 개설한 차수에도 영향이 없다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 사용 중단된 과정은 수정할 수 없음. `details`는 `courseId`임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/courses/{courseId}")
@@ -87,6 +88,7 @@ public class CourseController {
 
     @Operation(summary = "과정 사용 중단",
             description = "과정을 사용 중단한다. 사용 중단된 과정으로는 새 차수를 개설할 수 없으며 이미 개설한 차수는 영향을 받지 않는다. 사용 중단은 되돌릴 수 없다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 이미 사용 중단된 과정임. `details`는 `courseId`임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping("/courses/{courseId}/deprecate")

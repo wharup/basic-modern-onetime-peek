@@ -79,6 +79,7 @@ public class UserController {
 
     @Operation(summary = "사용자 정보, 상태 수정",
             description = "사용자의 이름과 상태를 수정한다. 이메일, 비밀번호, 역할은 변경되지 않는다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_LAST_ADMIN_REQUIRED`: 비활성으로 변경하면 권한 관리 권한(`role:update`, `user_role:update`)을 가진 활성 사용자가 남지 않음",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/users/{userId}")
@@ -89,6 +90,7 @@ public class UserController {
 
     @Operation(summary = "사용자 목록 추출",
             description = "검색 조건에 해당하는 사용자 전체를 csv 파일로 추출한다. 비밀번호 해시는 포함하지 않는다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`(필드 `format`): 지원하지 않는 형식이거나 추출할 사용자가 50,000건을 초과함",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @GetMapping("/users/export")
@@ -98,6 +100,7 @@ public class UserController {
 
     @Operation(summary = "사용자 일괄 등록",
             description = "csv 파일의 행마다 계정을 생성하고 학습자 역할(`LEARNER`)을 부여한다. `validate`는 행별 오류를 응답하고 저장하지 않는다. `commit`은 모든 행이 유효할 때만 저장한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`: 파일의 형식이나 크기가 올바르지 않음, `commit`인데 오류 행이 있음(필드는 `rows[행 번호].열 이름`)",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping(value = "/users/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -114,6 +117,7 @@ public class UserController {
 
     @Operation(summary = "사용자 역할 전체 교체",
             description = "사용자의 역할을 요청의 목록으로 전체 교체한다. 이미 가진 역할은 부여 일시와 부여자가 유지된다. 빈 목록이면 모든 역할을 회수한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`(필드 `roleIds`): 존재하지 않거나 중복된 역할임. `COMMON_LAST_ADMIN_REQUIRED`: 교체하면 권한 관리 권한(`role:update`, `user_role:update`)을 가진 활성 사용자가 남지 않음",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/users/{userId}/user-roles")

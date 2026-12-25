@@ -93,6 +93,7 @@ public class DevCurriculumController {
 
     @Operation(summary = "개발 차시 수정",
             description = "개발 차시를 전체 교체한다. 프로젝트가 `DRAFT`이거나 `REJECTED`이면 `DEVELOPING`으로 전이한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`: 정렬 순서가 같은 프로젝트의 다른 차시와 중복됨\n\n`COMMON_INVALID_STATE`: 검수 중(`REVIEWING`)이거나 승인된(`APPROVED`) 프로젝트임. `details.courseDevProjectId`는 프로젝트 ID임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/course-dev-projects/{courseDevProjectId}/dev-lessons/{devLessonId}")
@@ -117,6 +118,7 @@ public class DevCurriculumController {
 
     @Operation(summary = "개발 차시 일괄 가져오기",
             description = "csv 파일의 행마다 개발 차시를 등록한다. 열은 `title`, `sortOrder`, `durationSec`, `contentUrl`이다. `validate`는 행별 오류를 응답하고 저장하지 않는다. `commit`은 모든 행이 유효할 때만 저장한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`: `mode`나 파일의 형식, 크기, 행 수가 올바르지 않음, `commit`인데 오류 행이 있음(필드는 `rows[행 번호].열 이름`)\n\n`COMMON_INVALID_STATE`: 검수 중(`REVIEWING`)이거나 승인된(`APPROVED`) 프로젝트임. `details.courseDevProjectId`는 프로젝트 ID임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping(value = "/course-dev-projects/{courseDevProjectId}/dev-lessons/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -140,6 +142,7 @@ public class DevCurriculumController {
 
     @Operation(summary = "개발 과제 수정",
             description = "개발 과제를 전체 교체한다. 프로젝트가 `DRAFT`이거나 `REJECTED`이면 `DEVELOPING`으로 전이한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 검수 중(`REVIEWING`)이거나 승인된(`APPROVED`) 프로젝트임. `details.courseDevProjectId`는 프로젝트 ID임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/course-dev-projects/{courseDevProjectId}/dev-assignments/{devAssignmentId}")
@@ -176,6 +179,7 @@ public class DevCurriculumController {
 
     @Operation(summary = "개발 시험 수정",
             description = "개발 시험을 전체 교체한다. 문항은 변경하지 않는다. 프로젝트가 `DRAFT`이거나 `REJECTED`이면 `DEVELOPING`으로 전이한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 검수 중(`REVIEWING`)이거나 승인된(`APPROVED`) 프로젝트임. `details.courseDevProjectId`는 프로젝트 ID임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/course-dev-projects/{courseDevProjectId}/dev-exams/{devExamId}")
@@ -213,6 +217,7 @@ public class DevCurriculumController {
 
     @Operation(summary = "개발 시험 문항 수정",
             description = "개발 시험 문항을 전체 교체한다. 프로젝트가 `DRAFT`이거나 `REJECTED`이면 `DEVELOPING`으로 전이한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`: 선택지나 정답이 문항 유형에 맞지 않음, 정렬 순서가 같은 시험의 다른 문항과 중복됨\n\n`COMMON_INVALID_STATE`: 검수 중(`REVIEWING`)이거나 승인된(`APPROVED`) 프로젝트임. `details.courseDevProjectId`는 프로젝트 ID임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/course-dev-projects/{courseDevProjectId}/dev-exams/{devExamId}/dev-exam-questions/{devExamQuestionId}")
@@ -239,6 +244,7 @@ public class DevCurriculumController {
 
     @Operation(summary = "개발 시험 문항 일괄 가져오기",
             description = "csv 파일의 행마다 개발 시험 문항을 등록한다. 열은 `type`, `question`, `choices`(`|`로 구분), `answer`, `points`, `sortOrder`이다. `validate`는 행별 오류를 응답하고 저장하지 않는다. `commit`은 모든 행이 유효할 때만 저장한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`: `mode`나 파일의 형식, 크기, 행 수가 올바르지 않음, `commit`인데 오류 행이 있음(필드는 `rows[행 번호].열 이름`)\n\n`COMMON_INVALID_STATE`: 검수 중(`REVIEWING`)이거나 승인된(`APPROVED`) 프로젝트임. `details.courseDevProjectId`는 프로젝트 ID임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PostMapping(value = "/course-dev-projects/{courseDevProjectId}/dev-exams/{devExamId}/dev-exam-questions/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -263,6 +269,7 @@ public class DevCurriculumController {
 
     @Operation(summary = "개발 설문 수정",
             description = "개발 설문을 전체 교체한다. 문항도 전체를 교체하므로 문항의 ID가 변경된다. 프로젝트가 `DRAFT`이거나 `REJECTED`이면 `DEVELOPING`으로 전이한다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`: 선택지가 문항 유형에 맞지 않음, 정렬 순서가 같은 설문의 다른 문항과 중복됨\n\n`COMMON_INVALID_STATE`: 검수 중(`REVIEWING`)이거나 승인된(`APPROVED`) 프로젝트임. `details.courseDevProjectId`는 프로젝트 ID임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/course-dev-projects/{courseDevProjectId}/dev-surveys/{devSurveyId}")

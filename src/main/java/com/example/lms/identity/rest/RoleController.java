@@ -76,6 +76,7 @@ public class RoleController {
 
     @Operation(summary = "역할 수정",
             description = "역할의 이름과 설명을 수정하고 부여하는 권한을 요청의 목록으로 전체 교체한다. 요청에 포함하지 않은 설명은 null로 저장된다. 코드는 변경되지 않는다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_VALIDATION_FAILED`(필드 `permissionIds`): 존재하지 않거나 중복된 권한임. `COMMON_SYSTEM_ROLE_PROTECTED`: 시스템 관리자 역할에서 시스템 관리 권한을 뺄 수 없음. `COMMON_LAST_ADMIN_REQUIRED`: 수정하면 권한 관리 권한(`role:update`, `user_role:update`)을 가진 활성 사용자가 남지 않음",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/roles/{roleId}")

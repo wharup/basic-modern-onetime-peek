@@ -68,6 +68,7 @@ public class AssignmentController {
 
     @Operation(summary = "과제 수정",
             description = "과제를 전체 교체한다. 제출물이 있는 과제는 마감 일시를 연장만 할 수 있고 만점은 변경할 수 없다.")
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 제출물이 있는 과제의 만점을 변경하거나 마감 일시를 앞당김",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))
     @PutMapping("/assignments/{assignmentId}")
