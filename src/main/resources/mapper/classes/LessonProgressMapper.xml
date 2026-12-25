@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.lms.classes.repository.LessonProgressMapper">
+
+    <insert id="insert">
+        INSERT INTO LESSON_PROGRESS (
+            ID,
+            ENROLLMENT_ID,
+            LESSON_ID,
+            LAST_POSITION_SEC,
+            WATCHED_SEC,
+            WATCHED_MAP,
+            LAST_HEARTBEAT_AT,
+            COMPLETED,
+            COMPLETED_AT,
+            CREATED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{enrollmentId},
+            #{lessonId},
+            #{lastPositionSec},
+            #{watchedSec},
+            #{watchedMap},
+            #{lastHeartbeatAt},
+            #{completed},
+            #{completedAt},
+            #{createdAt},
+            #{updatedAt}
+        )
+        ON CONFLICT DO NOTHING
+    </insert>
+
+    <update id="update">
+        UPDATE LESSON_PROGRESS SET
+            LAST_POSITION_SEC = #{lastPositionSec},
+            WATCHED_SEC = #{watchedSec},
+            WATCHED_MAP = #{watchedMap},
+            LAST_HEARTBEAT_AT = #{lastHeartbeatAt},
+            COMPLETED = #{completed},
+            COMPLETED_AT = #{completedAt},
+            UPDATED_AT = #{updatedAt}
+        WHERE ID = #{id}
+    </update>
+
+    <sql id="select">
+        SELECT ID,
+               ENROLLMENT_ID,
+               LESSON_ID,
+               LAST_POSITION_SEC,
+               WATCHED_SEC,
+               WATCHED_MAP,
+               LAST_HEARTBEAT_AT,
+               COMPLETED,
+               COMPLETED_AT,
+               CREATED_AT,
+               UPDATED_AT
+        FROM LESSON_PROGRESS
+    </sql>
+
+    <select id="selectForUpdate" flushCache="true" resultType="com.example.lms.classes.repository.dto.LessonProgressEntity">
+        <include refid="select"/>
+        WHERE ENROLLMENT_ID = #{enrollmentId} AND LESSON_ID = #{lessonId}
+        FOR UPDATE
+    </select>
+
+    <select id="selectListByEnrollmentId" resultType="com.example.lms.classes.repository.dto.LessonProgressEntity">
+        <include refid="select"/>
+        WHERE ENROLLMENT_ID = #{enrollmentId}
+    </select>
+
+    <select id="selectCompletedCount" resultType="long">
+        SELECT COUNT(*) FROM LESSON_PROGRESS WHERE ENROLLMENT_ID = #{enrollmentId} AND COMPLETED
+    </select>
+
+    <!-- 승인된 적이 있는 수강 건과 차시마다 한 행이다. 진도 기록이 없는 차시는 시청 시간 0, 미완료로 조회한다. -->
+    <select id="selectExportList" resultType="com.example.lms.classes.repository.dto.LessonProgressExportEntity">
+        SELECT E.ID AS ENROLLMENT_ID,
+               U.NAME AS USER_NAME,
+               U.EMAIL,
+               E.STATUS,
+               E.PROGRESS_RATE,
+               L.SORT_ORDER AS LESSON_ORDER,
+               L.TITLE AS LESSON_TITLE,
+               L.DURATION_SEC,
+               COALESCE(P.WATCHED_SEC, 0) AS WATCHED_SEC,
+               COALESCE(P.COMPLETED, FALSE) AS COMPLETED,
+               P.COMPLETED_AT
+        FROM ENROLLMENT E
+        JOIN USERS U ON U.ID = E.USER_ID
+        JOIN LESSON L ON L.CLASS_ID = E.CLASS_ID
+        LEFT JOIN LESSON_PROGRESS P ON P.ENROLLMENT_ID = E.ID AND P.LESSON_ID = L.ID
+        WHERE E.CLASS_ID = #{classId} AND E.APPROVED_AT IS NOT NULL
+        ORDER BY E.APPLIED_AT, E.ID, L.SORT_ORDER, L.ID
+        LIMIT #{limit}
+    </select>
+
+    <select id="existsByLessonId" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM LESSON_PROGRESS WHERE LESSON_ID = #{lessonId})
+    </select>
+
+</mapper>

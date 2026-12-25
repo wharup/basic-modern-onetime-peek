@@ -22,9 +22,13 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.example.lms.ServiceTestConfig;
 import com.example.lms.classes.common.ClassPermissions;
 import com.example.lms.classes.repository.ClassMapper;
+import com.example.lms.classes.repository.EnrollmentMapper;
+import com.example.lms.classes.repository.LessonMapper;
 import com.example.lms.classes.repository.dto.ClassStaffRole;
 import com.example.lms.common.error.ApiException;
 import com.example.lms.common.error.CommonErrorCode;
+import com.example.lms.course.service.CourseService;
+import com.example.lms.identity.service.UserService;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Roles;
@@ -32,7 +36,7 @@ import com.example.lms.security.Roles;
 import jakarta.validation.ConstraintViolationException;
 
 /** 그 사용자가 차수의 운영자인지 답하는 기능을 확인한다. */
-@SpringJUnitConfig({ServiceTestConfig.class, ClassService.class})
+@SpringJUnitConfig({ServiceTestConfig.class, ClassService.class, ClassAccessChecker.class})
 class ClassServiceTest {
 
     private static final UUID USER_ID = UUID.fromString("019b0000-0000-7000-8000-000000000001");
@@ -43,6 +47,18 @@ class ClassServiceTest {
 
     @MockitoBean
     private ClassMapper classMapper;
+
+    @MockitoBean
+    private LessonMapper lessonMapper;
+
+    @MockitoBean
+    private EnrollmentMapper enrollmentMapper;
+
+    @MockitoBean
+    private CourseService courseService;
+
+    @MockitoBean
+    private UserService userService;
 
     @BeforeEach
     void 차수를_조회할_권한이_있다() {

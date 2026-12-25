@@ -2,6 +2,259 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.example.lms.classes.repository.ClassMapper">
 
+    <insert id="insert">
+        INSERT INTO CLASS (
+            ID,
+            COURSE_ID,
+            COURSE_VERSION,
+            COHORT_NAME,
+            TITLE,
+            DESCRIPTION,
+            STATUS,
+            APPLY_START_AT,
+            APPLY_END_AT,
+            CAPACITY,
+            ENROLLED_COUNT,
+            MIN_PROGRESS_RATE,
+            START_DATE,
+            END_DATE,
+            CREATED_BY,
+            CREATED_AT,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{courseId},
+            #{courseVersion},
+            #{cohortName},
+            #{title},
+            #{description},
+            #{status},
+            #{applyStartAt},
+            #{applyEndAt},
+            #{capacity},
+            #{enrolledCount},
+            #{minProgressRate},
+            #{startDate},
+            #{endDate},
+            #{createdBy},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <!-- 내용과 상태를 변경한다. 과정과 과정 버전, 개설자는 개설한 뒤 변경되지 않으므로 저장하지 않는다. 정원 점유 인원은 신청과 취소가 따로
+         변경하므로 저장하지 않는다. 차수를 조회한 뒤 상태가 변경되었거나(expectedStatus와 다르거나) 점유 인원이 저장할 정원보다 많아졌으면
+         한 행도 변경하지 않는다. -->
+    <update id="update">
+        UPDATE CLASS SET
+            COHORT_NAME = #{courseClass.cohortName},
+            TITLE = #{courseClass.title},
+            DESCRIPTION = #{courseClass.description},
+            STATUS = #{courseClass.status},
+            APPLY_START_AT = #{courseClass.applyStartAt},
+            APPLY_END_AT = #{courseClass.applyEndAt},
+            CAPACITY = #{courseClass.capacity},
+            MIN_PROGRESS_RATE = #{courseClass.minProgressRate},
+            START_DATE = #{courseClass.startDate},
+            END_DATE = #{courseClass.endDate},
+            UPDATED_AT = #{courseClass.updatedAt}
+        WHERE ID = #{courseClass.id} AND STATUS = #{expectedStatus} AND ENROLLED_COUNT &lt;= #{courseClass.capacity}
+    </update>
+
+    <update id="updateEnrolledCount">
+        UPDATE CLASS SET ENROLLED_COUNT = #{enrolledCount} WHERE ID = #{id}
+    </update>
+
+    <!-- CLASS 테이블의 모든 컬럼. ClassEntity로 읽는 조회가 함께 쓴다. -->
+    <sql id="select">
+        SELECT C.ID,
+               C.COURSE_ID,
+               C.COURSE_VERSION,
+               C.COHORT_NAME,
+               C.TITLE,
+               C.DESCRIPTION,
+               C.STATUS,
+               C.APPLY_START_AT,
+               C.APPLY_END_AT,
+               C.CAPACITY,
+               C.ENROLLED_COUNT,
+               C.MIN_PROGRESS_RATE,
+               C.START_DATE,
+               C.END_DATE,
+               C.CREATED_BY,
+               C.CREATED_AT,
+               C.UPDATED_AT
+        FROM CLASS C
+    </sql>
+
+    <select id="selectById" resultType="com.example.lms.classes.repository.dto.ClassEntity">
+        <include refid="select"/>
+        WHERE C.ID = #{id}
+    </select>
+
+    <!-- 잠금을 기다리는 동안 변경된 값을 이어지는 조회가 읽도록, 같은 트랜잭션에서 먼저 읽어 둔 결과(MyBatis의 로컬 캐시)를 비운다. -->
+    <select id="selectByIdForUpdate" flushCache="true" resultType="com.example.lms.classes.repository.dto.ClassEntity">
+        <include refid="select"/>
+        WHERE C.ID = #{id}
+        FOR UPDATE
+    </select>
+
+    <!-- 현재 사용자의 신청 상태. 활성 신청이 있으면 APPLIED, 신청할 수 있으면 정원에 따라 OPEN이나 FULL, 그 밖에는 CLOSED이다.
+         조회하는 컬럼과 applyStatus 조건이 함께 쓴다. -->
+    <sql id="applyStatus">
+        CASE
+            WHEN EXISTS (SELECT 1 FROM ENROLLMENT E WHERE E.CLASS_ID = C.ID AND E.USER_ID = #{currentUserId} AND E.STATUS IN ('APPLIED', 'WAITING', 'ENROLLED')) THEN 'APPLIED'
+            WHEN C.STATUS = 'OPEN' AND C.APPLY_START_AT &lt;= #{now} AND C.APPLY_END_AT > #{now} AND C.ENROLLED_COUNT &lt; C.CAPACITY THEN 'OPEN'
+            WHEN C.STATUS = 'OPEN' AND C.APPLY_START_AT &lt;= #{now} AND C.APPLY_END_AT > #{now} THEN 'FULL'
+            ELSE 'CLOSED'
+        END
+    </sql>
+
+    <sql id="selectOverview">
+        SELECT C.ID,
+               C.COURSE_ID,
+               C.COURSE_VERSION,
+               C.COHORT_NAME,
+               C.TITLE,
+               C.DESCRIPTION,
+               C.STATUS,
+               C.APPLY_START_AT,
+               C.APPLY_END_AT,
+               C.CAPACITY,
+               C.ENROLLED_COUNT,
+               C.MIN_PROGRESS_RATE,
+               C.START_DATE,
+               C.END_DATE,
+               C.CREATED_BY,
+               (SELECT COUNT(*) FROM ENROLLMENT E WHERE E.CLASS_ID = C.ID AND E.STATUS = 'WAITING') AS WAITING_COUNT,
+               (SELECT COUNT(*) FROM LESSON L WHERE L.CLASS_ID = C.ID) AS LESSON_COUNT,
+               <include refid="applyStatus"/> AS APPLY_STATUS,
+               (SELECT E.STATUS FROM ENROLLMENT E WHERE E.CLASS_ID = C.ID AND E.USER_ID = #{currentUserId} ORDER BY E.APPLIED_AT DESC, E.ID DESC LIMIT 1) AS MY_ENROLLMENT_STATUS
+        FROM CLASS C
+    </sql>
+
+    <select id="selectOverviewById" resultType="com.example.lms.classes.repository.dto.ClassOverviewEntity">
+        <include refid="selectOverview"/>
+        WHERE C.ID = #{id}
+    </select>
+
+    <!-- 목록, 건수, 추출이 함께 쓰는 검색 조건. 검색어는 앞뒤 공백을 제거하고 대소문자를 구분하지 않고 과정명에서 찾는다. -->
+    <sql id="searchWhere">
+        <where>
+            <if test="visibleUserId != null">
+                AND (C.STATUS IN ('OPEN', 'CLOSED') OR C.ID IN (SELECT S.CLASS_ID FROM CLASS_STAFF S WHERE S.USER_ID = #{visibleUserId}))
+            </if>
+            <if test="staffUserId != null">
+                AND C.ID IN (SELECT S.CLASS_ID FROM CLASS_STAFF S WHERE S.USER_ID = #{staffUserId})
+            </if>
+            <if test="keyword != null and !keyword.isBlank()">
+                <bind name="keywordPattern" value="'%' + keyword.trim().toLowerCase() + '%'"/>
+                AND LOWER(C.TITLE) LIKE #{keywordPattern}
+            </if>
+            <if test="status != null">AND C.STATUS = #{status}</if>
+            <if test="courseId != null">AND C.COURSE_ID = #{courseId}</if>
+            <if test="applyStatus != null">AND <include refid="applyStatus"/> = #{applyStatus}</if>
+        </where>
+    </sql>
+
+    <sql id="searchPage">
+        ORDER BY
+        <choose>
+            <when test="page.sort.name() == 'CREATED_AT_DESC'">C.CREATED_AT DESC</when>
+            <when test="page.sort.name() == 'CREATED_AT_ASC'">C.CREATED_AT ASC</when>
+            <when test="page.sort.name() == 'APPLY_END_AT_DESC'">C.APPLY_END_AT DESC</when>
+            <when test="page.sort.name() == 'APPLY_END_AT_ASC'">C.APPLY_END_AT ASC</when>
+            <when test="page.sort.name() == 'START_DATE_DESC'">C.START_DATE DESC</when>
+            <when test="page.sort.name() == 'START_DATE_ASC'">C.START_DATE ASC</when>
+            <when test="page.sort.name() == 'TITLE_DESC'">C.TITLE DESC</when>
+            <when test="page.sort.name() == 'TITLE_ASC'">C.TITLE ASC</when>
+        </choose>
+        , C.ID DESC
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </sql>
+
+    <select id="selectList" resultType="com.example.lms.classes.repository.dto.ClassOverviewEntity">
+        <include refid="selectOverview"/>
+        <include refid="searchWhere"/>
+        <include refid="searchPage"/>
+    </select>
+
+    <select id="selectCount" resultType="long">
+        SELECT COUNT(*)
+        FROM CLASS C
+        <include refid="searchWhere"/>
+    </select>
+
+    <!-- 담당자의 이름을 자리마다 한 값으로 잇는다. -->
+    <select id="selectExportList" resultType="com.example.lms.classes.repository.dto.ClassExportEntity">
+        SELECT C.ID,
+               C.TITLE,
+               C.COHORT_NAME,
+               C.STATUS,
+               C.APPLY_START_AT,
+               C.APPLY_END_AT,
+               C.START_DATE,
+               C.END_DATE,
+               C.CAPACITY,
+               C.ENROLLED_COUNT,
+               (SELECT COUNT(*) FROM ENROLLMENT E WHERE E.CLASS_ID = C.ID AND E.STATUS = 'WAITING') AS WAITING_COUNT,
+               (SELECT STRING_AGG(U.NAME, ';' ORDER BY U.NAME) FROM CLASS_STAFF S JOIN USERS U ON U.ID = S.USER_ID WHERE S.CLASS_ID = C.ID AND S.STAFF_ROLE = 'OPERATOR') AS OPERATOR_NAMES,
+               (SELECT STRING_AGG(U.NAME, ';' ORDER BY U.NAME) FROM CLASS_STAFF S JOIN USERS U ON U.ID = S.USER_ID WHERE S.CLASS_ID = C.ID AND S.STAFF_ROLE = 'INSTRUCTOR') AS INSTRUCTOR_NAMES
+        FROM CLASS C
+        <include refid="searchWhere"/>
+        <include refid="searchPage"/>
+    </select>
+
+    <select id="selectCopiedCounts" resultType="com.example.lms.classes.repository.dto.ClassCopiedCountsEntity">
+        SELECT (SELECT COUNT(*) FROM LESSON L WHERE L.CLASS_ID = C.ID) AS LESSONS,
+               (SELECT COUNT(*) FROM ASSIGNMENT A WHERE A.CLASS_ID = C.ID) AS ASSIGNMENTS,
+               (SELECT COUNT(*) FROM EXAM X WHERE X.CLASS_ID = C.ID) AS EXAMS,
+               (SELECT COUNT(*) FROM EXAM_QUESTION Q JOIN EXAM X ON X.ID = Q.EXAM_ID WHERE X.CLASS_ID = C.ID) AS EXAM_QUESTIONS,
+               (SELECT COUNT(*) FROM SURVEY S WHERE S.CLASS_ID = C.ID) AS SURVEYS,
+               (SELECT COUNT(*) FROM SURVEY_QUESTION Q JOIN SURVEY S ON S.ID = Q.SURVEY_ID WHERE S.CLASS_ID = C.ID) AS SURVEY_QUESTIONS
+        FROM CLASS C
+        WHERE C.ID = #{id}
+    </select>
+
+    <!-- 담당자 -->
+
+    <insert id="insertStaff">
+        INSERT INTO CLASS_STAFF (
+            CLASS_ID,
+            USER_ID,
+            STAFF_ROLE,
+            ASSIGNED_AT,
+            ASSIGNED_BY
+        )
+        VALUES (
+            #{classId},
+            #{userId},
+            #{staffRole},
+            #{assignedAt},
+            #{assignedBy}
+        )
+    </insert>
+
+    <delete id="deleteStaff">
+        DELETE FROM CLASS_STAFF WHERE CLASS_ID = #{classId} AND USER_ID = #{userId} AND STAFF_ROLE = #{staffRole}
+    </delete>
+
+    <select id="selectStaffsByClassIds" resultType="com.example.lms.classes.repository.dto.ClassStaffEntity">
+        SELECT S.CLASS_ID,
+               S.USER_ID,
+               S.STAFF_ROLE,
+               S.ASSIGNED_AT,
+               S.ASSIGNED_BY,
+               U.NAME AS USER_NAME,
+               U.EMAIL AS USER_EMAIL
+        FROM CLASS_STAFF S
+        JOIN USERS U ON U.ID = S.USER_ID
+        WHERE S.CLASS_ID IN
+        <foreach collection="classIds" item="classId" open="(" separator=", " close=")">#{classId}</foreach>
+        ORDER BY S.CLASS_ID, U.NAME, S.USER_ID
+    </select>
+
     <select id="existsStaff" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM CLASS_STAFF WHERE CLASS_ID = #{classId} AND USER_ID = #{userId} AND STAFF_ROLE = #{staffRole})
     </select>
