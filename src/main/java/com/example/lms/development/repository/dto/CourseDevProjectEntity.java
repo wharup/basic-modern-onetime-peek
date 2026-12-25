@@ -3,8 +3,6 @@ package com.example.lms.development.repository.dto;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,7 +12,7 @@ import lombok.Setter;
 public class CourseDevProjectEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 프로젝트명 */
     private String title;
@@ -29,7 +27,7 @@ public class CourseDevProjectEntity {
     private UUID reviewerId;
 
     /** DRAFT, DEVELOPING, REVIEWING, APPROVED, REJECTED */
-    private DevProjectStatus status = DevProjectStatus.DRAFT;
+    private DevProjectStatus status;
 
     /** 최근 반려 사유. 다시 검수를 요청하면 비운다 */
     private String rejectReason;
@@ -44,10 +42,10 @@ public class CourseDevProjectEntity {
     private UUID createdBy;
 
     /** 생성 일시 */
-    private Instant createdAt = Instant.now();
+    private Instant createdAt;
 
     /** 수정 일시 */
-    private Instant updatedAt = Instant.now();
+    private Instant updatedAt;
 
     // 아래의 값은 테이블의 컬럼이 아니다. 조회할 때 조인으로 채우며 저장에는 쓰지 않는다.
 

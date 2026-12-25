@@ -35,9 +35,9 @@ import com.example.lms.course.common.CoursePermissions;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.course.service.CourseService;
+import com.example.lms.course.service.dto.CourseContent;
 import com.example.lms.course.service.dto.CoursePublishRequest;
 import com.example.lms.course.service.dto.CoursePublishResponse;
-import com.example.lms.course.service.dto.CourseSourceRequest;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Roles;
@@ -72,7 +72,7 @@ class CourseE2ETest {
         //1. 검수자로 로그인하고 과정 등록
         Authentication reviewer = login();
         String code = randomCode();
-        UUID courseId = publish(reviewer, source(code, null), new CoursePublishRequest()).getId();
+        UUID courseId = publish(reviewer, publishRequest(code, null)).getId();
 
         //2. 상세에서 과정과 표준 구성이 조회되는지 확인
         mvc.perform(get("/api/v1/courses/{courseId}", courseId).with(user(reviewer)))
@@ -116,10 +116,10 @@ class CourseE2ETest {
         //1. 과정을 등록하고, 이전 버전을 사용 중단하며 개정
         Authentication reviewer = login();
         String code = randomCode();
-        UUID version1 = publish(reviewer, source(code, null), new CoursePublishRequest()).getId();
-        CoursePublishRequest request = new CoursePublishRequest();
+        UUID version1 = publish(reviewer, publishRequest(code, null)).getId();
+        CoursePublishRequest request = publishRequest(code, version1);
         request.setDeprecatePrevious(true);
-        CoursePublishResponse version2 = publish(reviewer, source(code, version1), request);
+        CoursePublishResponse version2 = publish(reviewer, request);
         assertThat(version2.getVersionNo()).isEqualTo(2);
 
         //2. 목록에 두 버전이 상태와 함께 버전의 역순으로 조회되는지 확인
@@ -141,62 +141,68 @@ class CourseE2ETest {
     }
 
     /** 과정을 등록한다. Service를 직접 부르므로 현재 사용자를 직접 넣는다. */
-    private CoursePublishResponse publish(Authentication user, CourseSourceRequest source, CoursePublishRequest request) {
+    private CoursePublishResponse publish(Authentication user, CoursePublishRequest request) {
         SecurityContextHolder.getContext().setAuthentication(user);
         try {
-            return courseService.publish(source, request);
+            return courseService.publish(request);
         } finally {
             SecurityContextHolder.clearContext();
         }
     }
 
-    /** 차시 2, 과제 1, 시험 1(문항 1), 설문 1(문항 1)이 있는 등록 내용 */
-    private CourseSourceRequest source(String code, UUID targetCourseId) {
-        CourseSourceRequest source = new CourseSourceRequest();
-        source.setCourseDevProjectId(insertProject(targetCourseId));
-        source.setTargetCourseId(targetCourseId);
-        source.setCode(code);
-        source.setTitle("스프링 기초");
-        // 정렬 순서대로 조회되는지 확인하려고 순서를 뒤바꿔 넣는다
-        source.setLessons(List.of(lesson("2강", 2), lesson("1강", 1)));
+    private CoursePublishRequest publishRequest(String code, UUID targetCourseId) {
+        CoursePublishRequest request = new CoursePublishRequest();
+        request.setCourseDevProjectId(insertProject(targetCourseId));
+        request.setTargetCourseId(targetCourseId);
+        request.setContent(content(code));
+        return request;
+    }
 
-        CourseSourceRequest.Assignment assignment = new CourseSourceRequest.Assignment();
+    /** 차시 2, 과제 1, 시험 1(문항 1), 설문 1(문항 1)이 있는 등록 내용 */
+    private static CourseContent content(String code) {
+        CourseContent content = new CourseContent();
+        content.setCode(code);
+        content.setTitle("스프링 기초");
+        // 정렬 순서대로 조회되는지 확인하려고 순서를 뒤바꿔 넣는다
+        content.setLessons(List.of(lesson("2강", 2), lesson("1강", 1)));
+
+        CourseContent.Assignment assignment = new CourseContent.Assignment();
         assignment.setTitle("과제");
         assignment.setDescription("과제 설명");
         assignment.setMaxScore(100);
         assignment.setSortOrder(1);
-        source.setAssignments(List.of(assignment));
+        content.setAssignments(List.of(assignment));
 
-        CourseSourceRequest.ExamQuestion question = new CourseSourceRequest.ExamQuestion();
+        CourseContent.ExamQuestion question = new CourseContent.ExamQuestion();
         question.setType(QuestionType.MULTIPLE);
         question.setQuestion("문항");
         question.setChoices(List.of("가", "나"));
         question.setAnswer("2");
         question.setPoints(10);
         question.setSortOrder(1);
-        CourseSourceRequest.Exam exam = new CourseSourceRequest.Exam();
+        CourseContent.Exam exam = new CourseContent.Exam();
         exam.setTitle("시험");
         exam.setTimeLimitMin(30);
         exam.setPassScore(60);
         exam.setMaxAttempts(1);
         exam.setSortOrder(1);
         exam.setQuestions(List.of(question));
-        source.setExams(List.of(exam));
+        content.setExams(List.of(exam));
 
-        CourseSourceRequest.SurveyQuestion surveyQuestion = new CourseSourceRequest.SurveyQuestion();
+        CourseContent.SurveyQuestion surveyQuestion = new CourseContent.SurveyQuestion();
         surveyQuestion.setType(SurveyQuestionType.RATING);
         surveyQuestion.setQuestion("만족도");
         surveyQuestion.setSortOrder(1);
-        CourseSourceRequest.Survey survey = new CourseSourceRequest.Survey();
+        CourseContent.Survey survey = new CourseContent.Survey();
         survey.setTitle("설문");
         survey.setSortOrder(1);
         survey.setQuestions(List.of(surveyQuestion));
-        source.setSurveys(List.of(survey));
-        return source;
+        content.setSurveys(List.of(survey));
+        return content;
     }
 
-    private static CourseSourceRequest.Lesson lesson(String title, int sortOrder) {
-        CourseSourceRequest.Lesson lesson = new CourseSourceRequest.Lesson();
+    private static CourseContent.Lesson lesson(String title, int sortOrder) {
+        CourseContent.Lesson lesson = new CourseContent.Lesson();
         lesson.setTitle(title);
         lesson.setSortOrder(sortOrder);
         lesson.setDurationSec(600);

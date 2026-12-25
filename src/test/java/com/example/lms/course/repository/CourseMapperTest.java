@@ -18,6 +18,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.example.lms.common.paging.PageQuery;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.repository.dto.CourseAssignmentEntity;
 import com.example.lms.course.repository.dto.CourseEntity;
 import com.example.lms.course.repository.dto.CourseExamEntity;
@@ -167,6 +168,19 @@ class CourseMapperTest {
 
         //3. 일치하는 과정이 없으면 빈 목록인지 확인
         assertThat(titles(criteria -> criteria.setKeyword("없는과정"))).isEmpty();
+    }
+
+    @Test
+    void selectList는_검색어의_퍼센트와_밑줄을_그_문자로_찾는다() {
+        //1. 과정명이나 과정 코드에 퍼센트나 밑줄이 든 과정과, 그 자리에 다른 문자가 든 과정 저장
+        insert("완성률 50% 과정", c -> c.setCode("RATE"));
+        insert("완성률 500 과정", c -> c.setCode("COUNT"));
+        insert("밑줄", c -> c.setCode("JAVA_BASIC"));
+        insert("붙임표", c -> c.setCode("JAVA-BASIC"));
+
+        //2. 퍼센트와 밑줄을 임의의 문자가 아니라 그 문자로 찾는지 확인
+        assertThat(titles(criteria -> criteria.setKeyword("50%"))).containsExactly("완성률 50% 과정");
+        assertThat(titles(criteria -> criteria.setKeyword("java_basic"))).containsExactly("밑줄");
     }
 
     @Test
@@ -478,10 +492,11 @@ class CourseMapperTest {
                 .containsExactlyInAnyOrder("A-1", "A-2", "B-1").containsSubsequence("A-1", "A-2");
     }
 
-    // 표준 구성의 항목은 모든 필드를 엔티티의 기본값과 다르게 채운다.
+    // 표준 구성의 항목은 모든 필드를 값이 없을 때(null, 0, false)와 다르게 채운다.
 
     private static CourseLessonEntity lesson(UUID courseId, String title, int sortOrder) {
         CourseLessonEntity lesson = new CourseLessonEntity();
+        lesson.setId(UuidV7.next());
         lesson.setCourseId(courseId);
         lesson.setTitle(title);
         lesson.setSortOrder(sortOrder);
@@ -492,29 +507,32 @@ class CourseMapperTest {
 
     private static CourseAssignmentEntity assignment(UUID courseId, String title, int sortOrder) {
         CourseAssignmentEntity assignment = new CourseAssignmentEntity();
+        assignment.setId(UuidV7.next());
         assignment.setCourseId(courseId);
         assignment.setTitle(title);
         assignment.setDescription("과제 설명");
         assignment.setMaxScore(50);
-        assignment.setRequired(false);
+        assignment.setRequired(true);
         assignment.setSortOrder(sortOrder);
         return assignment;
     }
 
     private static CourseExamEntity exam(UUID courseId, String title, int sortOrder) {
         CourseExamEntity exam = new CourseExamEntity();
+        exam.setId(UuidV7.next());
         exam.setCourseId(courseId);
         exam.setTitle(title);
         exam.setTimeLimitMin(30);
         exam.setPassScore(60);
         exam.setMaxAttempts(2);
-        exam.setRequired(false);
+        exam.setRequired(true);
         exam.setSortOrder(sortOrder);
         return exam;
     }
 
     private static CourseExamQuestionEntity examQuestion(UUID courseExamId, String question, int sortOrder) {
         CourseExamQuestionEntity examQuestion = new CourseExamQuestionEntity();
+        examQuestion.setId(UuidV7.next());
         examQuestion.setCourseExamId(courseExamId);
         examQuestion.setType(QuestionType.MULTIPLE);
         examQuestion.setQuestion(question);
@@ -527,6 +545,7 @@ class CourseMapperTest {
 
     private static CourseSurveyEntity survey(UUID courseId, String title, int sortOrder) {
         CourseSurveyEntity survey = new CourseSurveyEntity();
+        survey.setId(UuidV7.next());
         survey.setCourseId(courseId);
         survey.setTitle(title);
         survey.setRequired(true);
@@ -536,6 +555,7 @@ class CourseMapperTest {
 
     private static CourseSurveyQuestionEntity surveyQuestion(UUID courseSurveyId, String question, int sortOrder) {
         CourseSurveyQuestionEntity surveyQuestion = new CourseSurveyQuestionEntity();
+        surveyQuestion.setId(UuidV7.next());
         surveyQuestion.setCourseSurveyId(courseSurveyId);
         surveyQuestion.setType(SurveyQuestionType.CHOICE);
         surveyQuestion.setQuestion(question);
@@ -544,9 +564,10 @@ class CourseMapperTest {
         return surveyQuestion;
     }
 
-    /** 모든 필드를 기본값과 다르게 채운 과정. 저장하지는 않는다. */
+    /** 모든 필드를 insert가 채우는 기본값과 다르게 채운 과정. 저장하지는 않는다. */
     private static CourseEntity fullCourse() {
         CourseEntity course = new CourseEntity();
+        course.setId(UuidV7.next());
         course.setSourceProjectId(UUID.randomUUID());
         course.setCode("FULL");
         course.setVersionNo(4);
@@ -565,8 +586,12 @@ class CourseMapperTest {
     /** 과정 코드가 서로 다른 사용 중인 버전 1의 과정에서 필요한 값만 변경하여 저장한다. */
     private CourseEntity insert(String title, Consumer<CourseEntity> values) {
         CourseEntity course = new CourseEntity();
+        course.setId(UuidV7.next());
         course.setCode(UUID.randomUUID().toString());
+        course.setVersionNo(1);
         course.setTitle(title);
+        course.setDefaultMinProgressRate(new BigDecimal("80.00"));
+        course.setStatus(CourseStatus.ACTIVE);
         course.setPublishedAt(BASE);
         course.setCreatedAt(BASE);
         course.setUpdatedAt(BASE);

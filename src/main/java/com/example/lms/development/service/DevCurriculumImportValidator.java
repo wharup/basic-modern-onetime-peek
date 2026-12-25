@@ -6,6 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.stereotype.Component;
+
 import com.example.lms.common.error.ApiException.FieldViolation;
 import com.example.lms.common.error.CommonErrorCode;
 import com.example.lms.course.common.QuestionValidator;
@@ -14,20 +16,19 @@ import com.example.lms.development.service.dto.DevExamQuestionCreateRequest;
 import com.example.lms.development.service.dto.DevLessonCreateRequest;
 
 import jakarta.validation.ConstraintViolation;
-import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 가져오는 차시와 시험 문항의 행 검증. 한 건을 등록할 때와 같은 규칙(등록 요청의 검증 애너테이션과 {@link QuestionValidator})으로 검사하고
  * 위반을 예외로 던지지 않고 모아서 반환한다. 위반은 열마다 하나이다. 순서가 중복되었는지는 DB와 다른 행을 알아야 하므로
- * {@link DevCurriculumService}가 확인한다. 빈이 아니며 static 메서드로 쓴다.
+ * {@link DevCurriculumService}가 확인한다. API 요청의 검증과 같은 스프링의 검증기를 쓰므로 빈이다.
  */
-public final class DevCurriculumImportValidator {
+@Component
+@RequiredArgsConstructor
+public class DevCurriculumImportValidator {
 
-    private static final Validator VALIDATOR = Validation.buildDefaultValidatorFactory().getValidator();
-
-    private DevCurriculumImportValidator() {
-    }
+    private final Validator validator;
 
     /**
      * 차시의 행을 검증한다. 위반이 없으면 빈 목록이다.
@@ -35,7 +36,7 @@ public final class DevCurriculumImportValidator {
      * @param row     파일의 행(열 이름 → 값)
      * @param request 행을 변환한 등록 요청. 변환할 수 없는 값은 null이다
      */
-    public static List<FieldViolation> validateLesson(Map<String, String> row, DevLessonCreateRequest request) {
+    public List<FieldViolation> validateLesson(Map<String, String> row, DevLessonCreateRequest request) {
         Map<String, FieldViolation> violations = new LinkedHashMap<>();
         checkInteger(violations, row, "sortOrder");
         checkInteger(violations, row, "durationSec");
@@ -44,7 +45,7 @@ public final class DevCurriculumImportValidator {
     }
 
     /** 시험 문항의 행을 검증한다. 파라미터는 {@link #validateLesson}과 같다. */
-    public static List<FieldViolation> validateExamQuestion(Map<String, String> row,
+    public List<FieldViolation> validateExamQuestion(Map<String, String> row,
             DevExamQuestionCreateRequest request) {
         Map<String, FieldViolation> violations = new LinkedHashMap<>();
         if (row.get("type") != null && request.getType() == null) {
@@ -90,8 +91,8 @@ public final class DevCurriculumImportValidator {
         return new FieldViolation(column, row.get(column), CommonErrorCode.COMMON_TYPE_MISMATCH, Map.of());
     }
 
-    private static void checkConstraints(Map<String, FieldViolation> violations, Object request) {
-        VALIDATOR.validate(request).stream()
+    private void checkConstraints(Map<String, FieldViolation> violations, Object request) {
+        validator.validate(request).stream()
                 .map(DevCurriculumImportValidator::toFieldViolation)
                 .sorted(Comparator.comparing(FieldViolation::field).thenComparing(v -> v.reason().name()))
                 .forEach(violation -> add(violations, violation));

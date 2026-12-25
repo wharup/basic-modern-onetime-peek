@@ -18,6 +18,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.example.lms.common.paging.PageQuery;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.development.repository.dto.CourseDevProjectEntity;
 import com.example.lms.development.repository.dto.CourseDevProjectQueryCriteria;
 import com.example.lms.development.repository.dto.DevCourseEntity;
@@ -166,6 +167,22 @@ class CourseDevProjectMapperTest {
         //3. 일치하는 프로젝트가 없으면 빈 목록이고, 공백뿐이면 조건을 적용하지 않는지 확인
         assertThat(titles(criteria -> criteria.setKeyword("없는과정"))).isEmpty();
         assertThat(titles(criteria -> criteria.setKeyword("   "))).hasSize(4);
+    }
+
+    @Test
+    void selectList는_검색어의_퍼센트와_밑줄을_그_문자로_찾는다() {
+        //1. 프로젝트명, 과정명, 과정 코드에 퍼센트나 밑줄이 든 프로젝트와, 그 자리에 다른 문자가 든 프로젝트 저장
+        insert("완성률 50% 개발", "RATE", "과정", p -> { });
+        insert("완성률 500 개발", "COUNT", "과정", p -> { });
+        insert("과정명의 밑줄", "TITLE_A", "file_name 규칙", p -> { });
+        insert("과정명의 붙임표", "TITLE_B", "file-name 규칙", p -> { });
+        insert("과정 코드의 밑줄", "JAVA_BASIC", "과정", p -> { });
+        insert("과정 코드의 붙임표", "JAVA-BASIC", "과정", p -> { });
+
+        //2. 퍼센트와 밑줄을 임의의 문자가 아니라 그 문자로 찾는지 확인
+        assertThat(titles(criteria -> criteria.setKeyword("50%"))).containsExactly("완성률 50% 개발");
+        assertThat(titles(criteria -> criteria.setKeyword("file_name"))).containsExactly("과정명의 밑줄");
+        assertThat(titles(criteria -> criteria.setKeyword("java_basic"))).containsExactly("과정 코드의 밑줄");
     }
 
     @Test
@@ -367,9 +384,10 @@ class CourseDevProjectMapperTest {
         return BASE.plus(days, ChronoUnit.DAYS);
     }
 
-    /** 테이블의 모든 필드를 기본값과 다르게 채운 프로젝트. 담당자의 계정만 저장하고 프로젝트는 저장하지 않는다. */
+    /** 테이블의 모든 필드를 insert가 채우는 기본값과 다르게 채운 프로젝트. 담당자의 계정만 저장하고 프로젝트는 저장하지 않는다. */
     private CourseDevProjectEntity fullProject() {
         CourseDevProjectEntity project = new CourseDevProjectEntity();
+        project.setId(UuidV7.next());
         project.setTitle("모든 필드");
         project.setTargetCourseId(UUID.randomUUID());
         project.setCourseDeveloperId(insertUser("김개발"));
@@ -386,11 +404,14 @@ class CourseDevProjectMapperTest {
 
     private static DevCourseEntity devCourse(UUID projectId, String code, String title) {
         DevCourseEntity devCourse = new DevCourseEntity();
+        devCourse.setId(UuidV7.next());
         devCourse.setProjectId(projectId);
         devCourse.setCode(code);
         devCourse.setTitle(title);
         devCourse.setObjective("교육 목표");
         devCourse.setDescription("설명");
+        devCourse.setCreatedAt(BASE);
+        devCourse.setUpdatedAt(BASE);
         return devCourse;
     }
 
@@ -402,7 +423,9 @@ class CourseDevProjectMapperTest {
     private CourseDevProjectEntity insert(String title, String courseCode, String courseTitle,
             Consumer<CourseDevProjectEntity> values) {
         CourseDevProjectEntity project = new CourseDevProjectEntity();
+        project.setId(UuidV7.next());
         project.setTitle(title);
+        project.setStatus(DevProjectStatus.DRAFT);
         project.setCreatedAt(BASE);
         project.setUpdatedAt(BASE);
         values.accept(project);

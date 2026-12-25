@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
@@ -13,6 +14,7 @@ import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -52,6 +54,7 @@ import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.file.ImportMode;
 import com.example.lms.common.file.ImportResult;
 import com.example.lms.common.file.ImportResult.RowError;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.development.common.DevCurriculumPermissions;
@@ -96,8 +99,8 @@ import jakarta.validation.ConstraintViolationException;
  * 정렬하는지는 {@code DevCurriculumMapperTest}가, 문항의 유형별 규칙의 세부는 {@code QuestionValidatorTest}가 확인한다. 권한
  * 확인과 검증도 실제로 동작한다({@link ServiceTestConfig}).
  */
-@SpringJUnitConfig({ServiceTestConfig.class, DevCurriculumService.class, CourseDevProjectAccessChecker.class,
-        ErrorMessages.class, DevCurriculumServiceTest.Config.class})
+@SpringJUnitConfig({ServiceTestConfig.class, DevCurriculumService.class, DevCurriculumImportValidator.class,
+        CourseDevProjectAccessChecker.class, ErrorMessages.class, DevCurriculumServiceTest.Config.class})
 class DevCurriculumServiceTest {
 
     /** 가져오기의 행별 오류의 문장은 실제 메시지 파일에서 읽는다. */
@@ -578,6 +581,7 @@ class DevCurriculumServiceTest {
             //2. 요청의 값이 이 개발과정에 저장되고 그 ID를 반환했는지 확인
             DevLessonEntity saved = savedLessons(1).get(0);
             assertThat(lessonId).isEqualTo(saved.getId());
+            assertCreated(saved.getId(), saved.getCreatedAt(), saved.getUpdatedAt());
             assertThat(saved.getDevCourseId()).isEqualTo(project.getDevCourseId());
             assertThat(saved.getTitle()).isEqualTo("1강");
             assertThat(saved.getSortOrder()).isEqualTo(1);
@@ -722,6 +726,7 @@ class DevCurriculumServiceTest {
             //2. 요청의 값이 이 개발과정에 저장되고 그 ID를 반환했는지 확인
             DevAssignmentEntity saved = savedAssignment();
             assertThat(assignmentId).isEqualTo(saved.getId());
+            assertCreated(saved.getId(), saved.getCreatedAt(), saved.getUpdatedAt());
             assertThat(saved.getDevCourseId()).isEqualTo(project.getDevCourseId());
             assertThat(saved.getTitle()).isEqualTo("과제");
             assertThat(saved.getDescription()).isEqualTo("과제 설명");
@@ -847,6 +852,7 @@ class DevCurriculumServiceTest {
             //2. 요청의 값이 이 개발과정에 저장되고 그 ID를 반환했는지 확인
             DevExamEntity saved = savedExam();
             assertThat(examId).isEqualTo(saved.getId());
+            assertCreated(saved.getId(), saved.getCreatedAt(), saved.getUpdatedAt());
             assertThat(saved.getDevCourseId()).isEqualTo(project.getDevCourseId());
             assertThat(saved.getTitle()).isEqualTo("시험");
             assertThat(saved.getTimeLimitMin()).isEqualTo(300);
@@ -982,12 +988,13 @@ class DevCurriculumServiceTest {
 
         @Test
         void 객관식_문항을_등록하면_생성된_ID를_반환한다() {
-            //1. 선택지와 앞뒤에 공백이 있는 정답으로 등록
-            UUID questionId = create(QuestionType.MULTIPLE, List.of("가", "나"), " 2 ");
+            //1. 선택지와 정답인 선택지의 번호로 등록
+            UUID questionId = create(QuestionType.MULTIPLE, List.of("가", "나"), "2");
 
             //2. 요청의 값이 이 시험에 저장되고 그 ID를 반환했는지 확인
             DevExamQuestionEntity saved = savedExamQuestions(1).get(0);
-            assertThat(questionId).isEqualTo(saved.getId());
+            assertThat(questionId).isNotNull().isEqualTo(saved.getId());
+            assertThat(saved.getCreatedAt()).isNotNull();
             assertThat(saved.getDevExamId()).isEqualTo(exam.getId());
             assertThat(saved.getType()).isEqualTo(QuestionType.MULTIPLE);
             assertThat(saved.getQuestion()).isEqualTo("문제");
@@ -1000,7 +1007,8 @@ class DevCurriculumServiceTest {
         @Test
         void 단답형은_정답만으로_서술형은_선택지와_정답_없이_등록한다() {
             //1. 단답형과 서술형 문항을 등록하고 저장된 값 확인
-            create(QuestionType.SHORT, null, "자바");
+            // 단답형의 정답은 앞뒤 공백을 제거한다
+            create(QuestionType.SHORT, null, " 자바 ");
             create(QuestionType.ESSAY, null, null);
             assertThat(savedExamQuestions(2))
                     .extracting(DevExamQuestionEntity::getType, DevExamQuestionEntity::getChoicesJson,
@@ -1216,6 +1224,7 @@ class DevCurriculumServiceTest {
             //2. 설문이 이 개발과정에 저장되고 그 ID를 반환했는지 확인
             DevSurveyEntity saved = savedSurvey();
             assertThat(surveyId).isEqualTo(saved.getId());
+            assertCreated(saved.getId(), saved.getCreatedAt(), saved.getUpdatedAt());
             assertThat(saved.getDevCourseId()).isEqualTo(project.getDevCourseId());
             assertThat(saved.getTitle()).isEqualTo("설문");
             assertThat(saved.isRequired()).isTrue();
@@ -1229,6 +1238,8 @@ class DevCurriculumServiceTest {
                     .containsExactlyInAnyOrder(
                             tuple(surveyId, SurveyQuestionType.CHOICE, "문항 1", "[\"예\",\"아니오\"]", 1),
                             tuple(surveyId, SurveyQuestionType.TEXT, "문항 2", null, 2));
+            assertThat(savedSurveyQuestions(2)).extracting(DevSurveyQuestionEntity::getId).doesNotContainNull().doesNotHaveDuplicates();
+            assertThat(savedSurveyQuestions(2)).extracting(DevSurveyQuestionEntity::getCreatedAt).doesNotContainNull();
         }
 
         @Test
@@ -1277,6 +1288,7 @@ class DevCurriculumServiceTest {
 
             //4. 응답에 새 문항이 순서대로 담겼는지 확인
             List<UUID> savedIds = savedSurveyQuestions(2).stream().map(DevSurveyQuestionEntity::getId).toList();
+            assertThat(savedIds).doesNotContainNull().doesNotHaveDuplicates();
             assertThat(response.getQuestions()).extracting(DevSurveyQuestionResponse::getId)
                     .containsExactlyInAnyOrderElementsOf(savedIds);
             assertThat(response.getQuestions())
@@ -1469,6 +1481,8 @@ class DevCurriculumServiceTest {
                             DevLessonEntity::getDurationSec, DevLessonEntity::getContentUrl)
                     .containsExactly(tuple("1강", 1, 600, "https://cdn.example.com/1.mp4"),
                             tuple("2강", 2, 900, null));
+            assertThat(savedLessons(4)).extracting(DevLessonEntity::getId).doesNotContainNull()
+                    .doesNotHaveDuplicates();
         }
 
         @Test
@@ -1654,6 +1668,8 @@ class DevCurriculumServiceTest {
                     .containsExactly(tuple(exam.getId(), QuestionType.MULTIPLE, "문제 1", "[\"가\",\"나\"]", "2", 10, 1),
                             tuple(exam.getId(), QuestionType.SHORT, "문제 2", null, "자바", 20, 2),
                             tuple(exam.getId(), QuestionType.ESSAY, "문제 3, 서술", null, null, 30, 3));
+            assertThat(savedExamQuestions(3)).extracting(DevExamQuestionEntity::getId).doesNotContainNull().doesNotHaveDuplicates();
+            assertThat(savedExamQuestions(3)).extracting(DevExamQuestionEntity::getCreatedAt).doesNotContainNull();
         }
 
         @Test
@@ -1946,6 +1962,13 @@ class DevCurriculumServiceTest {
         });
     }
 
+    /** 새 ID와, 서로 같은 생성 일시와 수정 일시가 저장되었는지 확인한다. */
+    private static void assertCreated(UUID id, Instant createdAt, Instant updatedAt) {
+        assertThat(id).isNotNull();
+        assertThat(createdAt).isCloseTo(Instant.now(), within(1, ChronoUnit.MINUTES));
+        assertThat(updatedAt).isEqualTo(createdAt);
+    }
+
     private void verifyNothingInserted() {
         verify(curriculumMapper, never()).insertLesson(any());
         verify(curriculumMapper, never()).insertAssignment(any());
@@ -2078,11 +2101,13 @@ class DevCurriculumServiceTest {
         return request;
     }
 
-    // 매퍼가 반환할 프로젝트와 항목. 항목은 모든 값을 엔티티의 기본값과 다르게 채운다.
+    // 매퍼가 반환할 프로젝트와 항목. 항목은 모든 값을 채운다. 필수 여부는 요청의 기본값과 다르다.
 
     /** 과정 개발자가 현재 사용자가 아닌 프로젝트 */
     private CourseDevProjectEntity project(DevProjectStatus status) {
         CourseDevProjectEntity project = new CourseDevProjectEntity();
+        project.setId(UuidV7.next());
+        project.setCreatedAt(PAST);
         project.setTitle("스프링 개발");
         project.setStatus(status);
         project.setCourseDeveloperId(DEVELOPER_ID);
@@ -2095,6 +2120,8 @@ class DevCurriculumServiceTest {
 
     private DevLessonEntity lesson(CourseDevProjectEntity project) {
         DevLessonEntity lesson = new DevLessonEntity();
+        lesson.setId(UuidV7.next());
+        lesson.setCreatedAt(PAST);
         lesson.setDevCourseId(project.getDevCourseId());
         lesson.setTitle("1강");
         lesson.setSortOrder(3);
@@ -2107,6 +2134,8 @@ class DevCurriculumServiceTest {
 
     private DevAssignmentEntity assignment(CourseDevProjectEntity project) {
         DevAssignmentEntity assignment = new DevAssignmentEntity();
+        assignment.setId(UuidV7.next());
+        assignment.setCreatedAt(PAST);
         assignment.setDevCourseId(project.getDevCourseId());
         assignment.setTitle("과제");
         assignment.setDescription("과제 설명");
@@ -2120,6 +2149,8 @@ class DevCurriculumServiceTest {
 
     private DevExamEntity exam(CourseDevProjectEntity project) {
         DevExamEntity exam = new DevExamEntity();
+        exam.setId(UuidV7.next());
+        exam.setCreatedAt(PAST);
         exam.setDevCourseId(project.getDevCourseId());
         exam.setTitle("시험");
         exam.setTimeLimitMin(30);
@@ -2134,6 +2165,8 @@ class DevCurriculumServiceTest {
 
     private DevExamQuestionEntity question(DevExamEntity exam, QuestionType type, String choicesJson, String answer) {
         DevExamQuestionEntity question = new DevExamQuestionEntity();
+        question.setId(UuidV7.next());
+        question.setCreatedAt(PAST);
         question.setDevExamId(exam.getId());
         question.setType(type);
         question.setQuestion("문항");
@@ -2147,6 +2180,8 @@ class DevCurriculumServiceTest {
 
     private DevSurveyEntity survey(CourseDevProjectEntity project) {
         DevSurveyEntity survey = new DevSurveyEntity();
+        survey.setId(UuidV7.next());
+        survey.setCreatedAt(PAST);
         survey.setDevCourseId(project.getDevCourseId());
         survey.setTitle("설문");
         survey.setRequired(true);
@@ -2159,6 +2194,8 @@ class DevCurriculumServiceTest {
     private static DevSurveyQuestionEntity question(DevSurveyEntity survey, SurveyQuestionType type,
             String choicesJson) {
         DevSurveyQuestionEntity question = new DevSurveyQuestionEntity();
+        question.setId(UuidV7.next());
+        question.setCreatedAt(PAST);
         question.setDevSurveyId(survey.getId());
         question.setType(type);
         question.setQuestion("문항");
