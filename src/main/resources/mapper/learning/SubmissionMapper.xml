@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.lms.learning.repository.SubmissionMapper">
+
+    <!-- 과제와 수강 건마다 한 행이다. 이미 제출했으면 저장하지 않는다. -->
+    <insert id="insert">
+        INSERT INTO SUBMISSION (
+            ID,
+            ASSIGNMENT_ID,
+            ENROLLMENT_ID,
+            CONTENT,
+            FILE_URL,
+            FILE_NAME,
+            SCORE,
+            FEEDBACK,
+            STATUS,
+            VERSION_NO,
+            SUBMITTED_AT,
+            GRADED_AT,
+            GRADED_BY,
+            UPDATED_AT
+        )
+        VALUES (
+            #{id},
+            #{assignmentId},
+            #{enrollmentId},
+            #{content},
+            #{fileUrl},
+            #{fileName},
+            #{score},
+            #{feedback},
+            #{status},
+            #{versionNo},
+            #{submittedAt},
+            #{gradedAt},
+            #{gradedBy},
+            #{updatedAt}
+        )
+        ON CONFLICT DO NOTHING
+    </insert>
+
+    <!-- 재제출한 값을 저장한다. 과제와 수강 건은 변경되지 않으므로 저장하지 않는다. 제출물을 조회한 뒤 상태가 변경되었으면(expectedStatus와
+         다르면) 한 행도 변경하지 않는다. -->
+    <update id="update">
+        UPDATE SUBMISSION SET
+            CONTENT = #{submission.content},
+            FILE_URL = #{submission.fileUrl},
+            FILE_NAME = #{submission.fileName},
+            SCORE = #{submission.score},
+            FEEDBACK = #{submission.feedback},
+            STATUS = #{submission.status},
+            VERSION_NO = #{submission.versionNo},
+            SUBMITTED_AT = #{submission.submittedAt},
+            GRADED_AT = #{submission.gradedAt},
+            GRADED_BY = #{submission.gradedBy},
+            UPDATED_AT = #{submission.updatedAt}
+        WHERE ID = #{submission.id} AND STATUS = #{expectedStatus}
+    </update>
+
+    <!-- 채점한 값만 변경한다. 같은 요청을 반복하면 덮어쓰므로 상태는 비교하지 않는다. 제출물을 조회한 뒤 재제출로 회차가 변경되었으면 한
+         행도 변경하지 않는다. -->
+    <update id="updateGrade">
+        UPDATE SUBMISSION SET
+            SCORE = #{score},
+            FEEDBACK = #{feedback},
+            STATUS = #{status},
+            GRADED_AT = #{gradedAt},
+            GRADED_BY = #{gradedBy},
+            UPDATED_AT = #{updatedAt}
+        WHERE ID = #{id} AND VERSION_NO = #{versionNo}
+    </update>
+
+    <select id="selectById" resultType="com.example.lms.learning.repository.dto.SubmissionEntity">
+        SELECT S.ID,
+               S.ASSIGNMENT_ID,
+               A.CLASS_ID,
+               S.ENROLLMENT_ID,
+               U.NAME AS USER_NAME,
+               S.CONTENT,
+               S.FILE_URL,
+               S.FILE_NAME,
+               S.SCORE,
+               S.FEEDBACK,
+               S.STATUS,
+               S.VERSION_NO,
+               S.SUBMITTED_AT,
+               S.GRADED_AT,
+               S.GRADED_BY,
+               S.UPDATED_AT
+        FROM SUBMISSION S
+        JOIN ASSIGNMENT A ON A.ID = S.ASSIGNMENT_ID
+        JOIN ENROLLMENT E ON E.ID = S.ENROLLMENT_ID
+        JOIN USERS U ON U.ID = E.USER_ID
+        WHERE S.ID = #{id}
+    </select>
+
+    <!-- 목록과 건수가 함께 쓰는 검색 조건. 검색어는 앞뒤 공백을 제거하고 대소문자를 구분하지 않는다. -->
+    <sql id="searchWhere">
+        WHERE S.ASSIGNMENT_ID = #{assignmentId}
+        <if test="status != null">AND S.STATUS = #{status}</if>
+        <if test="keyword != null and !keyword.isBlank()">
+            <bind name="keywordPattern" value="'%' + keyword.trim().toLowerCase() + '%'"/>
+            AND LOWER(U.NAME) LIKE #{keywordPattern}
+        </if>
+    </sql>
+
+    <select id="selectList" resultType="com.example.lms.learning.repository.dto.SubmissionOverviewEntity">
+        SELECT S.ID,
+               S.ENROLLMENT_ID,
+               U.NAME AS USER_NAME,
+               S.STATUS,
+               S.SCORE,
+               S.VERSION_NO,
+               S.SUBMITTED_AT,
+               S.GRADED_AT,
+               S.FILE_NAME
+        FROM SUBMISSION S
+        JOIN ENROLLMENT E ON E.ID = S.ENROLLMENT_ID
+        JOIN USERS U ON U.ID = E.USER_ID
+        <include refid="searchWhere"/>
+        ORDER BY
+        <choose>
+            <when test="page.sort.name() == 'SUBMITTED_AT_DESC'">S.SUBMITTED_AT DESC</when>
+            <when test="page.sort.name() == 'SUBMITTED_AT_ASC'">S.SUBMITTED_AT ASC</when>
+        </choose>
+        , S.ID DESC
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="selectCount" resultType="long">
+        SELECT COUNT(*)
+        FROM SUBMISSION S
+        JOIN ENROLLMENT E ON E.ID = S.ENROLLMENT_ID
+        JOIN USERS U ON U.ID = E.USER_ID
+        <include refid="searchWhere"/>
+    </select>
+
+    <select id="selectCountByAssignmentId" resultType="long">
+        SELECT COUNT(*) FROM SUBMISSION WHERE ASSIGNMENT_ID = #{assignmentId}
+    </select>
+
+    <!-- 제출 이력 -->
+
+    <insert id="insertHistory">
+        INSERT INTO SUBMISSION_HISTORY (
+            ID,
+            SUBMISSION_ID,
+            VERSION_NO,
+            CONTENT,
+            FILE_URL,
+            FILE_NAME,
+            SCORE,
+            FEEDBACK,
+            STATUS,
+            SUBMITTED_AT,
+            GRADED_AT,
+            GRADED_BY,
+            ARCHIVED_AT
+        )
+        VALUES (
+            #{id},
+            #{submissionId},
+            #{versionNo},
+            #{content},
+            #{fileUrl},
+            #{fileName},
+            #{score},
+            #{feedback},
+            #{status},
+            #{submittedAt},
+            #{gradedAt},
+            #{gradedBy},
+            #{archivedAt}
+        )
+    </insert>
+
+    <select id="selectHistoriesBySubmissionId" resultType="com.example.lms.learning.repository.dto.SubmissionHistoryEntity">
+        SELECT ID,
+               SUBMISSION_ID,
+               VERSION_NO,
+               CONTENT,
+               FILE_URL,
+               FILE_NAME,
+               SCORE,
+               FEEDBACK,
+               STATUS,
+               SUBMITTED_AT,
+               GRADED_AT,
+               GRADED_BY,
+               ARCHIVED_AT
+        FROM SUBMISSION_HISTORY
+        WHERE SUBMISSION_ID = #{submissionId}
+        ORDER BY VERSION_NO DESC, ID DESC
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="selectHistoryCountBySubmissionId" resultType="long">
+        SELECT COUNT(*) FROM SUBMISSION_HISTORY WHERE SUBMISSION_ID = #{submissionId}
+    </select>
+
+</mapper>
