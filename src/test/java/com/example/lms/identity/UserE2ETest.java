@@ -149,7 +149,7 @@ class UserE2ETest {
                 """.formatted(hong, PASSWORD, kim, PASSWORD).getBytes(StandardCharsets.UTF_8));
         mvc.perform(multipart("/api/v1/users/import").file(file).header(HttpHeaders.AUTHORIZATION, admin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.mode").value("VALIDATE"))
+                .andExpect(jsonPath("$.mode").value("validate"))
                 .andExpect(jsonPath("$.validRows").value(2));
         assertThat(export("/api/v1/users/export", hong)).doesNotContain(hong);
 
@@ -157,6 +157,7 @@ class UserE2ETest {
         mvc.perform(multipart("/api/v1/users/import").file(file).param("mode", "commit")
                         .header(HttpHeaders.AUTHORIZATION, admin))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mode").value("commit"))
                 .andExpect(jsonPath("$.createdCount").value(2));
         login(hong, PASSWORD);
 

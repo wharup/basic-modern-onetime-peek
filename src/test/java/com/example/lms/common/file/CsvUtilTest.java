@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
 import com.example.lms.common.error.ApiException;
+import com.example.lms.common.util.JsonUtil;
 
 class CsvUtilTest {
 
@@ -70,6 +71,19 @@ class CsvUtilTest {
         assertThat(CsvUtil.toImportMode(null)).isEqualTo(ImportMode.VALIDATE);
         assertThat(CsvUtil.toImportMode("commit")).isEqualTo(ImportMode.COMMIT);
         assertThatThrownBy(() -> CsvUtil.toImportMode("save")).isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void 가져오기_결과의_모드는_요청과_같은_값으로_응답한다() {
+        //1. 요청의 값으로 모드를 정한 두 결과
+        ImportResult validated = new ImportResult();
+        validated.setMode(CsvUtil.toImportMode("validate"));
+        ImportResult committed = new ImportResult();
+        committed.setMode(CsvUtil.toImportMode("commit"));
+
+        //2. JSON으로 변환하면 요청한 값과 같은 소문자이다
+        assertThat(JsonUtil.toJson(validated)).contains("\"mode\":\"validate\"");
+        assertThat(JsonUtil.toJson(committed)).contains("\"mode\":\"commit\"");
     }
 
     @Test
