@@ -1,0 +1,29 @@
+{
+ "summary": "learning 모듈의 시험, 문항, 응시, 답안, 채점, 시험 만료 배치의 main 코드를 작성하고 브랜치 w3-learning-b에 커밋했다(1300630, 푸시하지 않음).\n\n- API는 4장 ⑧~⑬과 5장 ④~⑪, ⑱, ⑲, ㉝, ㉞의 18개이다. Service와 Controller는 ExamService/ExamController(시험, 문항, 복제, 수료 조건)와 ExamAttemptService/ExamAttemptController(응시, 답안, 채점, 추출, 만료 자동 제출)로 나눴다. 접근 판단은 ExamAccessChecker, 점수 계산은 static 클래스 ExamScoreCalculator가 한다.\n- 시스템 처리는 ExamService.isRequiredAllPassed(enrollmentId), ExamAttemptService.searchExpired(), submitExpired(examAttemptId)이고 모두 @RequireSystem이다. learning.job.ExamExpiryJob이 응시마다 별도 트랜잭션으로 자동 제출한다.\n- learning.event.ClassCreatedEventListener는 examService.copyFromCourse(classId, courseId)만 부른다. 과제 쪽의 같은 이름 파일과 병합할 때 충돌하므로 두 호출을 합쳐야 한다.\n- LearningActivityEvent는 응시가 확정될 때(자동 제출 포함)와 서술형 채점을 저장할 때마다 발행한다.\n- 객관식 정답은 숫자로 비교한다. 문항과 답안의 형식은 QuestionValidator로 검사한다.\n- Service의 공개 메서드 22개 모두에 @RequirePermission 또는 @RequireSystem이 있음을 grep으로 확인했다.\n- 임시 스모크 테스트를 H2에서 API로 실행해 차수 개설 시 복제, 시험과 문항 관리, 응시, 답안 저장, 제출, 채점, 결과, 만료 배치, 목록, 추출이 기대한 상태 코드로 끝나는 것을 확인했다. 이 테스트는 삭제했고 커밋에 없다.\n\n결정 기록: C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/decisions-learning-b.md\n작업 폴더: C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/wt/learning-b",
+ "testResult": "커밋 직전 ./gradlew clean test --console=plain --no-daemon: BUILD SUCCESSFUL, 테스트 647개, 실패 0, 오류 0, 건너뜀 0(로그 C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/logs/learning-b-full2.log)",
+ "outOfScopeEdits": [],
+ "unverified": [
+  "PostgreSQL에서는 실행하지 않았다. H2(PostgreSQL 모드)에서만 확인했다. CHOICES_JSON(JSONB)에 문자열을 넣는 것은 기존 모듈과 같은 방식이다.",
+  "동시 요청(채점의 겹침, 제출과 배치의 겹침, 같은 시험의 동시 시작)은 잠금과 상태 조건으로 처리했지만 실제로 겹쳐 실행해 보지는 않았다. 같은 시험을 동시에 시작하면 한 요청은 UNIQUE 위반(400 COMMON_CONSTRAINT_VIOLATION)이 될 것으로 예상한다.",
+  "LearningActivityEvent를 받는 completion 모듈이 아직 없어 수료 판정까지 이어지는 흐름은 확인하지 못했다. 이벤트가 발행되는지도 테스트로 직접 확인하지 않았다.",
+  "새 테스트는 작성하지 않았으므로 647개는 모두 기존 테스트이고 시험 기능을 검증하지 않는다.",
+  "추출 파일은 응답 200과 머리글만 확인했고 행의 내용은 확인하지 않았다.",
+  "배치는 스모크 테스트에서 메서드를 직접 불러 확인했다. @Scheduled의 간격대로 실행되는지는 확인하지 않았다.",
+  "응시 기록이 있는 시험을 수정할 때 openAt을 저장된 값과 비교한다. 마이크로초보다 정밀한 값으로 등록하고 같은 값을 다시 요청하면 COMMON_INVALID_STATE가 된다(스모크 테스트에서 확인). 조회한 값을 다시 요청하면 문제가 없다."
+ ],
+ "commit": "1300630",
+ "decisions": [
+  "학습자의 시험 목록에서 수강 중이거나 수료한 수강 건은 ExamMapper.selectLearningEnrollmentId가 ENROLLMENT를 직접 읽는다. EnrollmentService에 해당 메서드가 없고 classes 모듈을 수정하지 않기로 했기 때문이며, CLAUDE.md의 '판단에 쓰는 값은 그 모듈의 Service에 묻는다'와 다르다. 시험이 수강 건의 차수에 속하는지와 isRequiredAllPassed도 ENROLLMENT를 SQL로 조인한다.",
+  "서술형 채점은 그 차수의 강사만 한다. 과정 총괄 관리자와 운영자도 강사로 지정되지 않았으면 404이다.",
+  "진행 중인 응시가 있는데 시작하면 COMMON_INVALID_STATE와 details.examAttemptId를 반환한다(유스케이스의 '이어서 응시'가 아니라 API 정의서를 따랐다).",
+  "종료 시각이 지난 응시가 남아 있으면 응시를 시작할 때 자동 제출한 뒤 새로 시작한다.",
+  "답하지 않은 문항은 제출할 때 0점인 빈 답안으로 저장한다. 답하지 않은 서술형도 0점이므로 답한 서술형이 없으면 바로 GRADED가 된다(v2와 같다).",
+  "응시 기록이 있는 시험은 제목의 수정과 closeAt의 연장만 허용하고, 진행 중인 응시의 종료 시각은 다시 계산하지 않는다.",
+  "이미 채점한 답안의 재채점을 허용하고 확정된 응시의 점수를 다시 계산한다. 이미 처리된 수료는 되돌리지 않는다.",
+  "복제한 시험의 응시 기간은 요청 시간대로 차수 시작일 0시부터 종료일 23시 59분 59초까지이다.",
+  "답안 추출은 v2와 달리 제출된 응시만 포함하고 graded 조건을 받으며 attemptNo 열을 추가했다.",
+  "xlsx, 추출의 감사 로그, 채점 결과의 알림은 수단이 없어 구현하지 않았다."
+ ],
+ "files": 62,
+ "tests": 647
+}

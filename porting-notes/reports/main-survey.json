@@ -1,0 +1,28 @@
+{
+ "summary": "survey 모듈의 main 코드를 작성해 w3-survey 브랜치에 커밋했다(1bfc198, 푸시하지 않음). 설문과 문항의 조회, 등록, 수정, 삭제, 응답 제출, 익명 집계와 csv 추출을 구현했다. ClassCreatedEventListener가 SurveyService.copyFromCourse(classId, courseId)를 부르고, SurveyService.isRequiredAllSubmitted(enrollmentId)는 @RequireSystem이다. 필수 설문의 응답을 저장한 뒤 LearningActivityEvent를 발행한다. SurveyService의 공개 메서드 7개와 SurveyResponseService의 공개 메서드 3개에 모두 @RequirePermission이나 @RequireSystem이 있음을 grep으로 확인했다. API 호출부터 H2까지의 주요 흐름과 오류(400, 403, 404)는 임시 스모크 테스트로 확인하고 커밋 전에 삭제했다. 새 테스트는 남기지 않았다. 코드 위치는 C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/wt/survey/src/main/java/com/example/lms/survey이고, 정한 것은 C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/decisions-survey.md에 적었다.",
+ "testResult": "./gradlew test --console=plain --no-daemon: 647개 실행, 실패 0, 오류 0, 건너뜀 0 (BUILD SUCCESSFUL). 새 survey 모듈의 테스트는 포함되어 있지 않다.",
+ "commit": "1bfc198",
+ "files": 37,
+ "tests": 647,
+ "decisions": [
+  "학습자의 조회 범위는 ENROLLED와 COMPLETED이다. EnrollmentService.isEnrolled는 ENROLLED만 답하므로 SurveyMapper.existsLearner가 ENROLLMENT를 직접 읽는다",
+  "강사는 설문의 접근 범위에 넣지 않았다. 설문 관리자(전체), 그 차수의 운영자(담당), 학습자(조회만)이다",
+  "리스너의 빈 이름을 surveyClassCreatedEventListener로 정했다. learning 모듈에 이름이 같은 클래스가 생길 수 있기 때문이다",
+  "응답이 없는 설문을 수정하면 문항을 모두 교체하므로 문항 ID가 변경된다. 응답이 있으면 문항이 같아야 하고 다르면 COMMON_INVALID_STATE이다",
+  "설문 수정은 조회했을 때의 UPDATED_AT과 비교하고 다르면 COMMON_INVALID_STATE이다",
+  "목록의 responseCount는 누가 조회하든 전체 응답 수이다(v2는 학습자에게 본인 응답 수를 반환했다)",
+  "submitted는 그 차수의 가장 최근 수강 건(ENROLLED, COMPLETED)을 기준으로 한다",
+  "집계의 서술 답변은 문항별로 먼저 제출된 100건을 내용의 순서로 반환해 응답자를 이어 볼 수 없게 했다. 최소 응답 수 제한은 없다",
+  "필수 여부의 변경과 설문 삭제는 수료 판정을 다시 요청하지 않는다",
+  "추출은 csv만 지원한다. xlsx와 감사 로그는 구현하지 않았다"
+ ],
+ "outOfScopeEdits": [],
+ "unverified": [
+  "PostgreSQL에서는 실행하지 않았다. SQL은 H2(PostgreSQL 모드)에서만 확인했다",
+  "같은 수강 건의 동시 제출은 실제 동시 요청이 아니라 매퍼의 insert를 두 번 불러 두 번째가 0행임만 확인했다",
+  "설문 수정과 응답 제출이 동시에 일어나는 경우는 확인하지 않았다",
+  "LearningActivityEvent는 발행된 것만 확인했다. 이를 받아 수료를 판정하는 흐름은 이 브랜치에서 확인하지 않았다",
+  "learning 모듈과 병합했을 때 리스너의 빈 이름이 충돌하지 않는지는 병합 뒤에 확인해야 한다",
+  "SURVEY_NOT_OPEN 오류와 접근 범위에서 제외한 강사의 404는 스모크 테스트에서 실행하지 않았다"
+ ]
+}

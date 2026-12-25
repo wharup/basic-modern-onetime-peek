@@ -1,0 +1,24 @@
+{
+ "summary": "과제와 제출의 테스트 8개 클래스 142개를 작성해 브랜치 w3-learning-a에 커밋했다(185c928, 푸시하지 않음). 전체 테스트 789개(기존 647, 새 142)가 모두 통과한다.\n\n구성: AssignmentServiceTest, SubmissionServiceTest(유스케이스별 정상, 대안, 예외), SubmissionFileStorageTest(첨부 파일의 확장자, 크기, 이름, 경로), AssignmentMapperTest, SubmissionMapperTest, AssignmentErrorResponseTest(한국어와 영어 메시지), AssignmentE2ETest, SubmissionE2ETest. 도시에 9절의 과제와 제출 기능, 과제 복제(copyFromCourse), 수료 조건의 과제 확인을 다룬다. 시험 쪽 파일과 ClassCreatedEventListener는 수정하지 않았다.\n\nmain 코드의 결함은 드러나지 않아 main 코드를 수정하지 않았다. 다만 수정하지 않은 경합이 하나 있다. 채점 전의 재제출은 회차를 변경하지 않으므로, 강사의 채점이 제출물을 조회한 뒤 저장하기 전에 학습자가 재제출하면 채점이 그대로 저장된다. 이때는 grade의 API 문서 설명(\"조회한 뒤 다른 요청이 제출물을 재제출함\"이면 COMMON_INVALID_STATE)과도 다르다. 명세가 정하지 않은 경합이라 그대로 두었다.\n\n테스트 목록은 C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/testlist-50-learning-a.txt에 있고 --check가 오류 없이 끝나며 새 테스트 142개를 모두 사용한다.",
+ "testResult": "./gradlew test --console=plain --no-daemon: BUILD SUCCESSFUL. 테스트 789개, 실패 0, 오류 0, 건너뜀 0(기존 647 + 새 테스트 142)",
+ "mainFixes": [],
+ "outOfScopeEdits": [],
+ "unverified": [
+  "PostgreSQL에서의 SQL 실행(H2의 PostgreSQL 모드에서만 실행했다)",
+  "실제 동시 요청에서의 동작. 0행일 때의 오류는 Service 테스트에서 매퍼의 목으로, 저장 조건은 매퍼 테스트에서 따로 확인했다",
+  "20MB를 초과하는 파일의 실제 업로드. Service의 크기 검사만 목으로 확인했고 멀티파트 상한에 걸렸을 때의 응답은 확인하지 않았다",
+  "ClassCreatedEventListener를 거치는 과제 복제와 LearningActivityEvent를 받는 completion과의 연결(지시대로 completion의 E2E로 남겼다. 이벤트의 발행은 확인했다)",
+  "수강 상태마다 제출이 막히는지. 수강 중인지의 판단은 classes의 것이므로 isOwnEnrolled가 false인 경우 하나로 확인했다",
+  "다른 worktree(시험 쪽, classes의 테스트)와 병합한 상태의 컴파일과 테스트"
+ ],
+ "decisions": [
+  "첨부 파일의 규칙은 SubmissionFileStorageTest(순수 단위)가 확인하고 Service 테스트는 파일 저장을 목으로 대체한다",
+  "과제의 API 문서 테스트는 두지 않는다. 허용 정렬과 파일 형식의 문서화는 공통 처리이고 identity의 테스트가 확인한다",
+  "SubmissionE2ETest는 첨부 파일을 data/uploads가 아니라 build/test-uploads에 저장한다",
+  "수료 판정의 요청은 @RecordApplicationEvents로 LearningActivityEvent의 발행을 확인한다(classes의 테스트와 같은 방식)",
+  "채점 전의 재제출과 채점의 경합은 명세가 정하지 않아 수정하지 않고 decisions-learning-a.md에 기록했다"
+ ],
+ "commit": "185c928",
+ "files": 8,
+ "tests": 142
+}

@@ -1,0 +1,28 @@
+{
+ "summary": "learning 모듈의 과제와 제출(main 코드)을 작성해 브랜치 w3-learning-a에 커밋했다(e1743df, 푸시하지 않음). API는 과제의 목록, 등록, 수정, 삭제와 제출의 목록, 추출, 조회, 제출, 재제출, 이력, 채점이다. AssignmentService에는 copyFromCourse와 isRequiredAllSubmitted(@RequireSystem)가 있고, 제출, 재제출, 채점, 반려를 저장하면 LearningActivityEvent를 발행한다. ClassCreatedEventListener는 AssignmentService.copyFromCourse만 부른다. 두 Service의 공개 메서드 13개에 모두 권한 선언이 있다(RequirePermission 12, RequireSystem 1). 커밋하지 않은 임시 E2E 테스트로 차수 개설 시의 복제, 제출부터 재제출까지의 흐름, 추출, 주요 오류 응답을 H2에서 실행했고 출력을 직접 읽어 확인했다. 병합할 때는 (1) 시험 쪽의 ClassCreatedEventListener와 합쳐야 하고, (2) 차수 개설 응답의 copied.assignments가 0이 아니라 과정의 과제 수가 된다. 정한 것은 C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/decisions-learning-a.md에 적었다.",
+ "testResult": "./gradlew test --console=plain --no-daemon: BUILD SUCCESSFUL, 테스트 647개, 실패 0, 오류 0, 건너뜀 0 (임시 테스트를 삭제한 뒤 실행)",
+ "outOfScopeEdits": [],
+ "unverified": [
+  "PostgreSQL에서의 SQL 실행(H2의 PostgreSQL 모드에서만 실행했다)",
+  "동시 요청에서의 동작(동시 최초 제출, 재제출과 채점의 경합)과 재제출, 채점의 저장이 0행일 때 COMMON_INVALID_STATE를 반환하는 경로",
+  "20MB를 초과하는 파일의 오류 응답과 실제 서버에서의 multipart 업로드(MockMvc로만 확인했다)",
+  "LearningActivityEvent를 받는 쪽(completion 모듈)과의 연결. 발행하는 코드는 실행되었지만 수신은 확인하지 않았다",
+  "이 기능의 자동화된 테스트는 없다. 지시에 따라 작성하지 않았고 임시 테스트는 삭제했다",
+  "다른 worktree(classes, 시험 쪽)와 병합한 상태의 컴파일과 테스트"
+ ],
+ "decisions": [
+  "채점은 그 차수의 강사만 한다. 과정 총괄 관리자도 예외가 없다(명세 6.2)",
+  "과제 목록에서 학습자의 범위는 EnrollmentService에 묻는 메서드가 없어 AssignmentMapper의 SQL이 ENROLLMENT를 읽는다",
+  "submissionCount는 담당자에게는 전체 건수, 학습자에게는 본인의 제출 건수(0 또는 1)이다",
+  "AssignmentResponse에 명세에 없는 description을 포함하고, SubmissionResponse 하나를 상세와 목록이 함께 쓴다(목록에서는 5개 필드가 null)",
+  "제출물이 있는 과제의 만점 변경, 마감 앞당김, 삭제는 COMMON_INVALID_STATE이다. 수정에는 마감 일시가 현재 이후인지 검사하지 않는다",
+  "반려된 제출은 수료 조건에서 제외하고, 필수 과제가 없으면 충족으로 본다",
+  "최초 제출은 ON CONFLICT DO NOTHING, 재제출은 조회한 상태, 채점은 조회한 회차를 조건으로 저장한다",
+  "파일은 제출물을 저장한 뒤 저장한다. 그 뒤 롤백되면 파일이 남으며, 재제출해도 이전 파일은 삭제하지 않는다",
+  "과정 총괄 관리자가 없는 차수를 지정하면 과제 목록은 빈 목록이고 등록은 외래키 오류(400)이다",
+  "xlsx 추출, 감사 로그, 알림, MIME 검사, 첨부 내려받기와 v2의 MultipartBindingAdvice는 옮기지 않았다"
+ ],
+ "commit": "e1743df",
+ "files": 42,
+ "tests": 647
+}

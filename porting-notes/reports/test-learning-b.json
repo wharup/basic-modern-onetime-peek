@@ -1,0 +1,22 @@
+{
+ "summary": "브랜치 w3-learning-b에 시험, 문항, 응시, 답안, 채점, 시험 만료 배치의 테스트를 작성해 커밋했다(08a0224, 푸시하지 않음). 테스트 클래스 12개, 테스트 210개이다.\n\n구성은 다음과 같다.\n- Service: ExamServiceTest, ExamAttemptServiceTest\n- 순수 단위: ExamScoreCalculatorTest, ExamPeriodTest\n- 매퍼: ExamMapperTest, ExamQuestionMapperTest, ExamAttemptMapperTest, ExamAnswerMapperTest\n- 배치: ExamExpiryJobTest\n- E2E: ExamE2ETest. 주 정상 시나리오, 만료 배치의 응시별 처리, 동시 시작, 동시 제출, 서술형 동시 채점을 확인한다.\n- 오류 응답과 API 문서: ExamErrorResponseTest, ExamApiDocsTest\n\n도시에 9절의 기능 목록은 구현하지 않은 xlsx와 감사 로그, 아래 unverified에 적은 이벤트 항목을 빼고 모두 테스트에 대응시켰다.\n\n테스트가 드러낸 main 코드의 결함은 없어 main 코드는 수정하지 않았다. 중간의 실패 두 건은 테스트 코드의 문제여서 테스트를 수정했다(목 설정 중 다른 목 호출, 요청 객체 재사용으로 언어 헤더 누적).\n\n테스트 목록은 C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/testlist-60-learning-b.txt에 있고 --check가 종료 코드 0으로 끝났다. 목록에 없는 테스트로 나온 647개는 기존 테스트 수와 같고, 새 테스트 210개는 모두 목록에 있다.",
+ "testResult": "전체 gradle test: 857개 실행(기존 647 + 새 테스트 210), 실패 0, 오류 0, 건너뜀 0, BUILD SUCCESSFUL. 로그는 C:/Users/wharu/AppData/Local/Temp/claude/s/873004704476/scratchpad/peek/logs/learning-b-full.log",
+ "commit": "08a0224",
+ "files": 12,
+ "tests": 210,
+ "mainFixes": [],
+ "decisions": [
+  "만료 배치에서 한 응시의 처리가 실패할 때의 격리는 ExamExpiryJobTest(다음 응시로 넘어감)와 ExamE2ETest(실패한 응시만 진행 중으로 남음)로 나누어 확인한다. E2E는 객관식 답안에 숫자가 아닌 값을 DB에 직접 저장해 채점이 실패하게 한다.",
+  "동시 시작, 동시 제출, 같은 응시의 서술형 동시 채점은 실제 트랜잭션과 잠금이 필요하므로 ExamE2ETest가 확인한다.",
+  "ExamE2ETest는 app.job.exam-expiry-delay-ms를 하루로 정해 정해진 간격의 배치가 테스트 중에 실행되지 않게 한다.",
+  "수료 판정의 요청은 @RecordApplicationEvents로 기록한 LearningActivityEvent로 확인한다. 이벤트를 받아 수료를 처리하는 것은 completion의 테스트가 맡는다.",
+  "기능 목록의 xlsx와 감사 로그는 구현하지 않았으므로 테스트 목록에서 뺐다."
+ ],
+ "outOfScopeEdits": [],
+ "unverified": [
+  "기능 목록과 main 코드가 다르다. 목록은 채점하지 않은 서술형이 남아 있으면 수료 재검사를 요청하지 않는다고 적었지만, main은 채점할 때마다 LearningActivityEvent를 발행한다(앞 작업의 결정). 어느 쪽도 테스트로 확인하지 않았다.",
+  "이벤트를 받아 수료를 처리하는 흐름은 확인하지 않았다. 이 브랜치에는 이벤트를 받는 쪽이 없고 completion의 E2E가 맡는다.",
+  "PostgreSQL에서는 실행하지 않았다. 행 잠금과 null의 정렬 순서는 H2의 PostgreSQL 모드에서만 확인했다.",
+  "앞 작업에서 보고된 문제는 테스트하지 않았다. 마이크로초보다 정밀한 openAt으로 등록하고 응시 기록이 있을 때 같은 값으로 수정하면 COMMON_INVALID_STATE가 된다."
+ ]
+}
