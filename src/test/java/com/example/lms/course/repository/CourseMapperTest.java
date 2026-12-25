@@ -77,9 +77,9 @@ class CourseMapperTest {
     @Test
     void 차수의_건수는_그_과정으로_개설한_차수를_상태와_관계없이_센다() {
         //1. 차수가 2개인 과정, 1개인 과정, 없는 과정 저장
-        CourseEntity two = insert("둘", c -> { });
-        CourseEntity one = insert("하나", c -> { });
-        CourseEntity none = insert("없음", c -> { });
+        CourseEntity two = insert("둘", c -> c.setPublishedAt(BASE.plus(1, ChronoUnit.DAYS)));
+        CourseEntity one = insert("하나", c -> c.setPublishedAt(BASE.plus(2, ChronoUnit.DAYS)));
+        CourseEntity none = insert("없음", c -> c.setPublishedAt(BASE.plus(3, ChronoUnit.DAYS)));
         insertClass(two.getId(), "DRAFT");
         insertClass(two.getId(), "CLOSED");
         insertClass(one.getId(), "OPEN");
@@ -90,7 +90,7 @@ class CourseMapperTest {
         assertThat(courseMapper.selectById(none.getId()).getClassCount()).isZero();
 
         //3. 목록 조회에서도 자기 차수만 세는지 확인
-        // 목록은 등록 일시가 같으면 나중에 생성한 ID부터 조회된다
+        // 목록은 등록 일시의 최신순으로 조회된다
         assertThat(courseMapper.selectList(criteria(new PageQuery<>(0, 20, CourseSort.PUBLISHED_AT_DESC))))
                 .extracting(CourseEntity::getClassCount).containsExactly(0L, 1L, 2L);
     }
