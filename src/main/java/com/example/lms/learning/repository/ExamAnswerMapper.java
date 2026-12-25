@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import com.example.lms.common.paging.PageQuery;
 import com.example.lms.learning.repository.dto.EssayAnswerEntity;
 import com.example.lms.learning.repository.dto.ExamAnswerEntity;
 import com.example.lms.learning.repository.dto.ExamAnswerExportEntity;
@@ -37,5 +38,5 @@ public interface ExamAnswerMapper {
      * @param graded false이면 채점 대기, true이면 채점 완료, null이면 전체
      */
     List<ExamAnswerExportEntity> selectExportList(@Param("examId") UUID examId, @Param("graded") Boolean graded,
-            @Param("limit") int limit);
+            @Param("page") PageQuery<Void> page);
 }

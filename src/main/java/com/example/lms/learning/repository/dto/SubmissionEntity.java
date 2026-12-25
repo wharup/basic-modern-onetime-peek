@@ -3,8 +3,6 @@ package com.example.lms.learning.repository.dto;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,7 +12,7 @@ import lombok.Setter;
 public class SubmissionEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 과제 */
     private UUID assignmentId;
@@ -44,13 +42,13 @@ public class SubmissionEntity {
     private String feedback;
 
     /** SUBMITTED, GRADED, REJECTED */
-    private SubmissionStatus status = SubmissionStatus.SUBMITTED;
+    private SubmissionStatus status;
 
     /** 현재 본의 회차. 채점 후 재제출할 때마다 1 증가한다 */
-    private int versionNo = 1;
+    private int versionNo;
 
     /** 제출 일시. 재제출하면 갱신한다 */
-    private Instant submittedAt = Instant.now();
+    private Instant submittedAt;
 
     /** 채점 일시 */
     private Instant gradedAt;
@@ -59,7 +57,7 @@ public class SubmissionEntity {
     private UUID gradedBy;
 
     /** 수정 일시 */
-    private Instant updatedAt = Instant.now();
+    private Instant updatedAt;
 
     // 상태를 묻는 메서드이다.
 

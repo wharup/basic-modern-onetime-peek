@@ -22,6 +22,7 @@ import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.JsonUtil;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.common.QuestionValidator;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.learning.common.ExamAnswerExceptions;
@@ -152,11 +153,14 @@ public class ExamAttemptService {
 
     private ExamAttemptEntity insert(ExamEntity exam, UUID enrollmentId, int attemptNo, Instant now) {
         ExamAttemptEntity attempt = new ExamAttemptEntity();
+        attempt.setId(UuidV7.next());
         attempt.setExamId(exam.getId());
         attempt.setEnrollmentId(enrollmentId);
         attempt.setAttemptNo(attemptNo);
+        attempt.setStatus(AttemptStatus.IN_PROGRESS);
         attempt.setStartedAt(now);
         attempt.setExpiresAt(ExamScoreCalculator.toExpiresAt(exam, now));
+        attempt.setUpdatedAt(now);
         attemptMapper.insert(attempt);
         return attempt;
     }
@@ -230,15 +234,15 @@ public class ExamAttemptService {
     }
 
     private void upsertAnswer(UUID examAttemptId, UUID examQuestionId, ExamAnswerSaveRequest request) {
+        Instant now = Instant.now();
         String answerText = request.getAnswerText().trim();
         ExamAnswerEntity answer = answerMapper.selectByAttemptIdAndQuestionId(examAttemptId, examQuestionId);
         if (answer == null) {
-            answer = createAnswer(examAttemptId, examQuestionId);
+            answer = createAnswer(examAttemptId, examQuestionId, now);
             answer.setAnswerText(answerText);
             answerMapper.insert(answer);
             return;
         }
-        Instant now = Instant.now();
         answer.setAnswerText(answerText);
         answer.setAnsweredAt(now);
         answer.setUpdatedAt(now);
@@ -328,7 +332,7 @@ public class ExamAttemptService {
             ExamAnswerEntity answer = answerByQuestionId.get(question.getId());
             boolean essay = question.getType() == QuestionType.ESSAY;
             if (answer == null) {
-                answer = createAnswer(examAttemptId, question.getId());
+                answer = createAnswer(examAttemptId, question.getId(), now);
                 answer.setCorrect(essay ? null : false);
                 answer.setScore(0);
                 answerMapper.insert(answer);
@@ -342,32 +346,14 @@ public class ExamAttemptService {
         }
     }
 
-    private static ExamAnswerEntity createAnswer(UUID examAttemptId, UUID examQuestionId) {
+    private static ExamAnswerEntity createAnswer(UUID examAttemptId, UUID examQuestionId, Instant now) {
         ExamAnswerEntity answer = new ExamAnswerEntity();
+        answer.setId(UuidV7.next());
         answer.setAttemptId(examAttemptId);
         answer.setQuestionId(examQuestionId);
+        answer.setAnsweredAt(now);
+        answer.setUpdatedAt(now);
         return answer;
-    }
-
-    /**
-     * 모든 답안이 채점되었으면 응시의 점수와 합격 여부를 확정한다. 이미 확정된 응시이면 다시 계산해 저장한다.
-     *
-     * @return 확정했으면 true, 채점하지 않은 답안이 남아 있으면 false
-     */
-    private boolean confirmScore(ExamAttemptEntity attempt, List<ExamQuestionEntity> questions) {
-        List<ExamAnswerEntity> answers = answerMapper.selectListByAttemptId(attempt.getId());
-        if (answers.stream().anyMatch(answer -> answer.getScore() == null)) {
-            return false;
-        }
-        int earnedPoints = answers.stream().mapToInt(ExamAnswerEntity::getScore).sum();
-        int totalPoints = questions.stream().mapToInt(ExamQuestionEntity::getPoints).sum();
-        AttemptStatus from = attempt.getStatus();
-        attempt.setScore(ExamScoreCalculator.toScore(earnedPoints, totalPoints));
-        attempt.setPassed(attempt.getScore() >= examMapper.selectById(attempt.getExamId()).getPassScore());
-        attempt.setStatus(AttemptStatus.GRADED);
-        attempt.setUpdatedAt(Instant.now());
-        attemptMapper.update(attempt, from);
-        return true;
     }
 
     /** 응시자 본인과 담당자, 과정 총괄 관리자가 조회한다. 채점이 끝나지 않았으면 점수와 합격 여부는 null이다. */
@@ -462,13 +448,12 @@ public class ExamAttemptService {
         return CsvUtil.toExportFile(request.getFormat(), "exam-attempts", EXPORT_HEADER, rows);
     }
 
-    /** 상한을 초과했는지 확인할 수 있도록 상한보다 한 건 많게 조회한다. */
     private static ExamAttemptQueryCriteria createQueryCriteria(UUID examId, ExamAttemptExportRequest request) {
         ExamAttemptQueryCriteria queryCriteria = new ExamAttemptQueryCriteria();
         queryCriteria.setExamId(examId);
         queryCriteria.setStatus(request.getStatus());
         queryCriteria.setKeyword(request.getKeyword());
-        queryCriteria.setPage(PageQuery.of(0, ExportFile.MAX_ROWS + 1, ExamAttemptSort.class, null));
+        queryCriteria.setPage(PageQuery.forExport(ExamAttemptSort.class));
         return queryCriteria;
     }
 
@@ -531,9 +516,9 @@ public class ExamAttemptService {
             throw ExamExceptions.notFound(examId);
         }
 
-        //2. 검색. 상한을 초과했는지 확인할 수 있도록 상한보다 한 건 많게 조회한다
+        //2. 검색
         List<ExamAnswerExportEntity> answers = answerMapper.selectExportList(examId, request.getGraded(),
-                ExportFile.MAX_ROWS + 1);
+                PageQuery.forExport());
 
         //3. 파일 생성 및 반환
         List<List<Object>> rows = answers.stream().map(ExamAttemptService::toAnswerExportRow).toList();
@@ -601,6 +586,27 @@ public class ExamAttemptService {
         response.setAttemptScore(attempt.getScore());
         response.setAttemptStatus(attempt.getStatus());
         return response;
+    }
+
+    /**
+     * 모든 답안이 채점되었으면 응시의 점수와 합격 여부를 확정한다. 이미 확정된 응시이면 다시 계산해 저장한다.
+     *
+     * @return 확정했으면 true, 채점하지 않은 답안이 남아 있으면 false
+     */
+    private boolean confirmScore(ExamAttemptEntity attempt, List<ExamQuestionEntity> questions) {
+        List<ExamAnswerEntity> answers = answerMapper.selectListByAttemptId(attempt.getId());
+        if (answers.stream().anyMatch(answer -> answer.getScore() == null)) {
+            return false;
+        }
+        int earnedPoints = answers.stream().mapToInt(ExamAnswerEntity::getScore).sum();
+        int totalPoints = questions.stream().mapToInt(ExamQuestionEntity::getPoints).sum();
+        AttemptStatus from = attempt.getStatus();
+        attempt.setScore(ExamScoreCalculator.toScore(earnedPoints, totalPoints));
+        attempt.setPassed(attempt.getScore() >= examMapper.selectById(attempt.getExamId()).getPassScore());
+        attempt.setStatus(AttemptStatus.GRADED);
+        attempt.setUpdatedAt(Instant.now());
+        attemptMapper.update(attempt, from);
+        return true;
     }
 
     private ExamEntity findExamOrThrow(UUID examId) {

@@ -13,6 +13,7 @@ import com.example.lms.classes.common.ClassExceptions;
 import com.example.lms.classes.common.ClassPermissions;
 import com.example.lms.classes.service.ClassService;
 import com.example.lms.classes.service.dto.ClassResponse;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.common.web.RequestContextUtil;
 import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseAssignmentResponse;
@@ -127,13 +128,17 @@ public class AssignmentService {
     }
 
     private AssignmentEntity insert(UUID classId, AssignmentCreateRequest request) {
+        Instant now = Instant.now();
         AssignmentEntity assignment = new AssignmentEntity();
+        assignment.setId(UuidV7.next());
         assignment.setClassId(classId);
         assignment.setTitle(request.getTitle().trim());
         assignment.setDescription(request.getDescription());
         assignment.setDueAt(request.getDueAt());
         assignment.setMaxScore(request.getMaxScore());
         assignment.setRequired(request.isRequired());
+        assignment.setCreatedAt(now);
+        assignment.setUpdatedAt(now);
         assignmentMapper.insert(assignment);
         return assignment;
     }
@@ -236,13 +241,17 @@ public class AssignmentService {
     }
 
     private void insertCopy(UUID classId, CourseAssignmentResponse source, Instant dueAt) {
+        Instant now = Instant.now();
         AssignmentEntity assignment = new AssignmentEntity();
+        assignment.setId(UuidV7.next());
         assignment.setClassId(classId);
         assignment.setTitle(source.getTitle());
         assignment.setDescription(source.getDescription());
         assignment.setDueAt(dueAt);
         assignment.setMaxScore(source.getMaxScore());
         assignment.setRequired(source.isRequired());
+        assignment.setCreatedAt(now);
+        assignment.setUpdatedAt(now);
         assignmentMapper.insert(assignment);
     }
 }

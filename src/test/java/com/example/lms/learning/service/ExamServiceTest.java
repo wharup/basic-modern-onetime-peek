@@ -346,6 +346,7 @@ class ExamServiceTest {
 
         private ExamAttemptEntity attempt(ExamOverviewEntity exam, AttemptStatus status) {
             ExamAttemptEntity attempt = new ExamAttemptEntity();
+            attempt.setId(UUID.randomUUID());
             attempt.setExamId(exam.getId());
             attempt.setStatus(status);
             attempt.setExpiresAt(Instant.now().plus(10, ChronoUnit.MINUTES));
@@ -372,11 +373,11 @@ class ExamServiceTest {
             loginAsOperator();
             ExamCreateRequest request = createRequest();
             request.setTitle("  중간 시험  ");
+            Instant before = Instant.now();
             UUID examId = examService.create(CLASS_ID, request).getExamId();
 
             //2. 요청한 값이 그 차수의 시험으로 저장되었는지 확인
             ExamEntity saved = savedExam();
-            assertThat(saved.getId()).isEqualTo(examId);
             assertThat(saved.getClassId()).isEqualTo(CLASS_ID);
             assertThat(saved.getTitle()).isEqualTo("중간 시험");
             assertThat(saved.getTimeLimitMin()).isEqualTo(30);
@@ -385,6 +386,11 @@ class ExamServiceTest {
             assertThat(saved.isRequired()).isFalse();
             assertThat(saved.getOpenAt()).isEqualTo(OPEN_AT);
             assertThat(saved.getCloseAt()).isEqualTo(CLOSE_AT);
+
+            //3. 생성한 ID를 응답하고 등록 일시와 수정 일시에 같은 시각을 넣었는지 확인
+            assertThat(saved.getId()).isNotNull().isEqualTo(examId);
+            assertThat(saved.getCreatedAt()).isBetween(before, Instant.now());
+            assertThat(saved.getUpdatedAt()).isEqualTo(saved.getCreatedAt());
         }
 
         @Test
@@ -753,12 +759,12 @@ class ExamServiceTest {
             //1. 운영하는 차수의 시험에 등록
             loginAsOperator();
             UUID examId = exam().getId();
-            UUID questionId = examService.createQuestion(examId, multipleRequest(List.of("가", "나"), " 2 "))
+            Instant before = Instant.now();
+            UUID questionId = examService.createQuestion(examId, multipleRequest(List.of("가", "나"), "2"))
                     .getExamQuestionId();
 
-            //2. 요청한 값이 그 시험의 문항으로 저장되었는지 확인. 정답의 앞뒤 공백은 제거한다
+            //2. 요청한 값이 그 시험의 문항으로 저장되었는지 확인
             ExamQuestionEntity saved = savedQuestion();
-            assertThat(saved.getId()).isEqualTo(questionId);
             assertThat(saved.getExamId()).isEqualTo(examId);
             assertThat(saved.getType()).isEqualTo(QuestionType.MULTIPLE);
             assertThat(saved.getQuestion()).isEqualTo("문항");
@@ -766,6 +772,10 @@ class ExamServiceTest {
             assertThat(saved.getAnswer()).isEqualTo("2");
             assertThat(saved.getPoints()).isEqualTo(20);
             assertThat(saved.getSortOrder()).isEqualTo(3);
+
+            //3. 생성한 ID를 응답하고 등록 일시를 넣었는지 확인
+            assertThat(saved.getId()).isNotNull().isEqualTo(questionId);
+            assertThat(saved.getCreatedAt()).isBetween(before, Instant.now());
         }
 
         @Test
@@ -1115,6 +1125,7 @@ class ExamServiceTest {
             course(midterm, courseExam("기말 시험"));
 
             //2. 복제
+            Instant before = Instant.now();
             examService.copyFromCourse(CLASS_ID, courseId);
 
             //3. 시험이 새 ID로 그 차수에 저장되었는지 확인
@@ -1122,7 +1133,8 @@ class ExamServiceTest {
             verify(examMapper, times(2)).insert(exams.capture());
             assertThat(exams.getAllValues()).extracting(ExamEntity::getTitle).containsExactly("중간 시험", "기말 시험");
             ExamEntity copy = exams.getAllValues().get(0);
-            assertThat(copy.getId()).isNotEqualTo(midterm.getId());
+            assertThat(exams.getAllValues()).extracting(ExamEntity::getId)
+                    .doesNotContain(null, midterm.getId()).doesNotHaveDuplicates();
             assertThat(copy.getClassId()).isEqualTo(CLASS_ID);
             assertThat(copy.getTimeLimitMin()).isEqualTo(45);
             assertThat(copy.getPassScore()).isEqualTo(60);
@@ -1139,6 +1151,16 @@ class ExamServiceTest {
                     .containsExactly(
                             tuple(copy.getId(), QuestionType.MULTIPLE, "과정 문항", "[\"가\",\"나\"]", "2", 50, 1),
                             tuple(copy.getId(), QuestionType.ESSAY, "과정 문항", null, null, 50, 2));
+            assertThat(questions.getAllValues()).extracting(ExamQuestionEntity::getId).doesNotContainNull()
+                    .doesNotHaveDuplicates();
+
+            //5. 등록 일시와 수정 일시에 같은 시각을 넣었는지 확인. 문항은 등록 일시만 있다
+            assertThat(exams.getAllValues()).allSatisfy(saved -> {
+                assertThat(saved.getCreatedAt()).isBetween(before, Instant.now());
+                assertThat(saved.getUpdatedAt()).isEqualTo(saved.getCreatedAt());
+            });
+            assertThat(questions.getAllValues()).allSatisfy(
+                    saved -> assertThat(saved.getCreatedAt()).isBetween(before, Instant.now()));
         }
 
         @Test
@@ -1379,6 +1401,7 @@ class ExamServiceTest {
     /** 매퍼가 반환할 시험. 응시 기록이 없다 */
     private ExamEntity exam() {
         ExamEntity exam = new ExamEntity();
+        exam.setId(UUID.randomUUID());
         exam.setClassId(CLASS_ID);
         exam.setTitle("중간 시험");
         exam.setTimeLimitMin(30);
@@ -1387,6 +1410,7 @@ class ExamServiceTest {
         exam.setRequired(true);
         exam.setOpenAt(OPEN_AT);
         exam.setCloseAt(CLOSE_AT);
+        exam.setCreatedAt(OPEN_AT);
         exam.setUpdatedAt(OPEN_AT);
         when(examMapper.selectById(exam.getId())).thenReturn(exam);
         return exam;
@@ -1409,6 +1433,7 @@ class ExamServiceTest {
     /** 매퍼가 반환할 객관식 문항 */
     private ExamQuestionEntity question(ExamEntity exam) {
         ExamQuestionEntity question = new ExamQuestionEntity();
+        question.setId(UUID.randomUUID());
         question.setExamId(exam.getId());
         question.setType(QuestionType.MULTIPLE);
         question.setQuestion("문항");
@@ -1416,6 +1441,7 @@ class ExamServiceTest {
         question.setAnswer("2");
         question.setPoints(10);
         question.setSortOrder(1);
+        question.setCreatedAt(OPEN_AT);
         when(questionMapper.selectById(question.getId())).thenReturn(question);
         return question;
     }

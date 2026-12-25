@@ -88,9 +88,12 @@ class ExamExpiryJobTest {
     /** 문항이 없는 시험의 종료 시각이 지난 응시 */
     private ExamAttemptEntity expiredAttempt() {
         ExamEntity exam = new ExamEntity();
+        exam.setId(UUID.randomUUID());
         ExamAttemptEntity attempt = new ExamAttemptEntity();
+        attempt.setId(UUID.randomUUID());
         attempt.setExamId(exam.getId());
         attempt.setEnrollmentId(UUID.randomUUID());
+        attempt.setStatus(AttemptStatus.IN_PROGRESS);
         attempt.setExpiresAt(Instant.now().minusSeconds(1));
         when(examMapper.selectById(exam.getId())).thenReturn(exam);
         when(attemptMapper.selectById(attempt.getId())).thenReturn(attempt);

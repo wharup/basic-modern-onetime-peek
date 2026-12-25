@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,6 +57,7 @@ class ExamErrorResponseTest {
     void 응시를_시작할_수_없는_이유를_코드와_메시지와_추가_정보로_응답한다() throws Exception {
         //1. 응시 기간이 아니면 응시 기간을 추가 정보에 담는지 확인
         ExamEntity exam = new ExamEntity();
+        exam.setId(UUID.randomUUID());
         exam.setMaxAttempts(3);
         exam.setOpenAt(OPEN_AT);
         exam.setCloseAt(CLOSE_AT);
@@ -76,6 +78,7 @@ class ExamErrorResponseTest {
     void 종료_시각이_지나_답안을_저장할_수_없으면_종료_시각과_함께_응답한다() throws Exception {
         //1. 종료 시각이 지난 응시에 답안을 저장하는 경우 확인
         ExamAttemptEntity attempt = new ExamAttemptEntity();
+        attempt.setId(UUID.randomUUID());
         attempt.setExpiresAt(CLOSE_AT);
         doThrow(ExamAttemptExceptions.expired(attempt)).when(examAttemptService).saveAnswer(any(), any(), any());
         assertResponse(put("/api/v1/exam-attempts/{id}/exam-answers/{questionId}", ID, ID), "EXAM_ATTEMPT_EXPIRED",

@@ -16,6 +16,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.example.lms.common.paging.PageQuery;
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.learning.repository.dto.AttemptStatus;
 import com.example.lms.learning.repository.dto.ExamAttemptEntity;
 import com.example.lms.learning.repository.dto.ExamAttemptOverviewEntity;
@@ -185,6 +186,19 @@ class ExamAttemptMapperTest {
     }
 
     @Test
+    void selectList는_검색어의_퍼센트와_밑줄을_그_문자로_찾는다() {
+        //1. 퍼센트나 밑줄이 든 이름과, 그 자리에 다른 문자가 든 이름의 응시 저장
+        ExamAttemptEntity percent = insert(insertEnrollment(UUID.randomUUID(), "수강생50%"), 1, a -> { });
+        insert(insertEnrollment(UUID.randomUUID(), "수강생500"), 1, a -> { });
+        ExamAttemptEntity underscore = insert(insertEnrollment(UUID.randomUUID(), "user_name"), 1, a -> { });
+        insert(insertEnrollment(UUID.randomUUID(), "user-name"), 1, a -> { });
+
+        //2. 퍼센트와 밑줄을 임의의 문자가 아니라 그 문자로 찾는지 확인
+        assertThat(ids(criteria -> criteria.setKeyword("50%"))).containsExactly(percent.getId());
+        assertThat(ids(criteria -> criteria.setKeyword("r_n"))).containsExactly(underscore.getId());
+    }
+
+    @Test
     void selectList는_제출_일시와_점수의_순서대로_조회한다() {
         //1. 제출 일시와 점수의 순서가 다른 응시 둘과 제출하지 않은 응시 저장
         ExamAttemptEntity early = insert(kim, 1, a -> submitted(a, 1, 90));
@@ -276,6 +290,7 @@ class ExamAttemptMapperTest {
     /** 모든 필드를 기본값과 다르게 채운 응시. 저장하지 않은 상태로 반환한다. */
     private ExamAttemptEntity fullAttempt() {
         ExamAttemptEntity attempt = new ExamAttemptEntity();
+        attempt.setId(UuidV7.next());
         attempt.setExamId(examId);
         attempt.setEnrollmentId(kim);
         attempt.setAttemptNo(7);
@@ -292,9 +307,11 @@ class ExamAttemptMapperTest {
     /** 진행 중인 응시에서 필요한 값만 변경하여 저장한다. */
     private ExamAttemptEntity insert(UUID enrollmentId, int attemptNo, Consumer<ExamAttemptEntity> values) {
         ExamAttemptEntity attempt = new ExamAttemptEntity();
+        attempt.setId(UuidV7.next());
         attempt.setExamId(examId);
         attempt.setEnrollmentId(enrollmentId);
         attempt.setAttemptNo(attemptNo);
+        attempt.setStatus(AttemptStatus.IN_PROGRESS);
         attempt.setStartedAt(BASE.minusSeconds(60));
         attempt.setExpiresAt(BASE.plusSeconds(60));
         attempt.setUpdatedAt(BASE);

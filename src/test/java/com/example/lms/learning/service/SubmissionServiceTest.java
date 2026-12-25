@@ -330,7 +330,7 @@ class SubmissionServiceTest {
             //3. 첫 페이지에서 상한보다 한 건 많게 조회하는지 확인
             // 상한을 초과했는지 확인하려고 한 건 더 조회한다
             assertThat(criteria.getPage())
-                    .isEqualTo(new PageQuery<>(0, ExportFile.MAX_ROWS + 1, SubmissionSort.SUBMITTED_AT_DESC));
+                    .isEqualTo(PageQuery.forExport(SubmissionSort.class));
         }
 
         @Test
@@ -493,6 +493,7 @@ class SubmissionServiceTest {
             assertThat(saved.getStatus()).isEqualTo(SubmissionStatus.SUBMITTED);
             assertThat(saved.getVersionNo()).isEqualTo(1);
             assertThat(saved.getSubmittedAt()).isBetween(before, Instant.now());
+            assertThat(saved.getUpdatedAt()).isEqualTo(saved.getSubmittedAt());
             assertThat(saved.getScore()).isNull();
             assertThat(saved.getGradedAt()).isNull();
 
@@ -502,7 +503,7 @@ class SubmissionServiceTest {
             verify(fileStorage, never()).store(any(), any());
 
             //4. 제출물의 ID, 상태, 제출 일시를 응답하는지 확인
-            assertThat(response.getSubmissionId()).isEqualTo(saved.getId());
+            assertThat(response.getSubmissionId()).isNotNull().isEqualTo(saved.getId());
             assertThat(response.getStatus()).isEqualTo(SubmissionStatus.SUBMITTED);
             assertThat(response.getSubmittedAt()).isEqualTo(saved.getSubmittedAt());
         }
@@ -724,6 +725,7 @@ class SubmissionServiceTest {
 
                 //3. 이전 제출물의 모든 값이 이력에 남았는지 확인
                 SubmissionHistoryEntity history = savedHistory(mine.getId());
+                assertThat(history.getId()).isNotNull().isNotEqualTo(mine.getId());
                 assertThat(history.getVersionNo()).isEqualTo(1);
                 assertThat(history.getContent()).isEqualTo("이전 내용");
                 assertThat(history.getFileUrl()).isEqualTo("submissions/old.pdf");
@@ -943,6 +945,7 @@ class SubmissionServiceTest {
 
         private static SubmissionHistoryEntity history(UUID submissionId) {
             SubmissionHistoryEntity history = new SubmissionHistoryEntity();
+            history.setId(UUID.randomUUID());
             history.setSubmissionId(submissionId);
             history.setVersionNo(3);
             history.setContent("이력 내용");
@@ -1261,10 +1264,12 @@ class SubmissionServiceTest {
     /** 매퍼가 반환할 만점이 100점이고 마감 전인 과제 */
     private AssignmentEntity assignment(UUID classId) {
         AssignmentEntity assignment = new AssignmentEntity();
+        assignment.setId(UUID.randomUUID());
         assignment.setClassId(classId);
         assignment.setTitle("과제");
         assignment.setDueAt(DUE_AT);
         assignment.setMaxScore(100);
+        assignment.setRequired(true);
         when(assignmentMapper.selectById(assignment.getId())).thenReturn(assignment);
         return assignment;
     }
@@ -1295,6 +1300,7 @@ class SubmissionServiceTest {
     /** 매퍼가 반환할 다른 사용자의 1회차 제출물. 새 과제에 속하며, 제출 상태가 아니면 채점 결과가 있다. */
     private SubmissionEntity submission(UUID classId, SubmissionStatus status) {
         SubmissionEntity submission = new SubmissionEntity();
+        submission.setId(UUID.randomUUID());
         submission.setAssignmentId(assignment(classId).getId());
         submission.setClassId(classId);
         submission.setEnrollmentId(UUID.randomUUID());
@@ -1303,7 +1309,9 @@ class SubmissionServiceTest {
         submission.setFileUrl("submissions/old.pdf");
         submission.setFileName("이전.pdf");
         submission.setStatus(status);
+        submission.setVersionNo(1);
         submission.setSubmittedAt(SUBMITTED_AT);
+        submission.setUpdatedAt(SUBMITTED_AT);
         if (status != SubmissionStatus.SUBMITTED) {
             submission.setScore(80);
             submission.setFeedback("이전 피드백");

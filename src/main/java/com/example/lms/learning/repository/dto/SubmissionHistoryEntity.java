@@ -3,8 +3,6 @@ package com.example.lms.learning.repository.dto;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,7 +12,7 @@ import lombok.Setter;
 public class SubmissionHistoryEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 과제 제출 */
     private UUID submissionId;
@@ -50,5 +48,5 @@ public class SubmissionHistoryEntity {
     private UUID gradedBy;
 
     /** 보관 일시 */
-    private Instant archivedAt = Instant.now();
+    private Instant archivedAt;
 }

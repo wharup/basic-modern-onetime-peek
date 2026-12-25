@@ -3,8 +3,6 @@ package com.example.lms.learning.repository.dto;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.example.lms.common.util.UuidV7;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,7 +12,7 @@ import lombok.Setter;
 public class AssignmentEntity {
 
     /** 식별자 */
-    private UUID id = UuidV7.next();
+    private UUID id;
 
     /** 차수 */
     private UUID classId;
@@ -29,16 +27,16 @@ public class AssignmentEntity {
     private Instant dueAt;
 
     /** 만점(1~1000) */
-    private int maxScore = 100;
+    private int maxScore;
 
     /** 수료 조건 포함 여부 */
-    private boolean required = true;
+    private boolean required;
 
     /** 생성 일시 */
-    private Instant createdAt = Instant.now();
+    private Instant createdAt;
 
     /** 수정 일시 */
-    private Instant updatedAt = Instant.now();
+    private Instant updatedAt;
 
     /** 이 시각에 마감 일시가 지났는가. 마감 일시와 같은 시각까지는 제출할 수 있다. */
     public boolean isDuePassed(Instant now) {

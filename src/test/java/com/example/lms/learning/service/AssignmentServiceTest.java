@@ -254,6 +254,7 @@ class AssignmentServiceTest {
             request.setTitle("  1주차 과제  ");
             request.setMaxScore(50);
             request.setRequired(false);
+            Instant before = Instant.now();
             AssignmentCreateResponse response = assignmentService.create(classId, request);
 
             //2. 요청한 값으로 저장하고 그 과제의 ID를 응답하는지 확인
@@ -265,6 +266,11 @@ class AssignmentServiceTest {
             assertThat(saved.getDueAt()).isEqualTo(DUE_AT);
             assertThat(saved.getMaxScore()).isEqualTo(50);
             assertThat(saved.isRequired()).isFalse();
+
+            //3. ID를 생성하고 등록 일시와 수정 일시에 같은 시각을 넣었는지 확인
+            assertThat(saved.getId()).isNotNull();
+            assertThat(saved.getCreatedAt()).isBetween(before, Instant.now());
+            assertThat(saved.getUpdatedAt()).isEqualTo(saved.getCreatedAt());
         }
 
         @Test
@@ -583,6 +589,7 @@ class AssignmentServiceTest {
             prepare(courseAssignment("1주차 과제", 100, true), courseAssignment("2주차 과제", 50, false));
 
             //2. 복제
+            Instant before = Instant.now();
             assignmentService.copyFromCourse(classId, courseId);
 
             //3. 표준 과제의 값으로 저장했는지 확인
@@ -596,6 +603,14 @@ class AssignmentServiceTest {
                             AssignmentEntity::isRequired, AssignmentEntity::getDueAt)
                     .containsExactly(tuple(classId, "1주차 과제", "1주차 과제의 설명", 100, true, dueAt),
                             tuple(classId, "2주차 과제", "2주차 과제의 설명", 50, false, dueAt));
+
+            //4. 과제마다 다른 ID를 생성하고 등록 일시와 수정 일시에 같은 시각을 넣었는지 확인
+            assertThat(captor.getAllValues()).extracting(AssignmentEntity::getId).doesNotContainNull()
+                    .doesNotHaveDuplicates();
+            assertThat(captor.getAllValues()).allSatisfy(saved -> {
+                assertThat(saved.getCreatedAt()).isBetween(before, Instant.now());
+                assertThat(saved.getUpdatedAt()).isEqualTo(saved.getCreatedAt());
+            });
         }
 
         @Test
@@ -726,10 +741,14 @@ class AssignmentServiceTest {
     /** 매퍼가 반환할 제출물이 없는 과제 */
     private AssignmentEntity assignment(UUID classId) {
         AssignmentEntity assignment = new AssignmentEntity();
+        assignment.setId(UUID.randomUUID());
         assignment.setClassId(classId);
         assignment.setTitle("과제");
         assignment.setDescription("설명");
         assignment.setDueAt(DUE_AT);
+        assignment.setMaxScore(100);
+        assignment.setRequired(true);
+        assignment.setCreatedAt(Instant.parse("2026-03-01T00:00:00Z"));
         assignment.setUpdatedAt(Instant.parse("2026-03-01T00:00:00Z"));
         when(assignmentMapper.selectById(assignment.getId())).thenReturn(assignment);
         return assignment;

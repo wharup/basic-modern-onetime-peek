@@ -17,6 +17,7 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.example.lms.common.util.UuidV7;
 import com.example.lms.learning.repository.dto.AssignmentEntity;
 import com.example.lms.learning.repository.dto.AssignmentOverviewEntity;
 import com.example.lms.learning.repository.dto.SubmissionStatus;
@@ -207,7 +208,7 @@ class AssignmentMapperTest {
     @Test
     void update는_차수와_생성_일시를_제외한_모든_값을_저장한다() {
         //1. 저장한 과제의 모든 값을 변경하여 저장
-        AssignmentEntity saved = insert("수정 전", a -> { });
+        AssignmentEntity saved = insert("수정 전", a -> a.setRequired(false));
         AssignmentEntity changed = fullAssignment();
         changed.setId(saved.getId());
         changed.setClassId(UUID.randomUUID());
@@ -252,12 +253,13 @@ class AssignmentMapperTest {
     /** 모든 필드를 기본값과 다르게 채운 과제. 저장하지는 않는다. */
     private AssignmentEntity fullAssignment() {
         AssignmentEntity assignment = new AssignmentEntity();
+        assignment.setId(UuidV7.next());
         assignment.setClassId(classId);
         assignment.setTitle("모든 필드");
         assignment.setDescription("모든 필드의 설명");
         assignment.setDueAt(BASE.plus(1, ChronoUnit.DAYS));
         assignment.setMaxScore(50);
-        assignment.setRequired(false);
+        assignment.setRequired(true);
         assignment.setCreatedAt(BASE.plus(2, ChronoUnit.DAYS));
         assignment.setUpdatedAt(BASE.plus(3, ChronoUnit.DAYS));
         return assignment;
@@ -266,10 +268,13 @@ class AssignmentMapperTest {
     /** 필수 과제에서 필요한 값만 변경하여 저장한다. */
     private AssignmentEntity insert(String title, Consumer<AssignmentEntity> values) {
         AssignmentEntity assignment = new AssignmentEntity();
+        assignment.setId(UuidV7.next());
         assignment.setClassId(classId);
         assignment.setTitle(title);
         assignment.setDescription("설명");
         assignment.setDueAt(BASE);
+        assignment.setMaxScore(100);
+        assignment.setRequired(true);
         assignment.setCreatedAt(BASE);
         assignment.setUpdatedAt(BASE);
         values.accept(assignment);
