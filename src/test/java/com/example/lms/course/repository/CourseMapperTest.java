@@ -26,6 +26,7 @@ import com.example.lms.course.repository.dto.CourseExamQuestionEntity;
 import com.example.lms.course.repository.dto.CourseLessonEntity;
 import com.example.lms.course.repository.dto.CourseQueryCriteria;
 import com.example.lms.course.repository.dto.CourseStatus;
+import com.example.lms.course.repository.dto.CourseType;
 import com.example.lms.course.repository.dto.CourseSurveyEntity;
 import com.example.lms.course.repository.dto.CourseSurveyQuestionEntity;
 import com.example.lms.course.repository.dto.QuestionType;
@@ -359,10 +360,11 @@ class CourseMapperTest {
 
         //3. 메타 정보, 상태, 수정 일시가 변경되었는지 확인
         CourseEntity saved = courseMapper.selectById(course.getId());
-        String[] unchangedFields = { "sourceProjectId", "code", "versionNo", "publishedAt", "createdBy", "createdAt" };
+        String[] unchangedFields = { "sourceProjectId", "code", "versionNo", "courseType", "publishedAt", "createdBy",
+                "createdAt" };
         assertThat(saved).usingRecursiveComparison().ignoringFields(unchangedFields).isEqualTo(changed);
 
-        //4. 과정 코드, 버전, 프로젝트, 등록 일시, 등록자, 생성 일시는 그대로인지 확인
+        //4. 과정 코드, 버전, 과정 종류, 프로젝트, 등록 일시, 등록자, 생성 일시는 그대로인지 확인
         assertThat(saved).usingRecursiveComparison().comparingOnlyFields(unchangedFields).isEqualTo(course);
     }
 
@@ -574,6 +576,7 @@ class CourseMapperTest {
         course.setTitle("모든 필드");
         course.setObjective("교육 목표");
         course.setDescription("설명");
+        course.setCourseType(CourseType.CERTIFICATION);
         course.setDefaultMinProgressRate(new BigDecimal("75.50"));
         course.setStatus(CourseStatus.DEPRECATED);
         course.setPublishedAt(BASE.plus(1, ChronoUnit.DAYS));
@@ -590,6 +593,7 @@ class CourseMapperTest {
         course.setCode(UUID.randomUUID().toString());
         course.setVersionNo(1);
         course.setTitle(title);
+        course.setCourseType(CourseType.GENERAL);
         course.setDefaultMinProgressRate(new BigDecimal("80.00"));
         course.setStatus(CourseStatus.ACTIVE);
         course.setPublishedAt(BASE);

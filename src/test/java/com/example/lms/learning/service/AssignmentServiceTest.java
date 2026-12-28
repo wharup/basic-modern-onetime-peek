@@ -35,6 +35,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
+import com.example.lms.SystemRunnerTestConfig;
 import com.example.lms.classes.service.ClassChecker;
 import com.example.lms.classes.service.ClassService;
 import com.example.lms.classes.service.dto.ClassResponse;
@@ -47,16 +48,19 @@ import com.example.lms.learning.repository.AssignmentMapper;
 import com.example.lms.learning.repository.SubmissionMapper;
 import com.example.lms.learning.repository.dto.AssignmentEntity;
 import com.example.lms.learning.repository.dto.AssignmentOverviewEntity;
+import com.example.lms.learning.repository.dto.AssignmentScoreEntity;
 import com.example.lms.learning.repository.dto.SubmissionStatus;
 import com.example.lms.learning.service.dto.AssignmentCreateRequest;
 import com.example.lms.learning.service.dto.AssignmentCreateResponse;
 import com.example.lms.learning.service.dto.AssignmentResponse;
+import com.example.lms.learning.service.dto.AssignmentScoreResponse;
 import com.example.lms.learning.service.dto.AssignmentUpdateRequest;
 import com.example.lms.learning.service.dto.MySubmissionResponse;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
+import com.example.lms.security.SystemRunner;
 
 import jakarta.validation.ConstraintViolationException;
 
@@ -65,7 +69,8 @@ import jakarta.validation.ConstraintViolationException;
  * 무엇을 담는지를 확인한다. 과제의 순서, 제출 건수, 학습자의 수강 건을 읽는 SQL은 {@code AssignmentMapperTest}가
  * 확인한다. 권한 확인, 검증, 접근 판단도 실제로 동작한다({@link ServiceTestConfig}).
  */
-@SpringJUnitConfig({ServiceTestConfig.class, AssignmentService.class, AssignmentAccessChecker.class})
+@SpringJUnitConfig({ServiceTestConfig.class, SystemRunnerTestConfig.class, AssignmentService.class,
+        AssignmentAccessChecker.class})
 class AssignmentServiceTest {
 
     private static final UUID CURRENT_USER_ID = UUID.fromString("019b0000-0000-7000-8000-000000000001");
@@ -73,6 +78,9 @@ class AssignmentServiceTest {
 
     private static final Set<String> PERMISSIONS = Set.of(Permissions.ASSIGNMENT_READ, Permissions.ASSIGNMENT_CREATE,
             Permissions.ASSIGNMENT_UPDATE, Permissions.ASSIGNMENT_DELETE, Permissions.CLASS_CREATE);
+
+    @Autowired
+    private SystemRunner systemRunner;
 
     @Autowired
     private AssignmentService assignmentService;
@@ -114,6 +122,10 @@ class AssignmentServiceTest {
         assertInvalid(() -> assignmentService.delete(null), "delete.assignmentId");
         assertInvalid(() -> assignmentService.copyFromCourse(null, id), "copyFromCourse.classId");
         assertInvalid(() -> assignmentService.copyFromCourse(id, null), "copyFromCourse.courseId");
+
+        //2. 시스템 처리도 같은지 확인
+        systemRunner.run(() -> assertInvalid(() -> assignmentService.searchRequiredScores(null),
+                "searchRequiredScores.enrollmentId"));
     }
 
     @Nested
@@ -665,6 +677,62 @@ class AssignmentServiceTest {
             assignment.setMaxScore(maxScore);
             assignment.setRequired(required);
             return assignment;
+        }
+    }
+
+    @Nested
+    @DisplayName("수료 판정에 쓰는 필수 과제의 성적 조회")
+    class SearchRequiredScores {
+
+        private final UUID enrollmentId = UUID.randomUUID();
+
+        @Test
+        void 필수_과제마다_제출_상태와_점수를_반환한다() {
+            //1. 채점이 끝난 과제와 제출하지 않은 과제 준비
+            AssignmentScoreEntity graded = score(50, true, true, 45);
+            AssignmentScoreEntity notSubmitted = score(100, false, false, 0);
+            when(assignmentMapper.selectRequiredScoresByEnrollmentId(enrollmentId))
+                    .thenReturn(List.of(graded, notSubmitted));
+
+            //2. 조회
+            List<AssignmentScoreResponse> responses = systemRunner
+                    .call(() -> assignmentService.searchRequiredScores(enrollmentId));
+
+            //3. 과제마다 조회한 값 그대로인지 확인
+            assertThat(responses)
+                    .extracting(AssignmentScoreResponse::getAssignmentId, AssignmentScoreResponse::getMaxScore,
+                            AssignmentScoreResponse::isSubmitted, AssignmentScoreResponse::isGraded,
+                            AssignmentScoreResponse::getScore)
+                    .containsExactly(tuple(graded.getAssignmentId(), 50, true, true, 45),
+                            tuple(notSubmitted.getAssignmentId(), 100, false, false, 0));
+        }
+
+        @Test
+        void 필수_과제가_없으면_빈_목록을_반환한다() {
+            //1. 필수 과제가 없는 차수의 수강 건을 조회하면 빈 목록인지 확인
+            when(assignmentMapper.selectRequiredScoresByEnrollmentId(enrollmentId)).thenReturn(List.of());
+            List<AssignmentScoreResponse> responses = systemRunner
+                    .call(() -> assignmentService.searchRequiredScores(enrollmentId));
+            assertThat(responses).isEmpty();
+        }
+
+        @Test
+        void 사용자는_조회할_수_없다() {
+            //1. 과제의 권한을 모두 가진 과정 총괄 관리자도 403인지 확인
+            assertThatThrownBy(() -> assignmentService.searchRequiredScores(enrollmentId))
+                    .isInstanceOfSatisfying(ApiException.class,
+                            e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+            verify(assignmentMapper, never()).selectRequiredScoresByEnrollmentId(any());
+        }
+
+        private static AssignmentScoreEntity score(int maxScore, boolean submitted, boolean graded, int score) {
+            AssignmentScoreEntity entity = new AssignmentScoreEntity();
+            entity.setAssignmentId(UUID.randomUUID());
+            entity.setMaxScore(maxScore);
+            entity.setSubmitted(submitted);
+            entity.setGraded(graded);
+            entity.setScore(score);
+            return entity;
         }
     }
 

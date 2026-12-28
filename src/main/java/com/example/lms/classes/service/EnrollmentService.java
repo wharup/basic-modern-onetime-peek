@@ -26,6 +26,7 @@ import com.example.lms.classes.service.dto.ClassEnrollmentSearchRequest;
 import com.example.lms.classes.service.dto.ClassEnrollmentSort;
 import com.example.lms.classes.service.dto.EnrollmentApplyResponse;
 import com.example.lms.classes.service.dto.EnrollmentForceCancelRequest;
+import com.example.lms.classes.service.dto.EnrollmentProgressResponse;
 import com.example.lms.classes.service.dto.EnrollmentRejectRequest;
 import com.example.lms.classes.service.dto.EnrollmentResponse;
 import com.example.lms.classes.service.dto.EnrollmentSearchRequest;
@@ -407,6 +408,30 @@ public class EnrollmentService {
     }
 
     // ---------- 시스템 처리 ----------
+
+    /**
+     * 수료 판정에 쓰는 수강 건의 진도율과 그 차수의 수료 기준(과정 종류, 최소 진도율)을 조회한다. 누구의 수강 건인지는 확인하지 않는다.
+     */
+    @RequireSystem
+    @Transactional(readOnly = true)
+    public EnrollmentProgressResponse getProgress(@NotNull UUID enrollmentId) {
+        //1. 조회
+        EnrollmentEntity enrollment = findEnrollmentOrThrow(enrollmentId);
+        ClassEntity courseClass = classMapper.selectById(enrollment.getClassId());
+
+        //2. 응답 생성 및 반환
+        return toProgressResponse(enrollment, courseClass);
+    }
+
+    private static EnrollmentProgressResponse toProgressResponse(EnrollmentEntity enrollment,
+            ClassEntity courseClass) {
+        EnrollmentProgressResponse response = new EnrollmentProgressResponse();
+        response.setEnrollmentId(enrollment.getId());
+        response.setProgressRate(enrollment.getProgressRate());
+        response.setCourseType(courseClass.getCourseType());
+        response.setMinProgressRate(courseClass.getMinProgressRate());
+        return response;
+    }
 
     /**
      * 수강 중인 건을 수료로 변경한다. 수료 조건을 모두 충족했는지는 부르는 쪽(completion)이 확인한다. 수강 중이 아니거나 다른 요청이

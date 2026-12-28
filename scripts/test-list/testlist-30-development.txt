@@ -46,13 +46,16 @@
 과정 개발자가 비어 있다||CourseDevProjectServiceTest.Create.과정_개발_관리자가_생성하면_과정_개발자를_지정하지_않는다
 >대안|교육 목표와 설명 없이 생성한다
 API 요청 시 교육 목표와 설명이 누락된 경우 null로 저장된다||CourseDevProjectServiceTest.Create.교육_목표와_설명이_누락된_경우_null로_저장된다
+>대안|과정 종류를 선택하여 생성한다
+선택한 종류가 개발과정에 저장된다|일반 과정, 법정 의무 교육, 자격 과정 가운데 하나이다|CourseDevProjectServiceTest.Create.선택한_과정_종류가_개발과정에_저장된다;CourseDevProjectE2ETest.프로젝트를_생성하고_설계하여_검수를_거쳐_과정으로_등록한다
+API 요청 시 과정 종류가 누락된 경우 일반 과정으로 저장된다||CourseDevProjectServiceTest.Create.과정_종류가_누락된_경우_일반_과정으로_저장된다
 =생성할 수 없는 요청에는 오류를 반환한다
 >예외|이미 사용 중인 과정 코드이면 오류를 반환한다
 그 코드를 쓰는 과정이 있으면 오류를 반환한다(400)|저장하지 않는다|CourseDevProjectServiceTest.Create.과정_코드를_쓰는_과정이_있으면_오류를_반환한다
 그 코드를 쓰는 개발과정이 있으면 오류를 반환한다(400)|저장하지 않는다. 코드의 일부만 같으면 중복이 아니다|CourseDevProjectServiceTest.Create.과정_코드를_쓰는_개발과정이_있으면_오류를_반환한다;CourseDevProjectMapperTest.existsDevCourseByCode는_같은_코드의_개발과정이_있는지_확인한다
 >예외|입력이 올바르지 않으면 오류를 반환한다
 프로젝트명이 올바르지 않으면 오류를 반환한다(400)|누락, 공백, 201자. 200자는 저장한다|CourseDevProjectServiceTest.Create.프로젝트명이_올바르지_않으면_오류를_반환한다
-개발과정이 누락되었거나 값이 올바르지 않으면 오류를 반환한다(400)|과정명 누락, 공백, 201자, 교육 목표 5,001자, 설명 10,001자|CourseDevProjectServiceTest.Create.개발과정이_누락되었거나_값이_올바르지_않으면_오류를_반환한다
+개발과정이 누락되었거나 값이 올바르지 않으면 오류를 반환한다(400)|과정명 누락, 공백, 201자, 과정 종류 null, 교육 목표 5,001자, 설명 10,001자|CourseDevProjectServiceTest.Create.개발과정이_누락되었거나_값이_올바르지_않으면_오류를_반환한다
 과정 코드의 형식이 올바르지 않으면 오류를 반환한다(400)|2~50자의 영문 대문자, 숫자, 밑줄이 아닌 값|CourseDevProjectServiceTest.Create.과정_코드의_형식이_올바르지_않으면_오류를_반환한다
 >예외|생성 권한이 없으면 오류를 반환한다
 생성 권한이 없으면 오류를 반환한다(403)|입력 오류가 함께 있어도 403이다. 필요한 권한(dev_project:create)을 응답에 포함한다|CourseDevProjectServiceTest.Create.생성_권한이_없으면_입력_오류가_있어도_403이다
@@ -64,6 +67,8 @@ API 요청 시 교육 목표와 설명이 누락된 경우 null로 저장된다|
 차시와 과제가 복사된다|항목의 ID는 새로 생성되고 값과 순서는 동일하다|CourseDevProjectE2ETest.등록한_과정을_개정하면_표준_구성이_복사되고_반려된_뒤_수정하여_새_버전으로_등록한다;CourseDevProjectServiceTest.CreateRevision.과정의_차시와_과제가_복사된다
 시험과 문항이 선택지, 정답과 함께 복사된다|선택지가 없는 문항은 null이다|CourseDevProjectE2ETest.등록한_과정을_개정하면_표준_구성이_복사되고_반려된_뒤_수정하여_새_버전으로_등록한다;CourseDevProjectServiceTest.CreateRevision.과정의_시험과_문항이_선택지와_정답과_함께_복사된다
 설문과 문항이 선택지와 함께 복사된다|선택지가 없는 문항은 null이다|CourseDevProjectServiceTest.CreateRevision.과정의_설문과_문항이_선택지와_함께_복사된다
+>정상|개정할 과정의 종류를 따른다
+개정할 과정의 종류가 개발과정에 저장된다|요청의 과정 종류가 달라도 오류 없이 개정할 과정의 종류를 따른다|CourseDevProjectServiceTest.CreateRevision.요청의_과정_종류와_무관하게_개정할_과정의_종류를_따른다
 >정상|개정할 과정의 코드를 그대로 쓴다
 같은 코드를 쓰는 과정과 개발과정이 있어도 생성된다||CourseDevProjectE2ETest.등록한_과정을_개정하면_표준_구성이_복사되고_반려된_뒤_수정하여_새_버전으로_등록한다;CourseDevProjectServiceTest.CreateRevision.같은_코드를_쓰는_과정과_개발과정이_있어도_생성된다
 =개정할 수 없는 과정이면 오류를 반환한다
@@ -89,8 +94,10 @@ API 요청 시 교육 목표와 설명이 누락된 경우 null로 저장된다|
 #(유스케이스 없음) 프로젝트 기본 정보 수정|PUT /course-dev-projects/{courseDevProjectId}|과정 개발/CourseDevProjectService
 =프로젝트와 개발과정을 수정한다
 >정상|프로젝트명과 개발과정의 값이 교체된다
-프로젝트명, 과정명, 교육 목표, 설명이 요청의 값으로 교체된다|수정 일시가 갱신된다. 제목의 앞뒤 공백은 제거한다|CourseDevProjectServiceTest.Update.프로젝트명과_개발과정의_값이_교체된다;CourseDevProjectMapperTest.update는_개정_대상과_생성_정보를_제외한_값을_변경한다;CourseDevProjectMapperTest.updateDevCourse는_과정_코드를_제외한_값을_변경한다
-과정 코드, 개정할 과정, 생성자, 생성 일시는 그대로이다|다른 프로젝트도 그대로이다|CourseDevProjectMapperTest.update는_개정_대상과_생성_정보를_제외한_값을_변경한다;CourseDevProjectMapperTest.updateDevCourse는_과정_코드를_제외한_값을_변경한다
+프로젝트명, 과정명, 교육 목표, 설명이 요청의 값으로 교체된다|수정 일시가 갱신된다. 제목의 앞뒤 공백은 제거한다|CourseDevProjectServiceTest.Update.프로젝트명과_개발과정의_값이_교체된다;CourseDevProjectMapperTest.update는_개정_대상과_생성_정보를_제외한_값을_변경한다;CourseDevProjectMapperTest.updateDevCourse는_과정_코드와_과정_종류를_제외한_값을_변경한다
+과정 코드, 과정 종류, 개정할 과정, 생성자, 생성 일시는 그대로이다|다른 프로젝트도 그대로이다|CourseDevProjectMapperTest.update는_개정_대상과_생성_정보를_제외한_값을_변경한다;CourseDevProjectMapperTest.updateDevCourse는_과정_코드와_과정_종류를_제외한_값을_변경한다
+>정상|과정 종류는 변경되지 않는다
+프로젝트 기본 정보를 수정해도 과정 종류는 그대로이다|수정 요청에는 과정 종류가 없다|CourseDevProjectServiceTest.Update.프로젝트_기본_정보를_수정해도_과정_종류는_변경되지_않는다;CourseDevProjectMapperTest.updateDevCourse는_과정_코드와_과정_종류를_제외한_값을_변경한다
 >정상|DRAFT이거나 개발 중인 프로젝트는 상태가 그대로이다
 DRAFT, 개발 중이면 상태가 그대로이다||CourseDevProjectServiceTest.Update.DRAFT이거나_개발_중인_프로젝트는_상태가_그대로이다
 >대안|반려된 프로젝트를 수정하면 개발 중으로 전환된다

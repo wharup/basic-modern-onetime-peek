@@ -39,6 +39,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
+import com.example.lms.SystemRunnerTestConfig;
 import com.example.lms.classes.service.ClassChecker;
 import com.example.lms.classes.service.ClassService;
 import com.example.lms.classes.service.EnrollmentChecker;
@@ -59,17 +60,20 @@ import com.example.lms.learning.repository.dto.ExamAttemptEntity;
 import com.example.lms.learning.repository.dto.ExamEntity;
 import com.example.lms.learning.repository.dto.ExamOverviewEntity;
 import com.example.lms.learning.repository.dto.ExamQuestionEntity;
+import com.example.lms.learning.repository.dto.ExamScoreEntity;
 import com.example.lms.learning.service.dto.ExamCreateRequest;
 import com.example.lms.learning.service.dto.ExamMyAttemptResponse;
 import com.example.lms.learning.service.dto.ExamQuestionCreateRequest;
 import com.example.lms.learning.service.dto.ExamQuestionResponse;
 import com.example.lms.learning.service.dto.ExamQuestionUpdateRequest;
 import com.example.lms.learning.service.dto.ExamResponse;
+import com.example.lms.learning.service.dto.ExamScoreResponse;
 import com.example.lms.learning.service.dto.ExamUpdateRequest;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Permissions;
 import com.example.lms.security.Roles;
+import com.example.lms.security.SystemRunner;
 
 import jakarta.validation.ConstraintViolationException;
 
@@ -78,7 +82,8 @@ import jakarta.validation.ConstraintViolationException;
  * 무엇을 담는지를 확인한다. SQL이 거르고 정렬하는지는 {@code ExamMapperTest}와 {@code ExamQuestionMapperTest}가, 응시와 채점은
  * {@code ExamAttemptServiceTest}가 확인한다. 권한 확인과 검증, 접근 판단도 실제로 동작한다({@link ServiceTestConfig}).
  */
-@SpringJUnitConfig({ServiceTestConfig.class, ExamService.class, ExamAccessChecker.class})
+@SpringJUnitConfig({ServiceTestConfig.class, SystemRunnerTestConfig.class, ExamService.class,
+        ExamAccessChecker.class})
 class ExamServiceTest {
 
     private static final UUID CURRENT_USER_ID = UUID.fromString("019b0000-0000-7000-8000-000000000001");
@@ -88,6 +93,9 @@ class ExamServiceTest {
 
     private static final Set<String> PERMISSIONS = Set.of(Permissions.EXAM_READ, Permissions.EXAM_CREATE,
             Permissions.EXAM_UPDATE, Permissions.EXAM_DELETE, Permissions.CLASS_CREATE);
+
+    @Autowired
+    private SystemRunner systemRunner;
 
     @Autowired
     private ExamService examService;
@@ -138,6 +146,10 @@ class ExamServiceTest {
         assertInvalid(() -> examService.deleteQuestion(id, null), "deleteQuestion.examQuestionId");
         assertInvalid(() -> examService.copyFromCourse(null, null), "copyFromCourse.classId",
                 "copyFromCourse.courseId");
+
+        //2. 시스템 처리도 같은지 확인
+        systemRunner.run(() -> assertInvalid(() -> examService.searchRequiredScores(null),
+                "searchRequiredScores.enrollmentId"));
     }
 
     @Nested
@@ -1236,6 +1248,57 @@ class ExamServiceTest {
             question.setPoints(50);
             question.setSortOrder(sortOrder);
             return question;
+        }
+    }
+
+    @Nested
+    @DisplayName("수료 판정에 쓰는 필수 시험의 성적 조회")
+    class SearchRequiredScores {
+
+        private final UUID enrollmentId = UUID.randomUUID();
+
+        @Test
+        void 필수_시험마다_합격_여부와_최고_점수를_반환한다() {
+            //1. 합격한 시험과 응시하지 않은 시험 준비
+            ExamScoreEntity passed = score(true, 85);
+            ExamScoreEntity notTaken = score(false, 0);
+            when(examMapper.selectRequiredScoresByEnrollmentId(enrollmentId)).thenReturn(List.of(passed, notTaken));
+
+            //2. 조회
+            List<ExamScoreResponse> responses = systemRunner
+                    .call(() -> examService.searchRequiredScores(enrollmentId));
+
+            //3. 시험마다 조회한 값 그대로인지 확인
+            assertThat(responses)
+                    .extracting(ExamScoreResponse::getExamId, ExamScoreResponse::isPassed,
+                            ExamScoreResponse::getBestScore)
+                    .containsExactly(tuple(passed.getExamId(), true, 85), tuple(notTaken.getExamId(), false, 0));
+        }
+
+        @Test
+        void 필수_시험이_없으면_빈_목록을_반환한다() {
+            //1. 필수 시험이 없는 차수의 수강 건을 조회하면 빈 목록인지 확인
+            when(examMapper.selectRequiredScoresByEnrollmentId(enrollmentId)).thenReturn(List.of());
+            List<ExamScoreResponse> responses = systemRunner
+                    .call(() -> examService.searchRequiredScores(enrollmentId));
+            assertThat(responses).isEmpty();
+        }
+
+        @Test
+        void 사용자는_조회할_수_없다() {
+            //1. 시험의 권한을 모두 가진 과정 총괄 관리자도 403인지 확인
+            assertThatThrownBy(() -> examService.searchRequiredScores(enrollmentId))
+                    .isInstanceOfSatisfying(ApiException.class,
+                            e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+            verify(examMapper, never()).selectRequiredScoresByEnrollmentId(any());
+        }
+
+        private static ExamScoreEntity score(boolean passed, int bestScore) {
+            ExamScoreEntity entity = new ExamScoreEntity();
+            entity.setExamId(UUID.randomUUID());
+            entity.setPassed(passed);
+            entity.setBestScore(bestScore);
+            return entity;
         }
     }
 

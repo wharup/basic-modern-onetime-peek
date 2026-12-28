@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,9 +16,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.example.lms.ServiceTestConfig;
-import com.example.lms.classes.repository.ClassMapper;
 import com.example.lms.classes.repository.EnrollmentMapper;
-import com.example.lms.classes.repository.dto.ClassEntity;
 import com.example.lms.classes.repository.dto.EnrollmentEntity;
 import com.example.lms.classes.repository.dto.EnrollmentStatus;
 import com.example.lms.common.util.UuidV7;
@@ -42,9 +39,6 @@ class EnrollmentCheckerTest {
     @MockitoBean
     private EnrollmentMapper enrollmentMapper;
 
-    @MockitoBean
-    private ClassMapper classMapper;
-
     @Test
     void ID가_null이면_입력_오류를_반환한다() {
         //1. ID에 null을 넘기면 그 파라미터의 입력 오류를 반환하는지 확인
@@ -54,7 +48,7 @@ class EnrollmentCheckerTest {
                 "isOwnEnrolled.userId", "isOwnEnrolled.classId");
         assertInvalid(() -> enrollmentChecker.isOwner(id, null), "isOwner.userId");
         assertInvalid(() -> enrollmentChecker.isOwner(null, id), "isOwner.enrollmentId");
-        assertInvalid(() -> enrollmentChecker.isProgressSatisfied(null), "isProgressSatisfied.enrollmentId");
+        assertInvalid(() -> enrollmentChecker.isEnrolled(null), "isEnrolled.enrollmentId");
     }
 
     @Nested
@@ -108,32 +102,20 @@ class EnrollmentCheckerTest {
     }
 
     @Nested
-    @DisplayName("수료 판정의 진도 조건")
-    class IsProgressSatisfied {
+    @DisplayName("수료 판정의 대상")
+    class IsEnrolledById {
 
         @Test
-        void 진도율이_수료_최소_진도율_이상이면_진도를_충족한다() {
-            //1. 최소 진도율이 80%인 차수의 수강 건 준비
-            EnrollmentEntity enrolled = enrollment(KIM, EnrollmentStatus.ENROLLED);
+        void 수강_건이_수강_중인지는_그_수강_건의_상태로_판단한다() {
+            //1. 수강 중인 건만 참인지 확인
+            for (EnrollmentStatus status : EnrollmentStatus.values()) {
+                UUID enrollmentId = enrollment(KIM, status).getId();
+                assertThat(enrollmentChecker.isEnrolled(enrollmentId)).as(status.name())
+                        .isEqualTo(status == EnrollmentStatus.ENROLLED);
+            }
 
-            //2. 80%부터 충족하는지 확인
-            enrolled.setProgressRate(new BigDecimal("79.99"));
-            assertThat(enrollmentChecker.isProgressSatisfied(enrolled.getId())).isFalse();
-            enrolled.setProgressRate(new BigDecimal("80.00"));
-            assertThat(enrollmentChecker.isProgressSatisfied(enrolled.getId())).isTrue();
-            enrolled.setProgressRate(new BigDecimal("100.00"));
-            assertThat(enrollmentChecker.isProgressSatisfied(enrolled.getId())).isTrue();
-        }
-
-        @Test
-        void 수강_중이_아니거나_없는_수강_건은_진도를_충족하지_않는다() {
-            //1. 진도율이 100%여도 수강 중이 아니면 거짓인지 확인
-            EnrollmentEntity expired = enrollment(KIM, EnrollmentStatus.EXPIRED);
-            expired.setProgressRate(new BigDecimal("100.00"));
-            assertThat(enrollmentChecker.isProgressSatisfied(expired.getId())).isFalse();
-
-            //2. 없는 수강 건도 거짓인지 확인
-            assertThat(enrollmentChecker.isProgressSatisfied(UUID.randomUUID())).isFalse();
+            //2. 없는 수강 건은 거짓인지 확인
+            assertThat(enrollmentChecker.isEnrolled(UUID.randomUUID())).isFalse();
         }
     }
 
@@ -143,18 +125,13 @@ class EnrollmentCheckerTest {
                         .containsExactlyInAnyOrder(paths));
     }
 
-    /** 수료 최소 진도율이 80%인 새 차수의 수강 건을 준비한다. */
+    /** 새 차수의 수강 건을 준비한다. */
     private EnrollmentEntity enrollment(UUID userId, EnrollmentStatus status) {
-        ClassEntity courseClass = new ClassEntity();
-        courseClass.setId(UuidV7.next());
-        courseClass.setMinProgressRate(new BigDecimal("80.00"));
-        when(classMapper.selectById(courseClass.getId())).thenReturn(courseClass);
         EnrollmentEntity enrollment = new EnrollmentEntity();
         enrollment.setId(UuidV7.next());
         enrollment.setUserId(userId);
-        enrollment.setClassId(courseClass.getId());
+        enrollment.setClassId(UuidV7.next());
         enrollment.setStatus(status);
-        enrollment.setProgressRate(new BigDecimal("0.00"));
         when(enrollmentMapper.selectById(enrollment.getId())).thenReturn(enrollment);
         return enrollment;
     }

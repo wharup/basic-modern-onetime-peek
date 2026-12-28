@@ -144,7 +144,7 @@ public class CourseService {
         return response;
     }
 
-    /** 메타 정보만 전체 교체한다. 과정 코드, 버전, 표준 구성은 변경하지 않는다. */
+    /** 메타 정보만 전체 교체한다. 과정 코드, 버전, 과정 종류, 표준 구성은 변경하지 않는다. */
     @RequirePermission(Permissions.COURSE_UPDATE)
     public CourseResponse update(@NotNull UUID courseId, @Valid CourseUpdateRequest request) {
         //1. 조회
@@ -244,6 +244,7 @@ public class CourseService {
         course.setTitle(content.getTitle());
         course.setObjective(content.getObjective());
         course.setDescription(content.getDescription());
+        course.setCourseType(content.getCourseType());
         course.setDefaultMinProgressRate(request.getDefaultMinProgressRate() == null ? DEFAULT_MIN_PROGRESS_RATE
                 : request.getDefaultMinProgressRate());
         course.setStatus(CourseStatus.ACTIVE);
@@ -380,6 +381,7 @@ public class CourseService {
         response.setTitle(course.getTitle());
         response.setObjective(course.getObjective());
         response.setDescription(course.getDescription());
+        response.setCourseType(course.getCourseType());
         response.setStatus(course.getStatus());
         response.setDefaultMinProgressRate(course.getDefaultMinProgressRate());
         response.setSourceProjectId(course.getSourceProjectId());

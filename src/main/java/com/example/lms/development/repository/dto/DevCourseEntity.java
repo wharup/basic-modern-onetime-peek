@@ -3,6 +3,8 @@ package com.example.lms.development.repository.dto;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.example.lms.course.repository.dto.CourseType;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -28,6 +30,9 @@ public class DevCourseEntity {
 
     /** 설명 */
     private String description;
+
+    /** GENERAL, MANDATORY, CERTIFICATION. 생성한 뒤 변경하지 않는다 */
+    private CourseType courseType;
 
     /** 생성 일시 */
     private Instant createdAt;

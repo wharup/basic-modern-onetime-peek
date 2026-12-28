@@ -11,10 +11,10 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** 과정 메타 정보 수정 요청. 네 필드를 전체 교체한다. 과정 코드, 버전, 표준 구성은 변경할 수 없다. */
+/** 과정 메타 정보 수정 요청. 네 필드를 전체 교체한다. 과정 코드, 버전, 과정 종류, 표준 구성은 변경할 수 없다. */
 @Data
 @NoArgsConstructor
-@Schema(description = "과정 메타 정보 수정 요청. 네 필드를 전체 교체한다. 과정 코드, 버전, 표준 구성은 변경할 수 없다")
+@Schema(description = "과정 메타 정보 수정 요청. 네 필드를 전체 교체한다. 과정 코드, 버전, 과정 종류, 표준 구성은 변경할 수 없다")
 public class CourseUpdateRequest {
 
     @NotBlank

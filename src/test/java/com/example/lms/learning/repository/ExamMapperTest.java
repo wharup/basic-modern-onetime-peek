@@ -1,6 +1,7 @@
 package com.example.lms.learning.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -20,6 +21,7 @@ import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.learning.repository.dto.AttemptStatus;
 import com.example.lms.learning.repository.dto.ExamEntity;
 import com.example.lms.learning.repository.dto.ExamOverviewEntity;
+import com.example.lms.learning.repository.dto.ExamScoreEntity;
 
 /** {@link ExamMapper}의 SQL을 H2에서 확인한다. 업무 규칙은 {@code ExamServiceTest}가 확인한다. */
 @MybatisTest(properties = { "spring.test.database.replace=none",
@@ -191,45 +193,53 @@ class ExamMapperTest {
         assertThat(examMapper.selectLearningEnrollmentId(classId, currentUserId)).isEqualTo(latest);
     }
 
-    // ---------- existsRequiredNotPassed ----------
+    // ---------- selectRequiredScoresByEnrollmentId ----------
 
     @Test
-    void 필수_시험마다_합격한_응시가_하나라도_있으면_합격하지_않은_필수_시험이_없다() {
-        //1. 불합격한 뒤 합격한 필수 시험과 응시하지 않은 필수가 아닌 시험 준비
+    void 필수_시험마다_합격_여부와_확정된_응시의_최고_점수를_조회한다() {
+        //1. 불합격한 뒤 합격한 필수 시험과 응시하지 않은 필수 시험, 필수가 아닌 시험, 다른 차수의 필수 시험 준비
         UUID enrollmentId = insertEnrollment(classId, currentUserId, EnrollmentStatus.ENROLLED, BASE);
-        ExamEntity required = insert("필수", e -> { });
+        ExamEntity passed = insert("합격", e -> { });
+        ExamEntity notTaken = insert("응시하지 않음", e -> { });
         insert("선택", e -> e.setRequired(false));
-        insertAttempt(required.getId(), enrollmentId, 1, AttemptStatus.GRADED, false);
-        insertAttempt(required.getId(), enrollmentId, 2, AttemptStatus.GRADED, true);
-        assertThat(examMapper.existsRequiredNotPassed(enrollmentId)).isFalse();
+        insert("다른 차수", e -> e.setClassId(otherClassId));
+        insertAttempt(passed.getId(), enrollmentId, 1, AttemptStatus.GRADED, false, 55);
+        insertAttempt(passed.getId(), enrollmentId, 2, AttemptStatus.GRADED, true, 85);
 
-        //2. 응시하지 않은 필수 시험이 추가되면 있는지 확인
-        insert("다른 필수", e -> { });
-        assertThat(examMapper.existsRequiredNotPassed(enrollmentId)).isTrue();
+        //2. 이 차수의 필수 시험 2개만 조회되고 한 번이라도 합격했으면 합격이며 점수는 가장 높은 것인지 확인
+        assertThat(examMapper.selectRequiredScoresByEnrollmentId(enrollmentId))
+                .extracting(ExamScoreEntity::getExamId, ExamScoreEntity::isPassed, ExamScoreEntity::getBestScore)
+                .containsExactly(tuple(passed.getId(), true, 85), tuple(notTaken.getId(), false, 0));
     }
 
     @Test
-    void 필수_시험이_없는_차수는_합격하지_않은_필수_시험이_없다() {
+    void 필수_시험이_없는_차수와_없는_수강_건은_조회되는_성적이_없다() {
         //1. 필수가 아닌 시험과 다른 차수의 필수 시험만 있는 경우 확인
         UUID enrollmentId = insertEnrollment(classId, currentUserId, EnrollmentStatus.ENROLLED, BASE);
         insert("선택", e -> e.setRequired(false));
         insert("다른 차수", e -> e.setClassId(otherClassId));
-        assertThat(examMapper.existsRequiredNotPassed(enrollmentId)).isFalse();
+        assertThat(examMapper.selectRequiredScoresByEnrollmentId(enrollmentId)).isEmpty();
+
+        //2. 없는 수강 건도 빈 목록인지 확인
+        assertThat(examMapper.selectRequiredScoresByEnrollmentId(UUID.randomUUID())).isEmpty();
     }
 
     @Test
-    void 불합격했거나_채점을_기다리거나_다른_수강_건에서_합격한_필수_시험은_합격하지_않은_것이다() {
-        //1. 불합격한 응시와 채점을 기다리는 응시만 있는 필수 시험 준비
+    void 채점을_기다리는_응시와_다른_수강_건의_응시는_합격_여부와_최고_점수에_포함하지_않는다() {
+        //1. 불합격한 응시와 채점을 기다리는 응시가 있는 필수 시험 준비
         UUID enrollmentId = insertEnrollment(classId, currentUserId, EnrollmentStatus.ENROLLED, BASE);
         ExamEntity exam = insert("필수", e -> { });
-        insertAttempt(exam.getId(), enrollmentId, 1, AttemptStatus.GRADED, false);
-        insertAttempt(exam.getId(), enrollmentId, 2, AttemptStatus.SUBMITTED, null);
-        assertThat(examMapper.existsRequiredNotPassed(enrollmentId)).isTrue();
+        insertAttempt(exam.getId(), enrollmentId, 1, AttemptStatus.GRADED, false, 30);
+        insertAttempt(exam.getId(), enrollmentId, 2, AttemptStatus.SUBMITTED, null, 90);
 
-        //2. 같은 사용자의 이전 수강 건에서 합격한 응시는 포함하지 않는지 확인
+        //2. 같은 사용자의 이전 수강 건에서 합격한 응시 준비
         UUID previous = insertEnrollment(classId, currentUserId, EnrollmentStatus.EXPIRED, BASE.minusSeconds(1));
-        insertAttempt(exam.getId(), previous, 1, AttemptStatus.GRADED, true);
-        assertThat(examMapper.existsRequiredNotPassed(enrollmentId)).isTrue();
+        insertAttempt(exam.getId(), previous, 1, AttemptStatus.GRADED, true, 100);
+
+        //3. 이 수강 건의 확정된 응시만 계산하는지 확인
+        assertThat(examMapper.selectRequiredScoresByEnrollmentId(enrollmentId))
+                .extracting(ExamScoreEntity::isPassed, ExamScoreEntity::getBestScore)
+                .containsExactly(tuple(false, 30));
     }
 
     /** 모든 필드를 기본값과 다르게 채운 시험. 저장하지 않은 상태로 반환한다. */
@@ -288,11 +298,16 @@ class ExamMapperTest {
     }
 
     private UUID insertAttempt(UUID examId, UUID enrollmentId, int attemptNo, AttemptStatus status, Boolean passed) {
+        return insertAttempt(examId, enrollmentId, attemptNo, status, passed, null);
+    }
+
+    private UUID insertAttempt(UUID examId, UUID enrollmentId, int attemptNo, AttemptStatus status, Boolean passed,
+            Integer score) {
         UUID attemptId = UUID.randomUUID();
         jdbc.update("""
-                INSERT INTO EXAM_ATTEMPT (ID, EXAM_ID, ENROLLMENT_ID, ATTEMPT_NO, PASSED, STATUS, STARTED_AT, EXPIRES_AT)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, attemptId, examId, enrollmentId, attemptNo, passed, status.name(), BASE, BASE);
+                INSERT INTO EXAM_ATTEMPT (ID, EXAM_ID, ENROLLMENT_ID, ATTEMPT_NO, SCORE, PASSED, STATUS, STARTED_AT, EXPIRES_AT)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, attemptId, examId, enrollmentId, attemptNo, score, passed, status.name(), BASE, BASE);
         return attemptId;
     }
 

@@ -1,5 +1,7 @@
 package com.example.lms.development.service.dto;
 
+import com.example.lms.course.repository.dto.CourseType;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -31,4 +33,8 @@ public class DevCourseCreateRequest {
     @Size(max = 10000)
     @Schema(description = "설명(0~10,000자)", nullable = true)
     private String description;
+
+    @NotNull
+    @Schema(description = "과정 종류. `GENERAL`(일반 과정), `MANDATORY`(법정 의무 교육), `CERTIFICATION`(자격 과정). 기본값은 `GENERAL`이다. 개정이면 이 값을 쓰지 않고 개정할 과정의 종류를 따른다. 생성한 뒤에는 변경할 수 없다")
+    private CourseType courseType = CourseType.GENERAL;
 }

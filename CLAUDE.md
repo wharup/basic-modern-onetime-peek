@@ -39,7 +39,7 @@ com.example.lms
 ├─ classes     차수, 담당자, 차시, 수강, 차시 진도, 수강 만료 배치(job), 이벤트 클래스
 ├─ learning    과제, 제출, 시험, 문항, 응시, 답안, 채점, 시험 만료 배치(job), 차수 개설 이벤트의 처리(event)
 ├─ survey      설문, 문항, 응답, 집계, 차수 개설 이벤트의 처리(event)
-├─ completion  수료 판정(service), 학습 활동 이벤트의 처리(event)
+├─ completion  수료 판정(service), 과정 종류마다의 수료 기준(policy), 학습 활동 이벤트의 처리(event)
 └─ notice
     ├─ common          오류 코드, 예외
     ├─ rest            Controller
@@ -49,7 +49,7 @@ com.example.lms
         └─ dto         엔티티, 조회 결과, 조회 조건, enum
 ```
 
-`identity`, `course`, `development`, `classes`, `learning`, `survey`의 안은 `notice`와 같은 구조이다. 배치는 `{모듈}.job`, 이벤트를 받는 리스너는 `{모듈}.event`에 둔다. `completion`은 API가 없어 `service`와 `event`만 있다.
+`identity`, `course`, `development`, `classes`, `learning`, `survey`의 안은 `notice`와 같은 구조이다. 배치는 `{모듈}.job`, 이벤트를 받는 리스너는 `{모듈}.event`에 둔다. `completion`은 API가 없어 `service`, `policy`, `event`만 있다.
 
 `common` 바로 아래에는 클래스를 두지 않는다. 요청 DTO에 붙이는 검증 애너테이션과 그 검사 클래스는 정렬에 관한 것(`SortOptions`)도 `validation`에 둔다. 정렬 값을 검사해 enum으로 변환하는 `SortValidator`는 애너테이션의 검사 클래스가 아니므로 `paging`에 둔다.
 
@@ -117,7 +117,7 @@ Service가 주입받는 것은 자기 모듈의 매퍼와 `{Entity}AccessChecker
 |---|---|---|---|
 | `CLASS_STAFF`(차수) | 공지 | 운영자로 담당한다: `USER_ID = 사용자 AND STAFF_ROLE = 'OPERATOR'`(공지 관리 목록). 담당자이다: `USER_ID = 사용자 AND STAFF_ROLE IN ('OPERATOR', 'INSTRUCTOR')`(게시된 공지). 차수 모듈의 SQL은 담당자를 자리 조건 없이 `USER_ID`만으로 찾는다. 자리가 둘뿐이라 지금은 결과가 같고, 자리가 늘면 공지의 SQL을 함께 수정한다 | 공지 관리 목록과 게시된 공지의 범위 |
 | `ENROLLMENT`(차수) | 공지, 학습, 설문 | 수강 중이거나 수료했다: `USER_ID = 사용자 AND STATUS IN ('ENROLLED', 'COMPLETED')`. 수료한 뒤에도 조회할 수 있게 수료를 포함한다. 한 차수에 수강 건이 여럿이면 최근에 신청한 건이다(`APPLIED_AT DESC, ID DESC`) | 게시된 공지의 범위, 학습자가 조회하는 과제·시험·설문의 범위, 학습자 자신의 수강 건 찾기 |
-| `ENROLLMENT`(차수) | 학습, 설문 | 수강 건이 그 대상의 차수에 속한다: `E.ID = 수강 ID AND E.CLASS_ID = 대상의 CLASS_ID` | 과제·시험·설문과 수강 건의 차수가 같은지, 수료 조건(필수 항목의 제출과 합격)의 판단 |
+| `ENROLLMENT`(차수) | 학습, 설문 | 수강 건이 그 대상의 차수에 속한다: `E.ID = 수강 ID AND E.CLASS_ID = 대상의 CLASS_ID` | 과제·시험·설문과 수강 건의 차수가 같은지, 수료 판정에 쓰는 필수 과제와 필수 시험의 성적 조회, 필수 설문의 응답 판단 |
 | `ENROLLMENT`, `USERS` | 학습 | `E.ID = ENROLLMENT_ID`, `U.ID = E.USER_ID` | 제출물, 응시, 답안 목록의 학습자 이름(표시용) |
 | `USERS`(사용자) | 공지, 차수, 개발, 학습 | `U.ID = 사용자 ID 컬럼` | 이름과 이메일(표시용) |
 | `CLASS`(차수) | 공지, 과정 | `C.ID = N.CLASS_ID`, `COUNT(*) ... WHERE COURSE_ID = 과정 ID` | 공지의 차수 이름, 과정의 차수 수(표시용) |
@@ -126,7 +126,7 @@ Service가 주입받는 것은 자기 모듈의 매퍼와 `{Entity}AccessChecker
 
 제출이나 응시처럼 수강 중(`ENROLLED`)에만 되는 변경은 SQL이 아니라 `EnrollmentChecker.isEnrolled`, `isOwnEnrolled`에 묻는다. 조회는 수료한 뒤에도 되고 학습은 수강 중에만 되므로 두 조건은 일부러 다르다.
 
-과정이 차수의 테이블을, 차수가 학습과 설문의 테이블을 읽는 것은 모듈의 의존 방향(과정 ← 차수 ← 학습, 설문)과 반대이다. 자바의 import에는 드러나지 않으므로 이 표로 관리한다. 수료 조건의 판단 자체는 `{Entity}Checker`가 하고(`AssignmentChecker.isRequiredAllSubmitted` 등), 차수의 SQL은 같은 조건으로 현황의 수만 센다.
+과정이 차수의 테이블을, 차수가 학습과 설문의 테이블을 읽는 것은 모듈의 의존 방향(과정 ← 차수 ← 학습, 설문)과 반대이다. 자바의 import에는 드러나지 않으므로 이 표로 관리한다. 수료의 판정은 `completion`의 수료 기준이 하고, 차수의 SQL은 일반 과정의 조건(제출, 합격, 응답)으로 현황의 수만 센다.
 
 ## 검증
 
@@ -217,7 +217,7 @@ Service가 주입받는 것은 자기 모듈의 매퍼와 `{Entity}AccessChecker
 - Service(`{Service}Test`): 단위 테스트의 중심이다. 유스케이스의 정상 흐름, 대안 흐름, 예외 흐름을 모두 확인하며 E2E가 확인하는 정상 흐름과 겹쳐도 된다. `@SpringJUnitConfig({ServiceTestConfig.class, ...})`로 권한 확인과 검증의 프록시만 띄우고 DB와 웹은 띄우지 않는다. 매퍼와 다른 모듈의 Service, `{Entity}Checker`는 `@MockitoBean`으로 대체하고, 접근 판단(`NoticeAccessChecker`)은 실제 클래스를 사용한다. 그래서 권한이 없을 때의 403, 입력 오류의 400, 범위 밖의 404, 업무 규칙을 한 클래스에서 확인한다. 유스케이스마다 `@Nested`와 `@DisplayName`으로 묶는다. 차수는 `ClassServiceTest`가 같은 방식으로 확인한다. 엔티티의 초기값은 Service가 넣으므로, 생성 유스케이스의 테스트는 저장되는 엔티티의 ID, 등록 일시와 수정 일시, 초기 상태와 기본값을 확인한다.
 - 판단(`{Entity}CheckerTest`): Service 테스트와 같은 방식으로 띄우되 로그인하지 않고 부른다. 판단의 결과와 null ID의 입력 오류를 확인한다.
 - 시스템 계정으로 실행하는 테스트: Service 테스트와 배치, 리스너의 테스트는 `SystemRunnerTestConfig`를 함께 띄워 `systemRunner.run`, `call`로 부른다. 이 설정이 DB 없이 시스템 계정(전체 범위 역할 넷과 그 권한)의 조회를 대신한다. 실제 계정과 역할, 권한 확인과 작성자의 기록은 전체 컨텍스트를 띄운 `SystemAccountTest`가, 시작할 때의 저장은 `SystemAccountInitializerTest`가 확인한다.
-- 순수 단위: 스프링도 목도 필요 없는 로직(`SortValidatorTest`, `OrderedTest`, `PermissionCheckerTest`, `PermissionsTest`, `SystemRunnerTest`, `ErrorCodeTest`, `UuidV7Test`, `LikeUtilTest`, `PageQueryTest`)이다.
+- 순수 단위: 스프링도 목도 필요 없는 로직(`SortValidatorTest`, `OrderedTest`, `PermissionCheckerTest`, `PermissionsTest`, `SystemRunnerTest`, `ErrorCodeTest`, `UuidV7Test`, `LikeUtilTest`, `PageQueryTest`)이다. 수료 기준(`completion.policy`의 `GeneralCompletionPolicyTest`, `MandatoryCompletionPolicyTest`, `CertificationCompletionPolicyTest`, `CompletionPoliciesTest`, `LearningRecordTest`)도 학습 기록을 직접 생성해 판정의 결과와 경계값을 확인한다.
 - 공통 동작: 모든 API에 걸친 것이다. 일시의 형식과 시간대 헤더(`TimeFormatTest`), 검증 실패와 권한 없음의 오류 응답(`ValidationErrorResponseTest`)은 특정 기능에 의존하지 않도록 테스트용 API를 두고 `common.web`에서 확인한다. 공지의 오류 응답과 API 문서는 Service를 `@MockitoBean`으로 대체하고 MockMvc로 확인한다(`NoticeErrorResponseTest`, `NoticeApiDocsTest`). 모든 모듈의 API 문서에 걸친 확인은 최상위 패키지의 `ApiDocsTest`가 전체 컨텍스트를 띄워서 한다(모든 API에 성공 응답이 있는지, 추출 API의 성공 응답이 csv 파일인지).
 - 테스트 클래스는 자기 기능만 확인한다. `PublishedNotice~Test`는 공지 관리(`Notice`)의 기능을 검증하지 않는다.
 - 테스트 메서드의 이름은 한글 문장으로 쓰고(`보관된_공지는_수정할_수_없다`), 본문은 단계 주석(`//1.`, `//2.`)으로 나눈다.
@@ -236,14 +236,19 @@ Service가 주입받는 것은 자기 모듈의 매퍼와 `{Entity}AccessChecker
 basic-modern에는 없고 이식하면서 새로 정한 것이다. 기준의 규칙과 충돌하는 곳은 `CODE-REVIEW.md`에 적었다.
 
 - 모듈의 의존은 한 방향이다. `identity ← course ← development`, `identity, course ← classes ← learning, survey, notice`, `classes, learning, survey ← completion`. `security`는 다른 모듈을 참조하지 않는다(인증에 쓰는 조회는 `CurrentUserLoader`).
-- 권한 선언은 셋 가운데 하나를 Service의 모든 공개 메서드에 붙인다. `@RequirePermission`(사용자의 요청. 현재 사용자의 권한을 확인한다), `@PublicApi`(권한이 필요 없는 진입점. 로그인, 내 권한 조회, 인증에 쓰는 조회뿐이다), `@RequireSystem`(시스템만 실행할 수 있는 처리. `SystemRunner`로 실행한 호출만 통과한다. 수료 판정과 수료 처리, 수강 기간 만료, 시험 만료 자동 제출이 사용한다). 다른 모듈이 묻는 판단은 Service의 메서드가 아니라 `{Entity}Checker`에 두므로 선언이 없다.
+- 권한 선언은 셋 가운데 하나를 Service의 모든 공개 메서드에 붙인다. `@RequirePermission`(사용자의 요청. 현재 사용자의 권한을 확인한다), `@PublicApi`(권한이 필요 없는 진입점. 로그인, 내 권한 조회, 인증에 쓰는 조회뿐이다), `@RequireSystem`(시스템만 실행할 수 있는 처리. `SystemRunner`로 실행한 호출만 통과한다. 수료 판정과 그에 쓰는 조회(진도율과 기준, 필수 과제와 필수 시험의 성적), 수료 처리, 수강 기간 만료, 시험 만료 자동 제출이 사용한다). 다른 모듈이 묻는 판단은 Service의 메서드가 아니라 `{Entity}Checker`에 두므로 선언이 없다.
 - 사용자의 요청이 아니라 시스템이 수행하는 처리(배치, 이벤트 처리)는 시스템 계정으로 실행한다. 시스템 계정(`security.SystemAccount`)은 `USERS`의 한 행이고 ID는 고정값이며, 전체 범위 역할 넷(`COURSE_DEV_MANAGER`, `COURSE_MANAGER`, `NOTICE_MANAGER`, `SURVEY_MANAGER`)을 가진다. 사용자와 역할을 관리하는 권한은 없다.
 - 시스템 계정으로 실행할 코드는 `SystemRunner.run`, `call`로 감싼다. 실행하는 동안 현재 사용자는 시스템 계정이고 끝나면 이전의 인증 정보로 되돌아간다. 계정의 역할과 권한은 사용자의 요청과 같이 `CurrentUserLoader`로 읽는다. 그래서 `SystemRunner`는 static이 아니라 빈이다. 시스템이 부른 Service에도 `@RequirePermission`, 데이터 접근 판단(전체 범위 역할이므로 모든 대상이 범위 안이다), 작성자의 기록이 사용자의 요청과 같은 코드로 적용된다. 시스템 계정에 없는 권한이 필요하면 사용자와 같이 403이다. 권한을 확인하지 않는 통로는 두지 않는다. 시스템이 쓸 기능이 늘면 그 계정의 역할에 권한을 추가하거나 계정에 역할을 부여한다.
 - `@RequirePermission`은 "이 권한을 가졌는가"를, `@RequireSystem`은 "시스템 계정으로 실행했는가"를 확인한다. `SystemRunner`가 실행하는 동안에만 인증 정보에 `SystemAccount.AUTHORITY`(`SYSTEM`)를 더하므로 사용자의 요청은 어떤 권한을 가졌어도 `@RequireSystem`을 통과하지 못한다. 사용자의 기능과 흐름이 다른 처리(대상이 누구의 것인지 확인하지 않고, 그 사이 상태가 달라졌으면 오류 없이 넘어간다)만 `@RequireSystem` 메서드로 따로 둔다. 시스템이 사용자의 기능을 그대로 쓸 때는 그 메서드를 부른다.
 - 시스템 계정은 `identity.seed.SystemAccountInitializer`가 시작할 때 저장한다. `app.seed.enabled`와 관계없이 항상 실행하며 `DataSeeder` 다음에 실행한다(`@Order`). 계정이 없으면 저장하고, 가져야 할 역할 가운데 DB에 있고 아직 부여하지 않은 것을 부여한다. 역할이 없는 DB에서는 계정만 있고 권한이 없어 `@RequireSystem` 처리만 실행된다.
 - 시스템 계정으로는 로그인할 수 없다(`AuthService.login`은 로그인에 실패했을 때와 같은 401). 계정 관리 기능으로 이름, 상태, 역할을 변경할 수 없다(`UserExceptions.systemAccountProtected()`, 400 `COMMON_SYSTEM_ACCOUNT_PROTECTED`). 사용자 목록과 추출에는 다른 사용자와 같이 조회된다. 계정의 역할은 기본 역할(`system = true`)이라 권한을 변경할 수 없다.
 - 모듈의 의존 방향과 반대인 호출은 이벤트로 한다. 이벤트 클래스는 `classes.common`에 둔다. `ClassCreatedEvent`는 `ClassService.create`가 발행하고, 학습과 설문의 `ClassCreatedEventListener`가 받아 과정의 과제, 시험, 설문을 차수로 복제한다(`copyFromCourse`). `LearningActivityEvent`는 진도 저장, 과제의 제출과 채점, 시험의 응시 확정과 서술형 채점, 필수 설문의 응답 저장이 발행하고, `completion`의 `LearningActivityEventListener`가 받아 시스템 계정으로 수료 판정을 부른다. 리스너는 이벤트를 발행한 요청의 트랜잭션 안에서 실행되므로 리스너가 실패하면 그 요청의 저장도 롤백된다.
-- 수료 판정은 `CompletionService.judge(enrollmentId)`(`@RequireSystem`)가 한다. 네 조건(진도, 필수 과제의 제출, 필수 시험의 합격, 필수 설문의 응답)을 각 모듈의 `{Entity}Checker`에 묻고(`EnrollmentChecker.isProgressSatisfied`, `AssignmentChecker.isRequiredAllSubmitted`, `ExamChecker.isRequiredAllPassed`, `SurveyChecker.isRequiredAllSubmitted`) 모두 참이면 `EnrollmentService.complete`를 부른다. 수료한 뒤에는 과제가 반려되거나 시험이 다시 채점되어도 되돌리지 않는다.
+- 수료 판정은 `CompletionService.judge(enrollmentId)`(`@RequireSystem`)가 한다. 수강 중인 수강 건인지 `EnrollmentChecker.isEnrolled(enrollmentId)`에 묻고, 학습 기록을 그 값을 가진 모듈에서 읽어 `LearningRecord`에 담은 뒤, 차수의 과정 종류에 해당하는 수료 기준(`CompletionPolicies.of(courseType, minProgressRate)`)으로 판정한다. 충족하면 `EnrollmentService.complete`를 부른다. 수료한 뒤에는 과제가 반려되거나 시험이 다시 채점되어도 되돌리지 않는다.
+- 수료 판정이 읽는 학습 기록은 진도율과 기준(`EnrollmentService.getProgress`), 필수 과제의 성적(`AssignmentService.searchRequiredScores`), 필수 시험의 성적(`ExamService.searchRequiredScores`), 필수 설문의 응답 여부(`SurveyChecker.isRequiredAllSubmitted`)이다. 과제와 시험은 점수를 합산해야 해서 boolean만 답하는 `{Entity}Checker`가 아니라 Service의 조회로 값을 읽는다. 세 조회는 누구의 수강 건인지 확인하지 않으므로 `@RequireSystem`이다.
+- 수료 기준은 `completion.policy`에 있다. `CompletionPolicy`(인터페이스)를 과정 종류마다 구현한다(`GeneralCompletionPolicy`, `MandatoryCompletionPolicy`, `CertificationCompletionPolicy`). 수료 기준은 학습 기록만으로 계산하고 매퍼나 다른 Service, `{Entity}Checker`를 부르지 않는다. 그래서 빈이 아니고 테스트도 스프링과 목 없이 한다. 판정의 결과(`CompletionResult`)는 충족하지 못한 조건의 목록을 담는다. `CompletionPolicies.of`의 switch에는 default를 두지 않아 과정 종류가 추가되면 컴파일되지 않는다.
+- 수료 기준이 쓰는 값(`LearningRecord`, `AssignmentScore`, `ExamScore`, `CompletionResult`)은 record로 정의한다. 요청, 응답, 엔티티가 아니라 생성한 뒤 변경되지 않는 값이고, 자기 값으로 답하는 메서드(`hasProgressAtLeast`, `averageExamScore`)를 가진다. "DTO와 엔티티는 class로 정의한다"와 "DTO는 값만 담는다"는 요청, 응답, 엔티티의 규칙이다. Service의 응답을 이 값으로 옮기는 일은 `CompletionService.toRecord`가 한다.
+- 수료 기준의 값 가운데 진도율의 기준만 차수(`CLASS.MIN_PROGRESS_RATE`)에 있다. 자격 과정의 가중치(과제 30, 시험 70), 총점 기준(60점), 과락 점수(40점)와 법정 의무 교육의 진도율(100%)은 수료 기준 클래스의 상수이다(설계 문서 `docs/결정사항.md` 2.3).
+- 과정 종류(`course.repository.dto.CourseType`: `GENERAL`, `MANDATORY`, `CERTIFICATION`)는 신규 개발 프로젝트를 생성할 때 정하고 변경할 수 없다. 누락되면 일반 과정이다. 개정은 요청의 값과 상관없이 개정할 과정의 종류를 따른다. 과정을 등록할 때 개발과정에서 과정으로, 차수를 개설할 때 과정에서 차수로 복사한다(`DEV_COURSE`, `COURSE`, `CLASS`의 `COURSE_TYPE`). 판정은 차수의 값으로 한다.
 - 배치는 `@Scheduled`를 붙인 컴포넌트가 `SystemRunner.run` 안에서 Service를 부른다(`classes.job.EnrollmentExpiryJob`, `learning.job.ExamExpiryJob`). 실행 시각과 간격은 `application.yml`의 `app.job`에 있다.
 - 학습과 설문의 조회에서 학습자의 범위(그 차수를 수강 중이거나 수료했는지)는 SQL이 `ENROLLMENT`를 직접 읽어 한정한다. 조건은 "다른 모듈의 테이블을 읽는 SQL"에 있다.
 - 파일 추출과 가져오기는 `common.file`이 맡는다. 형식은 csv만 지원한다(`CsvUtil.toExportFile`, `read`). 추출은 50,000건, 가져오기는 1,000행까지이다. Controller는 `FileResponseUtil.attachment`로 응답을 생성한다.
@@ -277,9 +282,11 @@ basic-modern에는 없고 이식하면서 새로 정한 것이다. 기준의 규
 - 추출의 `format`을 생략하면 csv이다(API 정의서의 기본값은 xlsx). 사용자 역할의 추출(6장 ⑯)은 변경 이력이 아니라 지금 부여된 역할을 추출한다.
 - 차수 목록에서 운영자와 강사에게 담당하지 않는 차수도 모집 중이거나 마감되었으면 조회된다. API 정의서 3장 ①은 담당 차수만 적는다.
 - 과제는 그 차수의 강사만 채점한다. 설문의 접근 범위에는 강사가 없다.
-- 서술형을 채점할 때마다 `LearningActivityEvent`를 발행한다. 채점하지 않은 서술형이 남아 있어도 발행한다(판정은 합격 여부로 한다).
+- 서술형을 채점할 때마다 `LearningActivityEvent`를 발행한다. 채점하지 않은 서술형이 남아 있어도 발행한다(판정은 확정된 응시의 합격 여부와 점수로 한다).
 - 채점 전의 재제출과 채점이 겹치면 채점이 그대로 저장된다.
 - 서로 다른 두 수료 조건을 마지막으로 충족하는 요청이 동시에 처리되면 수료로 변경되지 않을 수 있다. 최소 진도율을 낮추거나 필수 항목을 삭제해 조건이 충족된 경우에는 다음 학습 활동이 있을 때까지 판정하지 않는다.
+- 수강 목록과 수강 상세의 수료 조건 현황(`assignmentDone`, `examPassed`, `surveyDone`과 그 전체 수)은 과정 종류와 상관없이 일반 과정의 조건으로 센다. 법정 의무 교육과 자격 과정의 차수에서는 현황이 수료 기준과 다르다.
+- 법정 의무 교육의 수료 판정도 필수 과제와 필수 시험의 성적을 조회한다. 수료 기준이 쓰지 않을 뿐이다.
 - 서로 다른 두 차시가 동시에 완료되면 진도율이 한 차시만큼 적게 저장될 수 있다.
 - 시험의 `openAt`, 차수의 `applyStartAt`을 마이크로초보다 정밀한 값으로 저장한 뒤 같은 값으로 다시 요청하면 변경으로 판단한다.
 - API 정의서 7장의 actor 기록(감사 로그)은 저장할 구조가 없어 남기지 않는다.

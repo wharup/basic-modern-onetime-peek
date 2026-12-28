@@ -29,6 +29,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.example.lms.course.repository.dto.CourseType;
 import com.example.lms.learning.job.ExamExpiryJob;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.Roles;
@@ -36,7 +37,8 @@ import com.jayway.jsonpath.JsonPath;
 
 /**
  * 여러 모듈에 걸친 흐름을 API 호출부터 DB까지 이어서 확인한다. 과정의 구성이 차수로 복제되는 것과, 학습 활동이 저장될 때마다 수료를
- * 판정하는 것이다. 사용자는 기본 역할 하나의 권한만 가진다. 모듈마다의 규칙과 오류를 반환하는 경우는 그 모듈의 테스트가 확인한다.
+ * 판정하는 것이다. 사용자는 기본 역할 하나의 권한만 가진다. 모듈마다의 규칙과 오류를 반환하는 경우는 그 모듈의 테스트가 확인한다. 과정
+ * 종류마다의 수료 기준은 정상 흐름 하나씩만 확인하고 경계값은 {@code completion.policy}의 테스트가 확인한다.
  *
  * <p>과정은 차시 2개와, 필수와 선택이 하나씩인 과제, 시험, 설문으로 이루어진다. 선택인 것은 수행하지 않아도 수료해야 한다. 만료 배치는
  * 테스트가 직접 실행하므로 정해진 간격의 실행은 일어나지 않게 한다.
@@ -233,6 +235,48 @@ class CompletionE2ETest {
     }
 
     @Test
+    void 법정_의무_교육은_과제와_시험을_수행하지_않아도_모든_차시를_학습하고_필수_설문에_응답하면_수료한다() throws Exception {
+        //1. 법정 의무 교육인 과정으로 개설한 차수가 과정의 종류를 따르는지 확인
+        String classId = openClass(CourseType.MANDATORY);
+        mvc.perform(get("/api/v1/classes/{classId}", classId).with(user(operatorId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.courseType").value("MANDATORY"));
+
+        //2. 필수 설문에 응답하고 두 차시 가운데 하나만 완료하면 수강 중인지 확인
+        String enrollmentId = enroll(classId);
+        answerSurvey(classId, enrollmentId);
+        watch(classId, enrollmentId, "1강");
+        assertStudying(enrollmentId);
+
+        //3. 필수 과제와 필수 시험을 수행하지 않고 나머지 차시를 완료한 직후 수료했는지 확인
+        watch(classId, enrollmentId, "2강");
+        assertCompleted(enrollmentId);
+    }
+
+    @Test
+    void 자격_과정은_과제와_시험의_채점이_끝나_총점이_기준_이상이면_필수_설문에_응답하지_않아도_수료한다() throws Exception {
+        //1. 자격 과정의 차수에서 모든 차시를 학습하고 과제와 시험을 제출하면 채점 전이므로 수강 중인지 확인
+        String classId = openClass(CourseType.CERTIFICATION);
+        String enrollmentId = enroll(classId);
+        watch(classId, enrollmentId, "1강");
+        watch(classId, enrollmentId, "2강");
+        String submissionId = submitAssignment(classId, enrollmentId);
+        takeExam(classId, enrollmentId);
+        assertStudying(enrollmentId);
+
+        //2. 강사가 시험을 90점으로 채점해도 과제가 채점되지 않아 수강 중인지 확인
+        gradeExam(classId);
+        assertStudying(enrollmentId);
+
+        //3. 강사가 만점이 50점인 과제를 40점으로 채점한 직후 수료했는지 확인. 총점은 80 * 0.3 + 90 * 0.7 = 87점이다
+        call(post("/api/v1/assignments/{assignmentId}/submissions/{id}/grade",
+                idOf(classId, "assignments", "필수 과제"), submissionId), instructorId, """
+                        {"score": 40, "feedback": "근거가 충분하다"}
+                        """, 200);
+        assertCompleted(enrollmentId);
+    }
+
+    @Test
     void 종료_시각이_지난_필수_시험을_배치가_제출해_합격하면_수료한다() throws Exception {
         //1. 시험을 뺀 조건을 모두 충족하고 객관식에만 정답을 저장한 응시의 종료 시각이 지난 상황 준비
         String classId = openClass();
@@ -268,19 +312,29 @@ class CompletionE2ETest {
 
     // ---------- 차수와 수강 ----------
 
-    /** 과정 총괄 관리자가 운영자와 강사를 지정해 지금 신청하고 학습할 수 있는 차수를 개설한다. 최소 진도율은 과정의 기본값(80%)이다. */
+    /** 일반 과정의 차수를 개설한다. */
     private String createClass() throws Exception {
+        return createClass(CourseType.GENERAL);
+    }
+
+    /** 과정 총괄 관리자가 운영자와 강사를 지정해 지금 신청하고 학습할 수 있는 차수를 개설한다. 최소 진도율은 과정의 기본값(80%)이다. */
+    private String createClass(CourseType courseType) throws Exception {
         return call(post("/api/v1/classes"), managerId, """
                 {"courseId": "%s", "cohortName": "1기", "title": "스프링 기초",
                  "applyStartAt": "2026-01-01T00:00:00+09:00", "applyEndAt": "2099-01-31T00:00:00+09:00",
                  "capacity": 30, "startDate": "2026-02-01", "endDate": "2099-03-31",
                  "operatorIds": ["%s"], "instructorIds": ["%s"]}
-                """.formatted(insertCourse(), operatorId, instructorId), 201);
+                """.formatted(insertCourse(courseType), operatorId, instructorId), 201);
     }
 
-    /** 차수를 개설하고 운영자가 모집을 시작한다. */
+    /** 일반 과정의 차수를 개설하고 모집을 시작한다. */
     private String openClass() throws Exception {
-        String classId = read(createClass(), "$.id");
+        return openClass(CourseType.GENERAL);
+    }
+
+    /** 그 종류의 과정으로 차수를 개설하고 운영자가 모집을 시작한다. */
+    private String openClass(CourseType courseType) throws Exception {
+        String classId = read(createClass(courseType), "$.id");
         mvc.perform(post("/api/v1/classes/{classId}/open", classId).with(user(operatorId))).andExpect(status().isOk());
         return classId;
     }
@@ -431,12 +485,12 @@ class CompletionE2ETest {
     // ---------- 데이터 ----------
 
     /** 차시 2개와, 필수와 선택이 하나씩인 과제, 시험, 설문이 있는 과정. 기본 최소 진도율은 80%이다. */
-    private UUID insertCourse() {
+    private UUID insertCourse(CourseType courseType) {
         UUID courseId = UUID.randomUUID();
         jdbc.update("""
-                INSERT INTO COURSE (ID, CODE, VERSION_NO, TITLE, DEFAULT_MIN_PROGRESS_RATE, STATUS)
-                VALUES (?, ?, 1, '스프링 기초', 80, 'ACTIVE')
-                """, courseId, "C_" + courseId);
+                INSERT INTO COURSE (ID, CODE, VERSION_NO, TITLE, COURSE_TYPE, DEFAULT_MIN_PROGRESS_RATE, STATUS)
+                VALUES (?, ?, 1, '스프링 기초', ?, 80, 'ACTIVE')
+                """, courseId, "C_" + courseId, courseType.name());
         for (int i = 1; i <= 2; i++) {
             jdbc.update("""
                     INSERT INTO COURSE_LESSON (ID, COURSE_ID, TITLE, SORT_ORDER, DURATION_SEC, CONTENT_URL)

@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Param;
 
 import com.example.lms.learning.repository.dto.AssignmentEntity;
 import com.example.lms.learning.repository.dto.AssignmentOverviewEntity;
+import com.example.lms.learning.repository.dto.AssignmentScoreEntity;
 
 /** 과제 매퍼. SQL은 resources/mapper/learning/AssignmentMapper.xml에 있다. */
 @Mapper
@@ -31,6 +32,6 @@ public interface AssignmentMapper {
     /** 이 사용자가 이 차수를 수강 중이거나 수료한 수강 건 가운데 가장 최근에 신청한 것의 ID. 없으면 null이다. */
     UUID selectLearningEnrollmentId(@Param("classId") UUID classId, @Param("userId") UUID userId);
 
-    /** 이 수강 건의 차수에 제출하지 않았거나 반려된 필수 과제가 남아 있는가. */
-    boolean existsRequiredNotSubmitted(@Param("enrollmentId") UUID enrollmentId);
+    /** 이 수강 건의 차수에 있는 필수 과제마다 그 수강 건의 제출 상태와 점수를 조회한다. 필수 과제가 없으면 빈 목록이다. */
+    List<AssignmentScoreEntity> selectRequiredScoresByEnrollmentId(@Param("enrollmentId") UUID enrollmentId);
 }

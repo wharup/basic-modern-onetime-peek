@@ -6,10 +6,10 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** 개발 프로젝트 수정 요청의 개발과정. 과정 코드는 변경할 수 없다. */
+/** 개발 프로젝트 수정 요청의 개발과정. 과정 코드와 과정 종류는 변경할 수 없다. */
 @Data
 @NoArgsConstructor
-@Schema(description = "개발과정 수정 요청. 과정 코드는 변경할 수 없다")
+@Schema(description = "개발과정 수정 요청. 과정 코드와 과정 종류는 변경할 수 없다")
 public class DevCourseUpdateRequest {
 
     @NotBlank

@@ -22,13 +22,16 @@ import com.example.lms.learning.repository.AssignmentMapper;
 import com.example.lms.learning.repository.SubmissionMapper;
 import com.example.lms.learning.repository.dto.AssignmentEntity;
 import com.example.lms.learning.repository.dto.AssignmentOverviewEntity;
+import com.example.lms.learning.repository.dto.AssignmentScoreEntity;
 import com.example.lms.learning.service.dto.AssignmentCreateRequest;
 import com.example.lms.learning.service.dto.AssignmentCreateResponse;
 import com.example.lms.learning.service.dto.AssignmentResponse;
+import com.example.lms.learning.service.dto.AssignmentScoreResponse;
 import com.example.lms.learning.service.dto.AssignmentUpdateRequest;
 import com.example.lms.learning.service.dto.MySubmissionResponse;
 import com.example.lms.security.Permissions;
 import com.example.lms.security.RequirePermission;
+import com.example.lms.security.RequireSystem;
 import com.example.lms.security.UserContextUtil;
 
 import jakarta.validation.Valid;
@@ -252,5 +255,31 @@ public class AssignmentService {
         assignment.setCreatedAt(now);
         assignment.setUpdatedAt(now);
         assignmentMapper.insert(assignment);
+    }
+
+    // ---------- 시스템 처리 ----------
+
+    /**
+     * 수료 판정에 쓰는 성적을 조회한다. 이 수강 건의 차수에 있는 필수 과제마다 제출 상태와 점수를 반환하며, 필수 과제가 없으면 빈
+     * 목록이다. 누구의 수강 건인지는 확인하지 않는다.
+     */
+    @RequireSystem
+    @Transactional(readOnly = true)
+    public List<AssignmentScoreResponse> searchRequiredScores(@NotNull UUID enrollmentId) {
+        //1. 조회
+        List<AssignmentScoreEntity> scores = assignmentMapper.selectRequiredScoresByEnrollmentId(enrollmentId);
+
+        //2. 응답 생성 및 반환
+        return scores.stream().map(AssignmentService::toScoreResponse).toList();
+    }
+
+    private static AssignmentScoreResponse toScoreResponse(AssignmentScoreEntity score) {
+        AssignmentScoreResponse response = new AssignmentScoreResponse();
+        response.setAssignmentId(score.getAssignmentId());
+        response.setMaxScore(score.getMaxScore());
+        response.setSubmitted(score.isSubmitted());
+        response.setGraded(score.isGraded());
+        response.setScore(score.getScore());
+        return response;
     }
 }

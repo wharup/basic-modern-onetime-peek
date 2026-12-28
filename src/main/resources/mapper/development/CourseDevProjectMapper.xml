@@ -71,6 +71,7 @@
                D.TITLE AS COURSE_TITLE,
                D.OBJECTIVE AS COURSE_OBJECTIVE,
                D.DESCRIPTION AS COURSE_DESCRIPTION,
+               D.COURSE_TYPE,
                U.NAME AS COURSE_DEVELOPER_NAME,
                R.NAME AS REVIEWER_NAME,
                (SELECT C.ID FROM COURSE C WHERE C.SOURCE_PROJECT_ID = P.ID ORDER BY C.PUBLISHED_AT LIMIT 1) AS PUBLISHED_COURSE_ID
@@ -117,6 +118,7 @@
                D.TITLE AS COURSE_TITLE,
                D.OBJECTIVE AS COURSE_OBJECTIVE,
                D.DESCRIPTION AS COURSE_DESCRIPTION,
+               D.COURSE_TYPE,
                U.NAME AS COURSE_DEVELOPER_NAME,
                R.NAME AS REVIEWER_NAME,
                (SELECT C.ID FROM COURSE C WHERE C.SOURCE_PROJECT_ID = P.ID ORDER BY C.PUBLISHED_AT LIMIT 1) AS PUBLISHED_COURSE_ID
@@ -154,6 +156,7 @@
             TITLE,
             OBJECTIVE,
             DESCRIPTION,
+            COURSE_TYPE,
             CREATED_AT,
             UPDATED_AT
         )
@@ -164,12 +167,13 @@
             #{title},
             #{objective},
             #{description},
+            #{courseType},
             #{createdAt},
             #{updatedAt}
         )
     </insert>
 
-    <!-- 과정 코드는 생성한 뒤 변경되지 않으므로 저장하지 않는다. -->
+    <!-- 과정 코드와 과정 종류는 생성한 뒤 변경되지 않으므로 저장하지 않는다. -->
     <update id="updateDevCourse">
         UPDATE DEV_COURSE SET
             TITLE = #{title},

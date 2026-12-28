@@ -3,6 +3,8 @@ package com.example.lms.development.repository.dto;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.example.lms.course.repository.dto.CourseType;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -63,6 +65,9 @@ public class CourseDevProjectEntity {
 
     /** 과정 설명 */
     private String courseDescription;
+
+    /** 과정 종류 */
+    private CourseType courseType;
 
     /** 과정 개발자의 이름. 지정되지 않았으면 null */
     private String courseDeveloperName;

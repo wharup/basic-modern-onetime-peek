@@ -110,14 +110,15 @@
         LIMIT 1
     </select>
 
-    <select id="existsRequiredNotPassed" resultType="boolean">
-        SELECT EXISTS (
-            SELECT 1
-            FROM EXAM X
-            JOIN ENROLLMENT E ON E.CLASS_ID = X.CLASS_ID
-            WHERE E.ID = #{enrollmentId} AND X.REQUIRED
-              AND NOT EXISTS (SELECT 1 FROM EXAM_ATTEMPT T WHERE T.EXAM_ID = X.ID AND T.ENROLLMENT_ID = E.ID AND T.PASSED)
-        )
+    <!-- 합격은 한 번이라도 합격한 응시가 있는지이고, 최고 점수는 채점이 확정된(GRADED) 응시만 계산한다. -->
+    <select id="selectRequiredScoresByEnrollmentId" resultType="com.example.lms.learning.repository.dto.ExamScoreEntity">
+        SELECT X.ID AS EXAM_ID,
+               EXISTS (SELECT 1 FROM EXAM_ATTEMPT T WHERE T.EXAM_ID = X.ID AND T.ENROLLMENT_ID = E.ID AND T.PASSED) AS PASSED,
+               COALESCE((SELECT MAX(T.SCORE) FROM EXAM_ATTEMPT T WHERE T.EXAM_ID = X.ID AND T.ENROLLMENT_ID = E.ID AND T.STATUS = 'GRADED'), 0) AS BEST_SCORE
+        FROM EXAM X
+        JOIN ENROLLMENT E ON E.CLASS_ID = X.CLASS_ID
+        WHERE E.ID = #{enrollmentId} AND X.REQUIRED
+        ORDER BY X.ID
     </select>
 
 </mapper>

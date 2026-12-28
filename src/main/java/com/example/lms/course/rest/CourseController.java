@@ -76,7 +76,7 @@ public class CourseController {
     }
 
     @Operation(summary = "과정 메타 정보 수정",
-            description = "과정명, 교육 목표, 설명, 기본 최소 진도율을 전체 교체한다. 요청에 포함하지 않은 선택 필드는 null로 저장된다. 과정 코드, 버전, 표준 구성은 변경되지 않으며 이미 개설한 차수에도 영향이 없다.")
+            description = "과정명, 교육 목표, 설명, 기본 최소 진도율을 전체 교체한다. 요청에 포함하지 않은 선택 필드는 null로 저장된다. 과정 코드, 버전, 과정 종류, 표준 구성은 변경되지 않으며 이미 개설한 차수에도 영향이 없다.")
     @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 사용 중단된 과정은 수정할 수 없음. `details`는 `courseId`임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))

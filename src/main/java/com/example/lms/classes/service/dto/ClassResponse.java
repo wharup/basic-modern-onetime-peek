@@ -9,6 +9,7 @@ import java.util.UUID;
 import com.example.lms.classes.repository.dto.ApplyStatus;
 import com.example.lms.classes.repository.dto.ClassStatus;
 import com.example.lms.classes.repository.dto.EnrollmentStatus;
+import com.example.lms.course.repository.dto.CourseType;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -37,6 +38,9 @@ public class ClassResponse {
 
     @Schema(description = "설명", nullable = true)
     private String description;
+
+    @Schema(description = "과정 종류. 개설할 때 과정의 값을 복사한다. `GENERAL`(일반 과정), `MANDATORY`(법정 의무 교육), `CERTIFICATION`(자격 과정)")
+    private CourseType courseType;
 
     @Schema(description = "차수 상태. `DRAFT`(준비), `OPEN`(모집 중), `CLOSED`(마감)")
     private ClassStatus status;

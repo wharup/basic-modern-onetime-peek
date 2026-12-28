@@ -79,6 +79,7 @@ import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.repository.dto.CourseStatus;
+import com.example.lms.course.repository.dto.CourseType;
 import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseLessonResponse;
 import com.example.lms.course.service.dto.CourseResponse;
@@ -380,6 +381,7 @@ class ClassServiceTest {
             assertThat(response.getTitle()).isEqualTo("스프링 기초");
             assertThat(response.getCohortName()).isEqualTo("1기");
             assertThat(response.getDescription()).isEqualTo("설명");
+            assertThat(response.getCourseType()).isEqualTo(CourseType.CERTIFICATION);
             assertThat(response.getStatus()).isEqualTo(ClassStatus.OPEN);
             assertThat(response.getApplyStartAt()).isEqualTo(APPLY_START_AT);
             assertThat(response.getApplyEndAt()).isEqualTo(APPLY_END_AT);
@@ -490,6 +492,17 @@ class ClassServiceTest {
 
             //5. 저장한 차수를 반환하는지 확인
             assertThat(response.getId()).isEqualTo(saved.getId());
+        }
+
+        @Test
+        void 과정의_종류를_차수에_복사한다() {
+            //1. 자격 과정으로 개설
+            CourseResponse course = course(CourseStatus.ACTIVE);
+            course.setCourseType(CourseType.CERTIFICATION);
+            classService.create(createRequest(course.getId()));
+
+            //2. 과정의 종류로 저장했는지 확인
+            assertThat(savedClass().getCourseType()).isEqualTo(CourseType.CERTIFICATION);
         }
 
         @Test
@@ -1630,6 +1643,7 @@ class ClassServiceTest {
         courseClass.setCohortName("1기");
         courseClass.setTitle("스프링 기초");
         courseClass.setDescription("설명");
+        courseClass.setCourseType(CourseType.CERTIFICATION);
         courseClass.setStatus(ClassStatus.OPEN);
         courseClass.setApplyStartAt(APPLY_START_AT);
         courseClass.setApplyEndAt(APPLY_END_AT);

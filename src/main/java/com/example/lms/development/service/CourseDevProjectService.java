@@ -19,6 +19,7 @@ import com.example.lms.common.util.JsonUtil;
 import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.common.QuestionValidator;
 import com.example.lms.course.repository.dto.CourseStatus;
+import com.example.lms.course.repository.dto.CourseType;
 import com.example.lms.course.service.CourseChecker;
 import com.example.lms.course.service.CourseService;
 import com.example.lms.course.service.dto.CourseAssignmentResponse;
@@ -144,8 +145,10 @@ public class CourseDevProjectService {
         //2. 생성
         //2.1 프로젝트 생성
         CourseDevProjectEntity project = insert(request);
-        //2.2 개발과정 생성
-        DevCourseEntity devCourse = insertDevCourse(project.getId(), request.getCourse());
+        //2.2 개발과정 생성. 개정이면 요청의 과정 종류를 쓰지 않고 개정할 과정의 종류를 따른다
+        CourseType courseType = targetCourse == null ? request.getCourse().getCourseType()
+                : targetCourse.getCourseType();
+        DevCourseEntity devCourse = insertDevCourse(project.getId(), request.getCourse(), courseType);
         //2.3 개정이면 표준 구성 복사
         if (targetCourse != null) {
             copyStandardItems(devCourse.getId(), targetCourse);
@@ -174,7 +177,7 @@ public class CourseDevProjectService {
         return project;
     }
 
-    private DevCourseEntity insertDevCourse(UUID projectId, DevCourseCreateRequest request) {
+    private DevCourseEntity insertDevCourse(UUID projectId, DevCourseCreateRequest request, CourseType courseType) {
         Instant now = Instant.now();
         DevCourseEntity devCourse = new DevCourseEntity();
         devCourse.setId(UuidV7.next());
@@ -183,6 +186,7 @@ public class CourseDevProjectService {
         devCourse.setTitle(request.getTitle().trim());
         devCourse.setObjective(request.getObjective());
         devCourse.setDescription(request.getDescription());
+        devCourse.setCourseType(courseType);
         devCourse.setCreatedAt(now);
         devCourse.setUpdatedAt(now);
         projectMapper.insertDevCourse(devCourse);
@@ -312,7 +316,7 @@ public class CourseDevProjectService {
         return response;
     }
 
-    /** 전체 교체이다. 과정 코드와 개정 대상은 변경하지 않는다. 반려된 프로젝트를 수정하면 개발 중으로 전환한다. */
+    /** 전체 교체이다. 과정 코드, 과정 종류, 개정 대상은 변경하지 않는다. 반려된 프로젝트를 수정하면 개발 중으로 전환한다. */
     @RequirePermission(Permissions.DEV_PROJECT_UPDATE)
     public CourseDevProjectResponse update(@NotNull UUID courseDevProjectId,
             @Valid CourseDevProjectUpdateRequest request) {
@@ -629,6 +633,7 @@ public class CourseDevProjectService {
         content.setTitle(project.getCourseTitle());
         content.setObjective(project.getCourseObjective());
         content.setDescription(project.getCourseDescription());
+        content.setCourseType(project.getCourseType());
         content.setLessons(curriculumMapper.selectLessonsByDevCourseId(devCourseId).stream()
                 .map(CourseDevProjectService::toLessonContent)
                 .toList());
@@ -759,6 +764,7 @@ public class CourseDevProjectService {
         response.setTitle(project.getCourseTitle());
         response.setObjective(project.getCourseObjective());
         response.setDescription(project.getCourseDescription());
+        response.setCourseType(project.getCourseType());
         return response;
     }
 

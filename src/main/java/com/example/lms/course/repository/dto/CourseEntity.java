@@ -33,6 +33,9 @@ public class CourseEntity {
     /** 설명 */
     private String description;
 
+    /** GENERAL, MANDATORY, CERTIFICATION. 등록한 뒤 변경하지 않는다 */
+    private CourseType courseType;
+
     /** 차수를 개설할 때 쓰는 기본 최소 진도율(0~100) */
     private BigDecimal defaultMinProgressRate;
 

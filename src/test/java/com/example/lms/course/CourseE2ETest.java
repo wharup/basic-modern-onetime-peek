@@ -31,6 +31,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.example.lms.course.repository.dto.CourseType;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.course.service.CourseService;
@@ -163,6 +164,7 @@ class CourseE2ETest {
         CourseContent content = new CourseContent();
         content.setCode(code);
         content.setTitle("스프링 기초");
+        content.setCourseType(CourseType.GENERAL);
         // 정렬 순서대로 조회되는지 확인하려고 순서를 뒤바꿔 넣는다
         content.setLessons(List.of(lesson("2강", 2), lesson("1강", 1)));
 

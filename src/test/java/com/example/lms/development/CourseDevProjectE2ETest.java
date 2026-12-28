@@ -110,6 +110,7 @@ class CourseDevProjectE2ETest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DEVELOPING"))
                 .andExpect(jsonPath("$.course.code").value(code))
+                .andExpect(jsonPath("$.course.courseType").value("CERTIFICATION"))
                 .andExpect(jsonPath("$.counts.lessons").value(2))
                 .andExpect(jsonPath("$.counts.assignments").value(1))
                 .andExpect(jsonPath("$.counts.exams").value(1))
@@ -131,11 +132,12 @@ class CourseDevProjectE2ETest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPROVED"));
 
-        //5. 과정으로 등록하면 버전 1의 과정에 표준 구성이 복제되는지 확인
+        //5. 과정으로 등록하면 버전 1의 과정에 과정 종류와 표준 구성이 복제되는지 확인
         String courseId = publish(projectId, 1);
         mvc.perform(get("/api/v1/courses/{courseId}", courseId).with(reviewer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(code))
+                .andExpect(jsonPath("$.courseType").value("CERTIFICATION"))
                 .andExpect(jsonPath("$.lessons[*].title").value(contains("1강", "2강")))
                 .andExpect(jsonPath("$.exams[0].questions[0].answer").value("2"));
 
@@ -263,7 +265,8 @@ class CourseDevProjectE2ETest {
         String target = targetCourseId == null ? "null" : "\"" + targetCourseId + "\"";
         String response = mvc.perform(json(post(PROJECTS), """
                         {"title": "스프링 기초 개발", "targetCourseId": %s,
-                         "course": {"code": "%s", "title": "스프링 기초", "objective": "교육 목표"}}
+                         "course": {"code": "%s", "title": "스프링 기초", "objective": "교육 목표",
+                                    "courseType": "CERTIFICATION"}}
                         """.formatted(target, code)).with(developer))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("DRAFT"))

@@ -55,6 +55,7 @@ import com.example.lms.classes.service.dto.ClassEnrollmentSearchRequest;
 import com.example.lms.classes.service.dto.ClassEnrollmentSort;
 import com.example.lms.classes.service.dto.EnrollmentApplyResponse;
 import com.example.lms.classes.service.dto.EnrollmentForceCancelRequest;
+import com.example.lms.classes.service.dto.EnrollmentProgressResponse;
 import com.example.lms.classes.service.dto.EnrollmentRejectRequest;
 import com.example.lms.classes.service.dto.EnrollmentResponse;
 import com.example.lms.classes.service.dto.EnrollmentSearchRequest;
@@ -68,6 +69,7 @@ import com.example.lms.common.file.ExportFile;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.UuidV7;
+import com.example.lms.course.repository.dto.CourseType;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Permissions;
@@ -136,6 +138,7 @@ class EnrollmentServiceTest {
 
         //2. 시스템 처리도 같은지 확인
         systemRunner.run(() -> {
+            assertInvalid(() -> enrollmentService.getProgress(null), "getProgress.enrollmentId");
             assertInvalid(() -> enrollmentService.complete(null), "complete.enrollmentId");
             assertInvalid(() -> enrollmentService.expire(null), "expire.today");
         });
@@ -1085,8 +1088,36 @@ class EnrollmentServiceTest {
     }
 
     @Nested
-    @DisplayName("수료 처리, 수강 기간 만료 처리")
+    @DisplayName("수료 판정에 쓰는 조회, 수료 처리, 수강 기간 만료 처리")
     class SystemProcess {
+
+        @Test
+        void 수강_건의_진도율과_차수의_과정_종류와_최소_진도율을_조회한다() {
+            //1. 자격 과정이고 최소 진도율이 70%인 차수의 수강 건 준비
+            EnrollmentEntity enrolled = enrollment(KIM, EnrollmentStatus.ENROLLED);
+            enrolled.setProgressRate(new BigDecimal("45.50"));
+            ClassEntity courseClass = classMapper.selectById(enrolled.getClassId());
+            courseClass.setCourseType(CourseType.CERTIFICATION);
+            courseClass.setMinProgressRate(new BigDecimal("70.00"));
+
+            //2. 조회
+            EnrollmentProgressResponse response = systemRunner
+                    .call(() -> enrollmentService.getProgress(enrolled.getId()));
+
+            //3. 수강 건의 진도율과 그 차수의 수료 기준인지 확인
+            assertThat(response.getEnrollmentId()).isEqualTo(enrolled.getId());
+            assertThat(response.getProgressRate()).isEqualByComparingTo("45.50");
+            assertThat(response.getCourseType()).isEqualTo(CourseType.CERTIFICATION);
+            assertThat(response.getMinProgressRate()).isEqualByComparingTo("70.00");
+        }
+
+        @Test
+        void 없는_수강_건의_진도율을_조회하면_404이다() {
+            //1. 없는 수강 건을 조회하면 404인지 확인
+            UUID enrollmentId = UUID.randomUUID();
+            systemRunner.run(() -> assertNotFound(() -> enrollmentService.getProgress(enrollmentId),
+                    "enrollmentId", enrollmentId));
+        }
 
         @Test
         void 수강_중인_건을_수료로_변경하고_수료_일시를_남긴다() {
@@ -1133,6 +1164,7 @@ class EnrollmentServiceTest {
             //1. 모든 수강 권한을 가진 과정 총괄 관리자도 403인지 확인
             UUID enrollmentId = enrollment(KIM, EnrollmentStatus.ENROLLED).getId();
             for (ThrowingCallable call : List.<ThrowingCallable>of(
+                    () -> enrollmentService.getProgress(enrollmentId),
                     () -> enrollmentService.complete(enrollmentId),
                     () -> enrollmentService.expire(LocalDate.now()))) {
                 assertThatThrownBy(call).isInstanceOfSatisfying(ApiException.class,

@@ -234,6 +234,7 @@ public class ClassService {
         courseClass.setCohortName(request.getCohortName().trim());
         courseClass.setTitle(request.getTitle().trim());
         courseClass.setDescription(request.getDescription());
+        courseClass.setCourseType(course.getCourseType());
         courseClass.setStatus(ClassStatus.DRAFT);
         courseClass.setApplyStartAt(request.getApplyStartAt());
         courseClass.setApplyEndAt(request.getApplyEndAt());
@@ -519,6 +520,7 @@ public class ClassService {
         response.setTitle(courseClass.getTitle());
         response.setCohortName(courseClass.getCohortName());
         response.setDescription(courseClass.getDescription());
+        response.setCourseType(courseClass.getCourseType());
         response.setStatus(courseClass.getStatus());
         response.setApplyStartAt(courseClass.getApplyStartAt());
         response.setApplyEndAt(courseClass.getApplyEndAt());

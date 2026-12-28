@@ -19,6 +19,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.util.UuidV7;
+import com.example.lms.course.repository.dto.CourseType;
 import com.example.lms.development.repository.dto.CourseDevProjectEntity;
 import com.example.lms.development.repository.dto.CourseDevProjectQueryCriteria;
 import com.example.lms.development.repository.dto.DevCourseEntity;
@@ -65,6 +66,7 @@ class CourseDevProjectMapperTest {
         project.setCourseTitle("스프링 기초");
         project.setCourseObjective("교육 목표");
         project.setCourseDescription("설명");
+        project.setCourseType(CourseType.CERTIFICATION);
         project.setCourseDeveloperName("김개발");
         project.setReviewerName("이검수");
         project.setPublishedCourseId(courseId);
@@ -310,25 +312,27 @@ class CourseDevProjectMapperTest {
     // ---------- 개발과정 ----------
 
     @Test
-    void updateDevCourse는_과정_코드를_제외한_값을_변경한다() {
+    void updateDevCourse는_과정_코드와_과정_종류를_제외한_값을_변경한다() {
         //1. 프로젝트 2건 저장
         CourseDevProjectEntity project = insert("프로젝트", "SPRING", "처음 과정명", p -> { });
         CourseDevProjectEntity other = insert("다른 프로젝트", "JAVA", "다른 과정명", p -> { });
 
-        //2. 한 건의 개발과정을 코드까지 다른 값으로 수정
+        //2. 한 건의 개발과정을 코드와 종류까지 다른 값으로 수정
         DevCourseEntity changed = devCourse(project.getId(), "CHANGED", "바꾼 과정명");
         changed.setId(project.getDevCourseId());
         changed.setObjective("바꾼 교육 목표");
         changed.setDescription("바꾼 설명");
+        changed.setCourseType(CourseType.MANDATORY);
         changed.setUpdatedAt(day(5));
         assertThat(projectMapper.updateDevCourse(changed)).isEqualTo(1);
 
-        //3. 과정명, 교육 목표, 설명, 수정 일시가 변경되고 과정 코드는 그대로인지 확인
+        //3. 과정명, 교육 목표, 설명, 수정 일시가 변경되고 과정 코드와 과정 종류는 그대로인지 확인
         CourseDevProjectEntity saved = projectMapper.selectById(project.getId());
         assertThat(saved.getCourseTitle()).isEqualTo("바꾼 과정명");
         assertThat(saved.getCourseObjective()).isEqualTo("바꾼 교육 목표");
         assertThat(saved.getCourseDescription()).isEqualTo("바꾼 설명");
         assertThat(saved.getCourseCode()).isEqualTo("SPRING");
+        assertThat(saved.getCourseType()).isEqualTo(CourseType.CERTIFICATION);
         assertThat(jdbc.queryForObject("SELECT UPDATED_AT FROM DEV_COURSE WHERE ID = ?", OffsetDateTime.class,
                 project.getDevCourseId()).toInstant()).isEqualTo(day(5));
 
@@ -410,6 +414,7 @@ class CourseDevProjectMapperTest {
         devCourse.setTitle(title);
         devCourse.setObjective("교육 목표");
         devCourse.setDescription("설명");
+        devCourse.setCourseType(CourseType.CERTIFICATION);
         devCourse.setCreatedAt(BASE);
         devCourse.setUpdatedAt(BASE);
         return devCourse;

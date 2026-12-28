@@ -1,6 +1,7 @@
 package com.example.lms.learning.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -20,6 +21,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.example.lms.common.util.UuidV7;
 import com.example.lms.learning.repository.dto.AssignmentEntity;
 import com.example.lms.learning.repository.dto.AssignmentOverviewEntity;
+import com.example.lms.learning.repository.dto.AssignmentScoreEntity;
 import com.example.lms.learning.repository.dto.SubmissionStatus;
 
 /** {@link AssignmentMapper}의 SQL을 메서드마다 H2에서 확인한다. 업무 규칙은 {@code AssignmentServiceTest}가 확인한다. */
@@ -163,44 +165,66 @@ class AssignmentMapperTest {
         assertThat(assignmentMapper.selectLearningEnrollmentId(classId, learnerId)).isEqualTo(recent);
     }
 
-    // ---------- existsRequiredNotSubmitted ----------
+    // ---------- selectRequiredScoresByEnrollmentId ----------
 
     @Test
-    void existsRequiredNotSubmitted는_필수_과제가_없으면_false이다() {
-        //1. 필수가 아닌 과제와 다른 차수의 필수 과제만 있으면 false인지 확인
+    void selectRequiredScoresByEnrollmentId는_수강_건의_차수에_있는_필수_과제만_조회한다() {
+        //1. 필수 과제 2개와 필수가 아닌 과제, 다른 차수의 필수 과제 저장
         UUID enrollmentId = insertEnrollment(classId, learnerId, "ENROLLED", BASE);
+        AssignmentEntity first = insert("필수 1", a -> a.setMaxScore(50));
+        AssignmentEntity second = insert("필수 2", a -> { });
         insert("선택 과제", a -> a.setRequired(false));
         insert("다른 차수", a -> a.setClassId(UUID.randomUUID()));
-        assertThat(assignmentMapper.existsRequiredNotSubmitted(enrollmentId)).isFalse();
+
+        //2. 필수 과제 2개가 제출하지 않은 상태로 조회되는지 확인
+        assertThat(assignmentMapper.selectRequiredScoresByEnrollmentId(enrollmentId))
+                .extracting(AssignmentScoreEntity::getAssignmentId, AssignmentScoreEntity::getMaxScore,
+                        AssignmentScoreEntity::isSubmitted, AssignmentScoreEntity::isGraded,
+                        AssignmentScoreEntity::getScore)
+                .containsExactly(tuple(first.getId(), 50, false, false, 0),
+                        tuple(second.getId(), 100, false, false, 0));
+
+        //3. 필수 과제가 없는 차수의 수강 건과 없는 수강 건은 빈 목록인지 확인
+        UUID noRequired = insertEnrollment(UUID.randomUUID(), learnerId, "ENROLLED", BASE);
+        assertThat(assignmentMapper.selectRequiredScoresByEnrollmentId(noRequired)).isEmpty();
+        assertThat(assignmentMapper.selectRequiredScoresByEnrollmentId(UUID.randomUUID())).isEmpty();
     }
 
     @Test
-    void existsRequiredNotSubmitted는_제출과_채점_완료만_제출한_것으로_계산한다() {
-        //1. 상태마다 필수 과제가 하나인 차수에서 확인
-        for (SubmissionStatus status : SubmissionStatus.values()) {
-            UUID eachClassId = UUID.randomUUID();
-            UUID enrollmentId = insertEnrollment(eachClassId, learnerId, "ENROLLED", BASE);
-            AssignmentEntity assignment = insert("필수 과제", a -> a.setClassId(eachClassId));
-            insertSubmission(assignment.getId(), enrollmentId, status.name(), null);
-            assertThat(assignmentMapper.existsRequiredNotSubmitted(enrollmentId)).as(status.name())
-                    .isEqualTo(status == SubmissionStatus.REJECTED);
-        }
+    void selectRequiredScoresByEnrollmentId는_제출과_채점_완료만_제출한_것으로_보고_점수는_채점_완료일_때만_읽는다() {
+        //1. 제출, 채점 완료, 반려 상태의 제출물이 하나씩 있는 필수 과제 저장
+        UUID enrollmentId = insertEnrollment(classId, learnerId, "ENROLLED", BASE);
+        AssignmentEntity submitted = insert("제출", a -> { });
+        AssignmentEntity graded = insert("채점 완료", a -> a.setMaxScore(50));
+        AssignmentEntity rejected = insert("반려", a -> { });
+        insertSubmission(submitted.getId(), enrollmentId, SubmissionStatus.SUBMITTED.name(), null);
+        insertSubmission(graded.getId(), enrollmentId, SubmissionStatus.GRADED.name(), 45);
+        insertSubmission(rejected.getId(), enrollmentId, SubmissionStatus.REJECTED.name(), 30);
+
+        //2. 반려는 제출하지 않은 것과 같고 점수는 채점 완료인 과제만 조회되는지 확인
+        assertThat(assignmentMapper.selectRequiredScoresByEnrollmentId(enrollmentId))
+                .extracting(AssignmentScoreEntity::getAssignmentId, AssignmentScoreEntity::getMaxScore,
+                        AssignmentScoreEntity::isSubmitted, AssignmentScoreEntity::isGraded,
+                        AssignmentScoreEntity::getScore)
+                .containsExactly(tuple(submitted.getId(), 100, true, false, 0),
+                        tuple(graded.getId(), 50, true, true, 45), tuple(rejected.getId(), 100, false, false, 0));
     }
 
     @Test
-    void existsRequiredNotSubmitted는_필수_과제가_하나라도_남아_있으면_true이다() {
-        //1. 필수 과제 2개를 하나만 제출한 수강 건과 모두 제출한 수강 건 저장
-        UUID partial = insertEnrollment(classId, learnerId, "ENROLLED", BASE);
-        UUID all = insertEnrollment(classId, UUID.randomUUID(), "ENROLLED", BASE);
-        AssignmentEntity first = insert("필수 1", a -> { });
-        AssignmentEntity second = insert("필수 2", a -> { });
-        insertSubmission(first.getId(), partial, "SUBMITTED", null);
-        insertSubmission(first.getId(), all, "SUBMITTED", null);
-        insertSubmission(second.getId(), all, "GRADED", 90);
+    void selectRequiredScoresByEnrollmentId는_다른_수강_건의_제출을_포함하지_않는다() {
+        //1. 같은 차수의 다른 수강 건만 채점 완료인 필수 과제 저장
+        UUID enrollmentId = insertEnrollment(classId, learnerId, "ENROLLED", BASE);
+        UUID other = insertEnrollment(classId, UUID.randomUUID(), "ENROLLED", BASE);
+        AssignmentEntity assignment = insert("필수", a -> { });
+        insertSubmission(assignment.getId(), other, SubmissionStatus.GRADED.name(), 90);
 
-        //2. 하나만 제출한 수강 건은 다른 수강 건의 제출과 관계없이 true인지 확인
-        assertThat(assignmentMapper.existsRequiredNotSubmitted(partial)).isTrue();
-        assertThat(assignmentMapper.existsRequiredNotSubmitted(all)).isFalse();
+        //2. 이 수강 건은 제출하지 않은 상태이고 다른 수강 건만 채점 완료인지 확인
+        assertThat(assignmentMapper.selectRequiredScoresByEnrollmentId(enrollmentId))
+                .extracting(AssignmentScoreEntity::isSubmitted, AssignmentScoreEntity::getScore)
+                .containsExactly(tuple(false, 0));
+        assertThat(assignmentMapper.selectRequiredScoresByEnrollmentId(other))
+                .extracting(AssignmentScoreEntity::isSubmitted, AssignmentScoreEntity::getScore)
+                .containsExactly(tuple(true, 90));
     }
 
     // ---------- update ----------

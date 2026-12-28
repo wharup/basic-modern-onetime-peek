@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.example.lms.course.repository.dto.CourseStatus;
+import com.example.lms.course.repository.dto.CourseType;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -34,6 +35,9 @@ public class CourseResponse {
 
     @Schema(description = "설명", nullable = true)
     private String description;
+
+    @Schema(description = "과정 종류. `GENERAL`(일반 과정), `MANDATORY`(법정 의무 교육), `CERTIFICATION`(자격 과정)")
+    private CourseType courseType;
 
     @Schema(description = "과정 상태. `ACTIVE`(사용 중), `DEPRECATED`(사용 중단)")
     private CourseStatus status;

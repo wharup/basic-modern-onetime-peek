@@ -3,6 +3,7 @@ package com.example.lms.course.service.dto;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.example.lms.course.repository.dto.CourseType;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 
@@ -33,6 +34,9 @@ public class CourseContent {
 
     @Size(max = 10000)
     private String description;
+
+    @NotNull
+    private CourseType courseType;
 
     @NotNull
     private List<Lesson> lessons = new ArrayList<>();

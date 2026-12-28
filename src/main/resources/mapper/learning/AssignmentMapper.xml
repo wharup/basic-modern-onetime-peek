@@ -95,16 +95,21 @@
         LIMIT 1
     </select>
 
-    <!-- 제출(SUBMITTED)과 채점 완료(GRADED)만 제출한 것으로 계산한다. 반려(REJECTED)는 제출하지 않은 것과 같다. -->
-    <select id="existsRequiredNotSubmitted" resultType="boolean">
-        SELECT EXISTS (
-            SELECT 1
-            FROM ENROLLMENT E
-            JOIN ASSIGNMENT A ON A.CLASS_ID = E.CLASS_ID
-            WHERE E.ID = #{enrollmentId}
-              AND A.REQUIRED
-              AND NOT EXISTS (SELECT 1 FROM SUBMISSION S WHERE S.ASSIGNMENT_ID = A.ID AND S.ENROLLMENT_ID = E.ID AND S.STATUS IN ('SUBMITTED', 'GRADED'))
-        )
+    <!--
+        제출(SUBMITTED)과 채점 완료(GRADED)만 제출한 것으로 본다. 반려(REJECTED)는 제출하지 않은 것과 같다. 점수는 채점 완료일 때만 읽는다.
+        과제와 수강 건마다 제출물은 한 건이므로 조인해도 행이 늘어나지 않는다.
+    -->
+    <select id="selectRequiredScoresByEnrollmentId" resultType="com.example.lms.learning.repository.dto.AssignmentScoreEntity">
+        SELECT A.ID AS ASSIGNMENT_ID,
+               A.MAX_SCORE,
+               COALESCE(S.STATUS IN ('SUBMITTED', 'GRADED'), FALSE) AS SUBMITTED,
+               COALESCE(S.STATUS = 'GRADED', FALSE) AS GRADED,
+               CASE WHEN S.STATUS = 'GRADED' THEN S.SCORE ELSE 0 END AS SCORE
+        FROM ENROLLMENT E
+        JOIN ASSIGNMENT A ON A.CLASS_ID = E.CLASS_ID
+        LEFT JOIN SUBMISSION S ON S.ASSIGNMENT_ID = A.ID AND S.ENROLLMENT_ID = E.ID
+        WHERE E.ID = #{enrollmentId} AND A.REQUIRED
+        ORDER BY A.ID
     </select>
 
 </mapper>

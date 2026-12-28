@@ -86,7 +86,7 @@ public class CourseDevProjectController {
     }
 
     @Operation(summary = "프로젝트 기본 정보 수정",
-            description = "프로젝트명과 개발과정의 메타 정보를 전체 교체한다. 과정 코드와 개정 대상은 변경할 수 없다. 반려된 프로젝트를 수정하면 상태가 `DEVELOPING`으로 전이한다.")
+            description = "프로젝트명과 개발과정의 메타 정보를 전체 교체한다. 과정 코드, 과정 종류, 개정 대상은 변경할 수 없다. 반려된 프로젝트를 수정하면 상태가 `DEVELOPING`으로 전이한다.")
     @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "`COMMON_INVALID_STATE`: 검수 중(`REVIEWING`)이거나 승인된(`APPROVED`) 프로젝트임. `details.courseDevProjectId`는 프로젝트 ID임",
             content = @Content(mediaType = JSON, schema = @Schema(implementation = ErrorResponse.class)))

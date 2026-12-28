@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
+import com.example.lms.course.repository.dto.CourseType;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -30,6 +32,9 @@ public class ClassEntity {
 
     /** 설명 */
     private String description;
+
+    /** 과정 종류. 개설할 때 과정에서 복사하며 개설한 뒤 변경하지 않는다 */
+    private CourseType courseType;
 
     /** DRAFT, OPEN, CLOSED */
     private ClassStatus status;

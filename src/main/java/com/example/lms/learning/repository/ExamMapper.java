@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Param;
 
 import com.example.lms.learning.repository.dto.ExamEntity;
 import com.example.lms.learning.repository.dto.ExamOverviewEntity;
+import com.example.lms.learning.repository.dto.ExamScoreEntity;
 
 /** 시험 매퍼. SQL은 resources/mapper/learning/ExamMapper.xml에 있다. 문항은 {@link ExamQuestionMapper}가 맡는다. */
 @Mapper
@@ -32,6 +33,6 @@ public interface ExamMapper {
     /** 이 사용자가 이 차수를 수강 중이거나 수료한 수강 건 가운데 가장 최근에 신청한 것의 ID. 없으면 null이다. */
     UUID selectLearningEnrollmentId(@Param("classId") UUID classId, @Param("userId") UUID userId);
 
-    /** 이 수강 건의 차수에 합격하지 않은 필수 시험이 있는가. */
-    boolean existsRequiredNotPassed(@Param("enrollmentId") UUID enrollmentId);
+    /** 이 수강 건의 차수에 있는 필수 시험마다 그 수강 건의 합격 여부와 최고 점수를 조회한다. 필수 시험이 없으면 빈 목록이다. */
+    List<ExamScoreEntity> selectRequiredScoresByEnrollmentId(@Param("enrollmentId") UUID enrollmentId);
 }

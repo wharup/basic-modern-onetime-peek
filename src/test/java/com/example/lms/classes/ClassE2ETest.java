@@ -68,7 +68,7 @@ class ClassE2ETest {
 
     @Test
     void 차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다() throws Exception {
-        //1. 총괄 관리자가 차시가 둘인 과정으로 차수를 개설. 표준 차시가 복제된다
+        //1. 총괄 관리자가 차시가 둘인 과정으로 차수를 개설. 과정 종류가 복사되고 표준 차시가 복제된다
         String title = "스프링 " + UUID.randomUUID();
         String response = mvc.perform(post("/api/v1/classes").with(user(managerId))
                         .contentType(MediaType.APPLICATION_JSON).content("""
@@ -78,6 +78,7 @@ class ClassE2ETest {
                                 """.formatted(insertCourse(), title)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.courseType").value("CERTIFICATION"))
                 .andExpect(jsonPath("$.minProgressRate").value(70.0))
                 .andExpect(jsonPath("$.applyStartAt").value("2025-12-31T15:00:00Z"))
                 .andExpect(jsonPath("$.copied.lessons").value(2))
@@ -204,12 +205,12 @@ class ClassE2ETest {
                 .andExpect(status().isOk());
     }
 
-    /** 기본 최소 진도율이 70%이고 차시가 둘인 사용 중인 과정 */
+    /** 기본 최소 진도율이 70%이고 차시가 둘인 사용 중인 자격 과정 */
     private UUID insertCourse() {
         UUID courseId = UUID.randomUUID();
         jdbc.update("""
-                INSERT INTO COURSE (ID, CODE, VERSION_NO, TITLE, DEFAULT_MIN_PROGRESS_RATE, STATUS)
-                VALUES (?, ?, 1, '스프링 기초', 70, 'ACTIVE')
+                INSERT INTO COURSE (ID, CODE, VERSION_NO, TITLE, COURSE_TYPE, DEFAULT_MIN_PROGRESS_RATE, STATUS)
+                VALUES (?, ?, 1, '스프링 기초', 'CERTIFICATION', 70, 'ACTIVE')
                 """, courseId, "C_" + courseId);
         for (int i = 1; i <= 2; i++) {
             jdbc.update("""

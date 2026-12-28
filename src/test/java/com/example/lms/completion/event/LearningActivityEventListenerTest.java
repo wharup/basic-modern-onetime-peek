@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -23,9 +24,11 @@ import com.example.lms.SystemRunnerTestConfig;
 import com.example.lms.classes.common.LearningActivityEvent;
 import com.example.lms.classes.service.EnrollmentChecker;
 import com.example.lms.classes.service.EnrollmentService;
+import com.example.lms.classes.service.dto.EnrollmentProgressResponse;
 import com.example.lms.completion.service.CompletionService;
-import com.example.lms.learning.service.AssignmentChecker;
-import com.example.lms.learning.service.ExamChecker;
+import com.example.lms.course.repository.dto.CourseType;
+import com.example.lms.learning.service.AssignmentService;
+import com.example.lms.learning.service.ExamService;
 import com.example.lms.security.AuthContextLoader;
 import com.example.lms.security.CurrentUser;
 import com.example.lms.security.Roles;
@@ -49,10 +52,10 @@ class LearningActivityEventListenerTest {
     private EnrollmentChecker enrollmentChecker;
 
     @MockitoBean
-    private AssignmentChecker assignmentChecker;
+    private AssignmentService assignmentService;
 
     @MockitoBean
-    private ExamChecker examChecker;
+    private ExamService examService;
 
     @MockitoBean
     private SurveyChecker surveyChecker;
@@ -70,9 +73,14 @@ class LearningActivityEventListenerTest {
         Authentication authentication = AuthContextLoader.authenticationOf(learner);
         SecurityContextHolder.getContext().setAuthentication(authentication);
         UUID enrollmentId = UUID.randomUUID();
-        when(enrollmentChecker.isProgressSatisfied(enrollmentId)).thenReturn(true);
-        when(assignmentChecker.isRequiredAllSubmitted(enrollmentId)).thenReturn(true);
-        when(examChecker.isRequiredAllPassed(enrollmentId)).thenReturn(true);
+        EnrollmentProgressResponse progress = new EnrollmentProgressResponse();
+        progress.setCourseType(CourseType.GENERAL);
+        progress.setProgressRate(new BigDecimal("80.00"));
+        progress.setMinProgressRate(new BigDecimal("80.00"));
+        when(enrollmentChecker.isEnrolled(enrollmentId)).thenReturn(true);
+        when(enrollmentService.getProgress(enrollmentId)).thenReturn(progress);
+        when(assignmentService.searchRequiredScores(enrollmentId)).thenReturn(List.of());
+        when(examService.searchRequiredScores(enrollmentId)).thenReturn(List.of());
         when(surveyChecker.isRequiredAllSubmitted(enrollmentId)).thenReturn(true);
 
         //2. 이벤트를 발행하면 오류 없이 그 수강 건을 수료로 변경하는지 확인

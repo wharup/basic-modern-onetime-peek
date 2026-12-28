@@ -49,6 +49,7 @@ import com.example.lms.course.repository.dto.CourseExamQuestionEntity;
 import com.example.lms.course.repository.dto.CourseLessonEntity;
 import com.example.lms.course.repository.dto.CourseQueryCriteria;
 import com.example.lms.course.repository.dto.CourseStatus;
+import com.example.lms.course.repository.dto.CourseType;
 import com.example.lms.course.repository.dto.CourseSurveyEntity;
 import com.example.lms.course.repository.dto.CourseSurveyQuestionEntity;
 import com.example.lms.course.repository.dto.QuestionType;
@@ -620,6 +621,23 @@ class CourseServiceTest {
         }
 
         @Test
+        void 개발과정의_종류가_신규_과정과_개정한_과정에_저장된다() {
+            //1. 자격 과정의 내용으로 신규 과정을, 법정 의무 교육의 내용으로 개정한 과정을 등록
+            CoursePublishRequest created = publishRequest();
+            created.getContent().setCourseType(CourseType.CERTIFICATION);
+            courseService.publish(created);
+            CoursePublishRequest revised = revisionRequest(course(CourseStatus.ACTIVE));
+            revised.getContent().setCourseType(CourseType.MANDATORY);
+            courseService.publish(revised);
+
+            //2. 과정마다 등록할 내용의 종류로 저장했는지 확인
+            ArgumentCaptor<CourseEntity> courses = ArgumentCaptor.forClass(CourseEntity.class);
+            verify(courseMapper, times(2)).insert(courses.capture());
+            assertThat(courses.getAllValues()).extracting(CourseEntity::getCourseType)
+                    .containsExactly(CourseType.CERTIFICATION, CourseType.MANDATORY);
+        }
+
+        @Test
         void 항목이_없는_종류는_0건으로_등록한다() {
             //1. 표준 구성이 없는 내용으로 등록
             CourseCountsResponse counts = courseService.publish(publishRequest()).getCounts();
@@ -779,11 +797,11 @@ class CourseServiceTest {
             assertInvalid(() -> courseService.publish(new CoursePublishRequest()),
                     "publish.request.courseDevProjectId", "publish.request.content");
 
-            //2. 등록할 내용에 과정 코드와 과정명이 없으면 입력 오류를 반환하는지 확인
+            //2. 등록할 내용에 과정 코드와 과정명, 과정 종류가 없으면 입력 오류를 반환하는지 확인
             CoursePublishRequest request = publishRequest();
             request.setContent(new CourseContent());
             assertInvalid(() -> courseService.publish(request), "publish.request.content.code",
-                    "publish.request.content.title");
+                    "publish.request.content.title", "publish.request.content.courseType");
 
             //3. 저장하지 않았는지 확인
             verify(courseMapper, never()).insert(any());
@@ -805,6 +823,7 @@ class CourseServiceTest {
             content.setTitle("스프링 기초");
             content.setObjective("교육 목표");
             content.setDescription("설명");
+            content.setCourseType(CourseType.GENERAL);
             CoursePublishRequest request = new CoursePublishRequest();
             request.setCourseDevProjectId(UUID.randomUUID());
             request.setContent(content);
@@ -1205,6 +1224,7 @@ class CourseServiceTest {
         assertThat(response.getTitle()).isEqualTo(course.getTitle());
         assertThat(response.getObjective()).isEqualTo(course.getObjective());
         assertThat(response.getDescription()).isEqualTo(course.getDescription());
+        assertThat(response.getCourseType()).isEqualTo(course.getCourseType());
         assertThat(response.getStatus()).isEqualTo(course.getStatus());
         assertThat(response.getDefaultMinProgressRate()).isEqualTo(course.getDefaultMinProgressRate());
         assertThat(response.getSourceProjectId()).isEqualTo(course.getSourceProjectId());
@@ -1266,6 +1286,7 @@ class CourseServiceTest {
         course.setTitle("스프링 기초");
         course.setObjective("교육 목표");
         course.setDescription("설명");
+        course.setCourseType(CourseType.CERTIFICATION);
         course.setDefaultMinProgressRate(new BigDecimal("80.00"));
         course.setStatus(status);
         course.setPublishedAt(PUBLISHED_AT);

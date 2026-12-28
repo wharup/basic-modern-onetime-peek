@@ -10,6 +10,7 @@
             COHORT_NAME,
             TITLE,
             DESCRIPTION,
+            COURSE_TYPE,
             STATUS,
             APPLY_START_AT,
             APPLY_END_AT,
@@ -29,6 +30,7 @@
             #{cohortName},
             #{title},
             #{description},
+            #{courseType},
             #{status},
             #{applyStartAt},
             #{applyEndAt},
@@ -43,7 +45,7 @@
         )
     </insert>
 
-    <!-- 내용과 상태를 변경한다. 과정과 과정 버전, 개설자는 개설한 뒤 변경되지 않으므로 저장하지 않는다. 정원 점유 인원은 신청과 취소가 따로
+    <!-- 내용과 상태를 변경한다. 과정과 과정 버전, 과정 종류, 개설자는 개설한 뒤 변경되지 않으므로 저장하지 않는다. 정원 점유 인원은 신청과 취소가 따로
          변경하므로 저장하지 않는다. 차수를 조회한 뒤 상태가 변경되었거나(expectedStatus와 다르거나) 점유 인원이 저장할 정원보다 많아졌으면
          한 행도 변경하지 않는다. -->
     <update id="update">
@@ -74,6 +76,7 @@
                C.COHORT_NAME,
                C.TITLE,
                C.DESCRIPTION,
+               C.COURSE_TYPE,
                C.STATUS,
                C.APPLY_START_AT,
                C.APPLY_END_AT,
@@ -118,6 +121,7 @@
                C.COHORT_NAME,
                C.TITLE,
                C.DESCRIPTION,
+               C.COURSE_TYPE,
                C.STATUS,
                C.APPLY_START_AT,
                C.APPLY_END_AT,

@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
+import com.example.lms.course.repository.dto.CourseType;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -24,6 +26,8 @@ public class ClassOverviewEntity {
     private String title;
 
     private String description;
+
+    private CourseType courseType;
 
     private ClassStatus status;
 

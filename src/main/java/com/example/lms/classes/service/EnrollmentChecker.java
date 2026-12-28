@@ -7,9 +7,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
-import com.example.lms.classes.repository.ClassMapper;
 import com.example.lms.classes.repository.EnrollmentMapper;
-import com.example.lms.classes.repository.dto.ClassEntity;
 import com.example.lms.classes.repository.dto.EnrollmentEntity;
 import com.example.lms.classes.repository.dto.EnrollmentStatus;
 
@@ -25,7 +23,6 @@ import lombok.RequiredArgsConstructor;
 public class EnrollmentChecker {
 
     private final EnrollmentMapper enrollmentMapper;
-    private final ClassMapper classMapper;
 
     /**
      * 이 사용자가 이 차수를 수강 중(ENROLLED)인가. 다른 모듈이 학습자의 접근 범위를 판단할 때 쓴다. 판단만 답하며, 아닐 때 어떻게
@@ -51,14 +48,10 @@ public class EnrollmentChecker {
         return enrollment != null && enrollment.getUserId().equals(userId);
     }
 
-    /** 수료 조건 가운데 진도를 충족하는가. 수강 중이고 진도율이 차수의 수료 최소 진도율 이상이면 true이다. 수강 중이 아니면 false이다. */
+    /** 이 수강 건이 수강 중(ENROLLED)인가. 없는 수강 건이면 false이다. 수료 판정이 판정할 수강 건인지 확인할 때 쓴다. */
     @Transactional(readOnly = true)
-    public boolean isProgressSatisfied(@NotNull UUID enrollmentId) {
+    public boolean isEnrolled(@NotNull UUID enrollmentId) {
         EnrollmentEntity enrollment = enrollmentMapper.selectById(enrollmentId);
-        if (enrollment == null || !enrollment.isEnrolled()) {
-            return false;
-        }
-        ClassEntity courseClass = classMapper.selectById(enrollment.getClassId());
-        return enrollment.getProgressRate().compareTo(courseClass.getMinProgressRate()) >= 0;
+        return enrollment != null && enrollment.isEnrolled();
     }
 }

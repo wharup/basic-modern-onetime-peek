@@ -32,6 +32,7 @@ import com.example.lms.classes.repository.dto.EnrollmentStatus;
 import com.example.lms.classes.service.dto.ClassSort;
 import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.util.UuidV7;
+import com.example.lms.course.repository.dto.CourseType;
 
 /** 차수와 차수 담당자(class_staff)를 저장하고 조회하는 SQL을 H2에서 확인한다. */
 @MybatisTest(properties = { "spring.test.database.replace=none",
@@ -121,13 +122,14 @@ class ClassMapperTest {
         after.setUpdatedAt(BASE.plusSeconds(3));
         after.setCourseId(UUID.randomUUID());
         after.setCourseVersion(100);
+        after.setCourseType(CourseType.MANDATORY);
         after.setEnrolledCount(50);
         after.setCreatedBy(UUID.randomUUID());
         after.setCreatedAt(BASE.plusSeconds(4));
         assertThat(classMapper.update(after, before.getStatus())).isEqualTo(1);
 
         //3. 변경하지 않는 컬럼을 뺀 모든 값이 저장되었는지 확인
-        String[] notUpdated = { "courseId", "courseVersion", "enrolledCount", "createdBy", "createdAt" };
+        String[] notUpdated = { "courseId", "courseVersion", "courseType", "enrolledCount", "createdBy", "createdAt" };
         ClassEntity saved = classMapper.selectById(before.getId());
         assertThat(saved).usingRecursiveComparison().ignoringFields(notUpdated).isEqualTo(after);
         assertThat(saved).usingRecursiveComparison().comparingOnlyFields(notUpdated).isEqualTo(before);
@@ -556,6 +558,7 @@ class ClassMapperTest {
         courseClass.setCohortName("1기");
         courseClass.setTitle("스프링 기초");
         courseClass.setDescription("설명");
+        courseClass.setCourseType(CourseType.CERTIFICATION);
         courseClass.setStatus(ClassStatus.OPEN);
         courseClass.setApplyStartAt(BASE.minus(1, ChronoUnit.DAYS));
         courseClass.setApplyEndAt(BASE.plus(1, ChronoUnit.DAYS));

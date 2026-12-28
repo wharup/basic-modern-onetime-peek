@@ -63,6 +63,8 @@
 >정상|차수를 준비 상태로 개설한다
 요청의 값이 저장된다|차수명과 과정명의 앞뒤 공백은 제거한다|ClassServiceTest.Create.준비_상태의_차수를_과정의_버전과_개설자와_함께_저장한다;ClassMapperTest.selectById와_selectByIdForUpdate는_insert로_저장한_모든_필드를_그대로_읽는다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
 과정의 버전과 개설자를 남기고 점유 인원은 0이다||ClassServiceTest.Create.준비_상태의_차수를_과정의_버전과_개설자와_함께_저장한다
+>정상|과정의 종류를 복사한다
+과정의 종류가 차수에 저장된다||ClassServiceTest.Create.과정의_종류를_차수에_복사한다;ClassMapperTest.selectById와_selectByIdForUpdate는_insert로_저장한_모든_필드를_그대로_읽는다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
 >정상|과정의 표준 구성을 복제한다
 과정의 표준 차시가 차수의 차시로 저장된다|제목, 순서, 재생 시간, 콘텐츠 경로를 복제하고 ID는 새로 부여한다|ClassServiceTest.Create.과정의_표준_차시를_차수의_차시로_복제한다;ClassE2ETest.차수를_개설하고_담당자를_지정하고_모집을_시작하고_마감한다
 과제, 시험, 설문의 복제를 요청한다|차수 개설 이벤트에 차수와 원본 과정을 담는다. 복제는 각 모듈이 한다|ClassServiceTest.Create.과제와_시험과_설문의_복제를_요청하고_복제한_건수를_반환한다
@@ -501,11 +503,15 @@ csv가 아니거나 행 수가 상한을 초과하면 오류를 반환한다(400
 >예외|ID가 null이면 오류를 반환한다
 차수, 수강 건, 사용자의 ID가 null이면 오류를 반환한다(400)||EnrollmentCheckerTest.ID가_null이면_입력_오류를_반환한다
 #UC-M13 수료 판정|다른 모듈이 호출(API 없음)|차수와 수강/EnrollmentChecker
-=수료 조건 가운데 진도를 확인한다
->정상|진도율이 최소 진도율 이상이면 진도 조건을 충족한다
-진도율이 차수의 최소 진도율과 같거나 크면 충족한다|79.99%는 충족하지 않고 80%는 충족한다. 과제, 시험, 설문의 조건과 전체 판정은 completion 모듈이 확인한다|EnrollmentCheckerTest.IsProgressSatisfied.진도율이_수료_최소_진도율_이상이면_진도를_충족한다
-수강 중이 아니거나 없는 수강 건은 충족하지 않는다||EnrollmentCheckerTest.IsProgressSatisfied.수강_중이_아니거나_없는_수강_건은_진도를_충족하지_않는다
+=수료를 판정할 수강 건인지 판단한다
+>정상|수강 건이 수강 중인지 판단한다
+수강 중인 수강 건이면 참이다|신청, 대기, 수료, 만료, 취소된 수강 건과 없는 수강 건은 거짓이다|EnrollmentCheckerTest.IsEnrolledById.수강_건이_수강_중인지는_그_수강_건의_상태로_판단한다
 #UC-M13 수료 판정|시스템 처리(API 없음)|차수와 수강/EnrollmentService
+=수료 판정에 쓰는 진도율과 기준을 조회한다
+>정상|수강 건의 진도율과 차수의 과정 종류, 최소 진도율이 조회된다
+수강 건의 진도율과 그 차수의 과정 종류, 최소 진도율이 조회된다|과제, 시험, 설문의 기록은 그 값을 가진 모듈이 제공하고 판정은 completion 모듈이 한다|EnrollmentServiceTest.SystemProcess.수강_건의_진도율과_차수의_과정_종류와_최소_진도율을_조회한다
+>예외|없는 수강 건은 찾을 수 없다
+없는 수강 건이면 찾을 수 없다(404)|찾으려던 수강 건 ID를 응답에 포함한다|EnrollmentServiceTest.SystemProcess.없는_수강_건의_진도율을_조회하면_404이다
 =수강 중인 건을 수료로 변경한다
 >정상|수강 중인 건을 수료로 변경한다
 수료 상태가 되고 수료 여부와 수료 일시가 남는다|점유 인원은 변경되지 않는다|EnrollmentServiceTest.SystemProcess.수강_중인_건을_수료로_변경하고_수료_일시를_남긴다;EnrollmentMapperTest.update는_상태와_그에_딸린_값을_변경하고_신청자와_차수와_진도율은_변경하지_않는다
@@ -513,7 +519,7 @@ csv가 아니거나 행 수가 상한을 초과하면 오류를 반환한다(400
 수료, 만료된 수강 건과 없는 수강 건은 오류 없이 넘어간다||EnrollmentServiceTest.SystemProcess.수강_중이_아니면_수료로_변경하지_않고_넘어간다
 조회한 뒤 상태가 변경되었으면 변경하지 않는다||EnrollmentMapperTest.update는_조회했을_때의_상태와_다르면_한_행도_변경하지_않는다
 >예외|사용자는 시스템 처리를 실행할 수 없다
-모든 수강 권한이 있는 사용자도 실행하면 오류를 반환한다(403)|진도 조건의 확인, 수료, 만료|EnrollmentServiceTest.SystemProcess.사용자는_시스템_처리를_실행할_수_없다
+모든 수강 권한이 있는 사용자도 실행하면 오류를 반환한다(403)|수료 판정에 쓰는 조회, 수료, 만료|EnrollmentServiceTest.SystemProcess.사용자는_시스템_처리를_실행할_수_없다
 #UC-M14 수강 기간 만료 처리|시스템 처리(API 없음)|차수와 수강/EnrollmentService
 =학습 종료일이 지난 수강 건을 만료로 변경한다
 >정상|학습 종료일이 지난 차수의 수강 중인 건을 만료로 변경한다

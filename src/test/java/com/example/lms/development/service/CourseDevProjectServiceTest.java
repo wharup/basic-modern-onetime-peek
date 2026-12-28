@@ -46,6 +46,7 @@ import com.example.lms.common.paging.PageQuery;
 import com.example.lms.common.paging.PageResponse;
 import com.example.lms.common.util.UuidV7;
 import com.example.lms.course.repository.dto.CourseStatus;
+import com.example.lms.course.repository.dto.CourseType;
 import com.example.lms.course.repository.dto.QuestionType;
 import com.example.lms.course.repository.dto.SurveyQuestionType;
 import com.example.lms.course.service.CourseChecker;
@@ -416,6 +417,24 @@ class CourseDevProjectServiceTest {
         }
 
         @Test
+        void 선택한_과정_종류가_개발과정에_저장된다() {
+            //1. 자격 과정으로 생성
+            CourseDevProjectCreateRequest request = createRequest();
+            request.getCourse().setCourseType(CourseType.CERTIFICATION);
+            create(request);
+
+            //2. 선택한 종류로 저장되었는지 확인
+            assertThat(savedDevCourse().getCourseType()).isEqualTo(CourseType.CERTIFICATION);
+        }
+
+        @Test
+        void 과정_종류가_누락된_경우_일반_과정으로_저장된다() {
+            //1. 과정 종류가 없는 요청으로 생성하면 일반 과정으로 저장되는지 확인
+            create(createRequest());
+            assertThat(savedDevCourse().getCourseType()).isEqualTo(CourseType.GENERAL);
+        }
+
+        @Test
         void 과정_코드를_쓰는_과정이_있으면_오류를_반환한다() {
             //1. 과정이 사용 중인 코드로 생성하면 중복 오류를 반환하는지 확인
             when(courseChecker.isCodeUsed("SPRING_BASIC")).thenReturn(true);
@@ -455,7 +474,8 @@ class CourseDevProjectServiceTest {
                 assertInvalidCreate(request -> request.getCourse().setTitle(title), "course.title");
             }
 
-            //3. 교육 목표가 5,000자, 설명이 10,000자를 초과하면 입력 오류를 반환하는지 확인
+            //3. 과정 종류가 null이거나 교육 목표가 5,000자, 설명이 10,000자를 초과하면 입력 오류를 반환하는지 확인
+            assertInvalidCreate(request -> request.getCourse().setCourseType(null), "course.courseType");
             assertInvalidCreate(request -> request.getCourse().setObjective("가".repeat(5_001)), "course.objective");
             assertInvalidCreate(request -> request.getCourse().setDescription("가".repeat(10_001)),
                     "course.description");
@@ -514,6 +534,19 @@ class CourseDevProjectServiceTest {
             //2. 개정 대상과 상태가 저장되었는지 확인
             assertThat(savedProject().getTargetCourseId()).isEqualTo(target.getId());
             assertThat(savedProject().getStatus()).isEqualTo(DevProjectStatus.DRAFT);
+        }
+
+        @Test
+        void 요청의_과정_종류와_무관하게_개정할_과정의_종류를_따른다() {
+            //1. 자격 과정을 개정하는 요청에 다른 종류를 지정하여 생성
+            CourseResponse target = targetCourse(CourseStatus.ACTIVE);
+            target.setCourseType(CourseType.CERTIFICATION);
+            CourseDevProjectCreateRequest request = revisionRequest(target);
+            request.getCourse().setCourseType(CourseType.MANDATORY);
+            create(request);
+
+            //2. 오류 없이 개정할 과정의 종류로 저장되었는지 확인
+            assertThat(savedDevCourse().getCourseType()).isEqualTo(CourseType.CERTIFICATION);
         }
 
         @Test
@@ -837,6 +870,16 @@ class CourseDevProjectServiceTest {
 
             //4. 응답에 프로젝트가 담겼는지 확인
             assertProject(response, project);
+        }
+
+        @Test
+        void 프로젝트_기본_정보를_수정해도_과정_종류는_변경되지_않는다() {
+            //1. 자격 과정의 프로젝트를 수정
+            CourseDevProjectEntity project = project(DevProjectStatus.DEVELOPING);
+            CourseDevProjectResponse response = courseDevProjectService.update(project.getId(), updateRequest());
+
+            //2. 응답의 과정 종류가 그대로인지 확인
+            assertThat(response.getCourse().getCourseType()).isEqualTo(CourseType.CERTIFICATION);
         }
 
         @Test
@@ -1500,6 +1543,7 @@ class CourseDevProjectServiceTest {
             assertThat(content.getTitle()).isEqualTo("스프링 기초");
             assertThat(content.getObjective()).isEqualTo("교육 목표");
             assertThat(content.getDescription()).isEqualTo("설명");
+            assertThat(content.getCourseType()).isEqualTo(CourseType.CERTIFICATION);
 
             //4. 프로젝트는 변경하지 않았는지 확인
             verify(projectMapper, never()).update(any(), any());
@@ -1659,6 +1703,7 @@ class CourseDevProjectServiceTest {
         assertThat(response.getCourse().getTitle()).isEqualTo(project.getCourseTitle());
         assertThat(response.getCourse().getObjective()).isEqualTo(project.getCourseObjective());
         assertThat(response.getCourse().getDescription()).isEqualTo(project.getCourseDescription());
+        assertThat(response.getCourse().getCourseType()).isEqualTo(project.getCourseType());
         assertThat(response.getCourseDeveloper().getUserId()).isEqualTo(project.getCourseDeveloperId());
         assertThat(response.getCourseDeveloper().getName()).isEqualTo(project.getCourseDeveloperName());
         assertThat(response.getReviewer().getUserId()).isEqualTo(project.getReviewerId());
@@ -1821,6 +1866,7 @@ class CourseDevProjectServiceTest {
         project.setCourseTitle("스프링 기초");
         project.setCourseObjective("교육 목표");
         project.setCourseDescription("설명");
+        project.setCourseType(CourseType.CERTIFICATION);
         when(projectMapper.selectById(project.getId())).thenReturn(project);
         return project;
     }
